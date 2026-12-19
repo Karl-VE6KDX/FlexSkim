@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Release notes - FlexSkim</title>
+<meta name="description" content="FlexSkim: a WSPR, FST4, FT8/FT4 and CW skimmer for FlexRadio 6000, 8000 and Aurora radios.">
+<link rel="icon" href="logo.svg"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="stylesheet" href="site.css">
+</head><body>
+<header><div class="wrap bar"><a class="brand" href="index.html"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" xmlns:c2pa="http://c2pa.org/manifest">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d3b8c"/><stop offset="1" stop-color="#12a4b8"/>
+    </linearGradient>
+    <linearGradient id="wf" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".55"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <!-- waterfall streaks under the three signals -->
+  <rect x="17" y="40" width="3" height="16" rx="1.5" fill="url(#wf)"/>
+  <rect x="31" y="40" width="3" height="16" rx="1.5" fill="url(#wf)"/>
+  <rect x="44" y="40" width="3" height="16" rx="1.5" fill="url(#wf)"/>
+  <!-- spectrum trace with three WSPR signals -->
+  <path d="M6 38 L12 37 L15 38 L18.5 17 L22 38 L26 36.5 L29 38 L32.5 26 L36 38 L40 37 L42 38 L45.5 31 L49 38 L53 37 L58 38"
+        fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="18.5" cy="12" r="2.6" fill="#7ff3ff"/>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTozZjY2ZTkxNC00OTFjLTQ0YjQtYjI2OC1jNmEwNDc3MTI0N2UAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaK7zC1joAvqfEW727w6dlJ4AAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDpkYzU1OTI4MC1iNzNkLTQ0MzEtODI0ZC02Y2Q5ZWFkODUwYjRscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNor4eN6VOhWFLxsFtyeVH71AAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFgg4y7VyQAyGvzGnyOBrul3nAzacffyBWqcmxYDdWT+NyakZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaHy+kmYTQhI0kCFIyqSntT8AAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIIHfy468tdcwaJFhImYkIkhKcrJmUQQBazmPt9y0NgzRZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GQSFZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjNmNjZlOTE0LTQ5MWMtNDRiNC1iMjY4LWM2YTA0NzcxMjQ3ZS9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmRiMGMwNmYxLWZiZTYtNDY5My04YTU2LTUxMmM1ZjY2Yzg1NHJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCDjLtXJADIa/MafI4Gu6XecDNpx9/IFapybFgN1ZP43JqJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggnV4pPW2znkTn+FNYLmwmwU7ltkbg8dZ9MOVurwdU+wiiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgg66VSbKwSpM4AZFOOq/0ZuDtd74JVXRfPSeefVCcYN7t0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQItR5fhfJpoqR/hPUewdKvbDjIBCJnlchdfyKWMzuIySmTts7Q0N7p5sPm9ouqCdHydAsDywwRNeGxmCpGrurmw=</c2pa:manifest></metadata></svg>
+<b>Flex<span>Skim</span></b></a><nav><a href="index.html">Home</a><a href="download.html">Download</a><a href="guide.html">User Guide</a><a href="releases.html" class=on>Release Notes</a><a href="support.html">Support</a><a href="about.html">About</a></nav></div></header>
+<main class="wrap">
+<h1>Release notes</h1><p class="lead">What changed in each version. Downloads are on
+<a href="https://github.com/Karl-VE6KDX/FlexSkim/releases">GitHub Releases</a>.</p><div class="rel"><h2>0.31.0 (2026-12-19), first public beta</h2>
+<ul><li>
+<b>First public release.</b> The code, Help and website were checked for launch: no personal details (addresses, positions, other stations&#x27; notes) in the code, docs or screenshots; examples use made-up addresses.
+</li><li>
+APRS packet list: an <b>iGate</b> column. ✓ when FlexSkim passed the packet to APRS-IS, or why it didn&#x27;t (TCPIP, NOGATE, RFONLY, internet). APRS-IS keeps the first copy it receives, so on HF another iGate&#x27;s copy (or the station&#x27;s own internet copy) often wins.
+</li><li>
+Console: the HF APRS slice shows its own packets, packets in the last hour, stations heard and its audio level, as the 2 m slice does. It showed the FT8 view (&quot;Nothing decoded&quot;, Audio 0%).
+</li><li>
+APRS map: stays under the fixed header and tabs while the page scrolls (it slid over them in 0.30.0).
+</li><li>
+APRS: HF bands are named &quot;30m&quot; (they showed as &quot;30&quot;). A packet heard on the air with a <code>TCPIP*</code> path (an iGate that keys up its internet path on RF) counts as heard direct, not through a digipeater. A station last heard direct no longer says &quot;via a digipeater&quot; in its pop-up after 30 minutes.
+</li><li>
+Help: new and updated Settings screenshots (including APRS), the iGate column, HF APRS in the Console.
+</li><li>
+GitHub: bug report and feature request forms.
+</li></ul>
+<h2>0.30.0 (2026-12-18)</h2>
+<ul><li>
+<b>HF APRS</b> (VE6KDX asked): 300 baud AFSK packets on a USB dial, tones 1600/1800 Hz. Settings &gt; APRS &gt; HF APRS: Off, 30 m 10.1476 MHz (the busiest), 20 m 14.0996 or 40 m 7.0326. If that band already has an IQ stream (a CW band, or a band with two or more modes ticked), HF APRS is decoded from it at no extra cost; otherwise FlexSkim opens one USB slice for it (filter 1200-2200 Hz, muted), after the other HF slices and before the 2 m one. Seven demodulators side by side cover transmitters up to about 90 Hz off frequency. HF stations go on the same map with their band beside the call, and HF packets go to the iGate like 2 m ones. Works with or without the 2 m slice. Robust Packet (RPR) is a closed format and is not decoded.
+</li><li>
+APRS page: an <b>On</b> column (2m, 30m ...) in the station and packet lists, <b>farthest heard</b> per band in the last 24 hours above the map, and the HF packet and &quot;tried&quot; counts in the status line.
+</li><li>
+APRS page: <b>&quot;The 2 m slice may be deaf&quot;</b> note when the 2 m slice goes 60 minutes without a single frame (not even a broken one), with what to do: Stop, then Start, and open SmartSDR&#x27;s panadapters before FlexSkim (on the 6700 an ANT1/ANT2 panadapter opened after the 2 m one leaves it with only hiss).
+</li><li>
+Status page &gt; Spot feeds: the APRS iGate line, with the number of packets gated.
+</li><li>
+<b>Times in lists: UTC or local</b> (Settings &gt; Appearance, kept per browser, no Save needed). Applies to the WSPR, FT8/FT4, CW, Spots, APRS and Console lists; the header clock stays UTC. The APRS packet list now follows it too (it was always local).
+</li><li>
+The <b>header and tabs stay at the top</b> while the page scrolls (VE6KDX), on screens 760 px and wider; phones scroll as before.
+</li><li>
+APRS signal readout uses the slice&#x27;s 24 kHz meter (the LEVEL meter stays near -100 dBm on a DFM slice even while packets decode). Help no longer says -100 dBm means deaf: go by the packet and tried counts.
+</li><li>
+tools/aprs_replay <code>--hf</code> runs recorded HF audio through the HF APRS decoder.
+</li><li>
+Tests: 15 synthetic HF packets with tone offsets up to ±75 Hz, baud error and noise (ctest <code>aprs</code>).
+</li></ul>
+<h2>0.29.3 (2026-12-18)</h2>
+<ul><li>
+<b>Fix: the APRS slice heard nothing</b> when IQ streams were running (VE6KDX&#x27;s IC-705 beaconing at S9+40 next to the radio, 0 packets). On the FLEX-6700, a panadapter on ANT1 opened after the 2 m (XVTR) one left the 2 m slice with only hiss; FlexSkim opened its IQ panadapters last. It now opens the HF slices, then the IQ panadapters, then the 2 m slice. Found with VE6KDX&#x27;s tests: APRS alone, APRS + 3 or 4 HF slices decoded; APRS + IQ streams didn&#x27;t.
+</li><li>
+APRS page: the radio&#x27;s signal meter for the APRS slice (&quot;signal -100 dBm (peak -35)&quot;), and a log line once a minute with the strongest signal and the frame counts, so a deaf slice shows at once.
+</li><li>
+APRS packet list: calls are in the normal text colour (they were bright link blue, VE6KDX); they still find the station on the map when clicked.
+</li><li>
+tools/aprs_replay: runs recorded 2 m audio (Save slot audio: 2m) through the APRS decoder, for testing.
+</li></ul>
+<h2>0.29.2 (2026-12-18)</h2>
+<ul><li>
+APRS tab: a &quot;tried&quot; counter next to the packet count. It counts frames the demodulator found between flags before the checksum test, to tell &quot;no tones reach the decoder&quot; from &quot;tones heard but the checksum fails&quot;.
+</li><li>
+Settings &gt; Advanced &gt; Save slot audio (was &quot;Save WSPR slot audio&quot;) has a new choice, <b>2m (APRS slice)</b>. It records the APRS slice in 1-minute WAV files (wspr_slots/2m/APRS, the last hour kept) for checking the decoder on real packets.
+</li><li>
+Correction to 0.29.1: on the FLEX-6700, 2 m is on the XVTR port after all (the radio refuses a 2 m panadapter on ANT1). Settings and Help say so again.
+</li></ul>
+<h2>0.29.1 (2026-12-18)</h2>
+<ul><li>
+The APRS settings and Help said 2 m on the FLEX-6700 is only on the XVTR port. It also works on ANT1 and ANT2.
+</li><li>
+New: <b>Your position</b> under Settings &gt; APRS (2 m). Type your exact latitude and longitude (decimal, or degrees/minutes/seconds) and the APRS map pin, distances and iGate position use it instead of the middle of your grid square, which can be a couple of km off.
+</li><li>
+The APRS slice showed &quot;WSPR&quot; as its mode on the Status page and the Console. It now shows &quot;APRS&quot;.
+</li><li>
+Console on the APRS slice: the whole 0-3.2 kHz audio (it was the narrow WSPR window), no cycle lines, and the APRS packets on the right.
+</li><li>
+The APRS slice no longer counts as a WSPR band in the header countdown.
+</li></ul>
+<h2>0.29.0 (2026-12-18)</h2>
+<ul><li>
+<b>APRS on 2 m</b> (VE6KDX asked): a new <b>APRS</b> page with a map (OpenStreetMap), the stations heard and every packet. Settings &gt; APRS (2 m) turns it on: FlexSkim opens one FM slice (DFM, squelch off, muted) on 144.390 MHz, on the XVTR port by default (where the FLEX-6700 receives 2 m), and decodes AFSK 1200 / AX.25 itself. Positions (plain, compressed, Mic-E, NMEA), objects, items, weather, status and messages; course, speed and altitude; tracks of moving stations; distance and bearing from your grid; heard direct or through which digipeater. Other frequencies offered for Europe, Australia, New Zealand, China, Japan, Brazil and Argentina. FlexSkim never transmits on it.
+</li><li>
+<b>Receive-only iGate</b> (optional, off by default): packets heard here go to APRS-IS (rotate.aprs2.net), so they show on aprs.fi. Call defaults to your call -10, the passcode is worked out from it, and the iGate can show itself on the map (the middle of your grid square, every 30 minutes). Packets from the internet or marked NOGATE/RFONLY are not gated; nothing is ever sent to RF. iGate changes don&#x27;t restart skimming.
+</li><li>
+The APRS slice takes one slice and one panadapter, and one of the radio&#x27;s receivers (SCUs) for its antenna: with the HF bands already on two antennas it is left out, and the Status message says why. Settings won&#x27;t save a plan that needs more antennas than the radio has receivers.
+</li><li>
+<b>Fix: per-band antennas were ignored for slices since 0.20.0</b> whenever &quot;IQ streams for busy bands&quot; was on (the default): every slice opened on the default antenna. A copy of the antenna list onto itself emptied it. Slices now open on the antenna each band is set to.
+</li><li>
+Tests: APRS parser examples from the APRS spec, the APRS-IS passcode, and 40 synthetic packets through the demodulator with noise, pre-emphasis tilt and baud error (ctest <code>aprs</code>).
+</li></ul>
+<h2>0.28.2 (2026-12-18)</h2>
+<ul><li>
+False FT8/FT4/FST4 decodes dropped: a message whose callsign has no country and no prefix in the country file even starts like it (VE6KDX&#x27;s 630 m &quot;TU; J10BEN RC6LWP R 599 7280&quot;), or an FST4 message in contest format (&quot;TU; ...&quot;, &quot;5x9&quot;). Special-event calls and DXpeditions pass (8J1RL, TX5S, 3Y0J, VC3T, /MM). Dropped decodes are logged as &quot;[ftx] dropped ...&quot; and not shown, spotted or uploaded. Needs the country file; without it nothing is dropped.
+</li><li>
+Noise tools: FlexSkim now switches off only the tools a slice reports as on, and sets AGC only when it differs. 0.28.1 sent &quot;off&quot; for every tool, so the log filled with harmless radio errors (0xE2000000, &quot;Bad field &#x27;rnnoise=0&#x27;&quot; on a 6700 without those tools; VE6KDX&#x27;s log).
+</li><li>
+WSPR and FT8/FT4 pages list their cards lowest band first (2200 m ... 6 m), slices and IQ streams mixed, like the Settings grid. Before, slices came first in slice-letter order, then IQ streams (VE6KDX asked).
+</li><li>
+WSPR and FT8/FT4 cards: the detail line (DAX/antenna, &quot;From the IQ stream&quot;) always sits on its own single line, so the audio bars and activity bars line up across slice and IQ cards (VE6KDX).
+</li><li>
+IQ panadapters left open when FlexSkim is killed (the installer updating it, a crash) are closed on the next start, also when following SmartSDR, where they showed up as SmartSDR&#x27;s own empty pans and left no room: &quot;the radio refused 4&quot; IQ streams (VE6KDX, after installing 0.28.1). FlexSkim lists the IQ-only pans it opens in iq_pans.txt next to the settings; a pan that has a slice on it by then is left alone.
+</li><li>
+Preamp per antenna offers the radio&#x27;s own range (asked with <code>display pan rfgain_info</code>; the 6700 goes to +40 dB, VE6KDX), falling back to -10 to +40 dB.
+</li></ul>
+<h2>0.28.1 (2026-12-18)</h2>
+<ul><li>
+Status &gt; This PC: FlexSkim&#x27;s CPU bar and figure no longer vanish when two pages (say the PC and an iPad) ask at nearly the same moment; CPU is measured over at least 3 s and the last figure is always shown (VE6KDX found it).
+</li><li>
+More decodes from the radio&#x27;s own settings (VE6KDX asked what else the API offers), under Settings &gt; Bands and slices:
+<ul><li>
+AGC on FlexSkim&#x27;s slices: Slow (default, and now on FT8/FT4 slices too; before, they kept whatever the radio had), Off (fixed gain), Medium, Fast or Leave as the radio has it.
+</li><li>
+The radio&#x27;s noise tools (NB, NR, ANF, LMS NR/ANF, ANFT, NRF, RNNoise, Speex NR, APF) are switched off on FlexSkim&#x27;s slices (on by default), and again if band memory turns one back on. The log shows each slice&#x27;s AGC and noise-tool state.
+</li><li>
+Wideband noise blanker (WNB) option, off by default.
+</li><li>
+Preamp per antenna (rfgain), &quot;As is&quot; by default; the radio shares it between all pans on that antenna. Settings shows what the radio reports.
+</li></ul>
+</li><li>
+Plans now keep their own 630 m / 2200 m modes: the plan editor has the WSPR, FST4W and FST4 chips (with periods), the plan list shows them, and switching to a plan applies them (VE6KDX asked). Settings still has them for what&#x27;s running now. Plans saved before this keep following Settings until edited. Plan lines in the settings file get two optional fields: <code>Name|freqs|ants|cw_bands|iq_rate|lf630|lf2200</code>.
+</li><li>
+Console: the decode list of an IQ stream (e.g. 60m WSPR + FT8) is now laid out like a WSPR slice&#x27;s: an FT8 (or FT4) section with time, message and dB, then a WSPR section with call, grid, dB and km (VE6KDX asked). The old &quot;FT4 and WSPR marked&quot; line, wrong on most bands, is gone.
+</li><li>
+Credit now reads &quot;Designed and tested by VE6KDX. Code written by Claude (Anthropic) using Claude Code&quot; (About, website, README, installer, start-up line, --version). VE6KDX stays the copyright holder.
+</li></ul>
+<h2>0.28.0 (2026-12-18)</h2>
+<ul><li>
+<b>Windows installer</b>: <code>FlexSkim-0.28.0-setup.exe</code> installs into Program Files\FlexSkim with Start menu (and optional desktop) shortcuts, lets FlexSkim through Windows Firewall on private networks, can start FlexSkim at sign-in, and closes a running FlexSkim before updating. Uninstall from Windows Settings &gt; Apps; settings in %APPDATA%\FlexSkim are kept. The zip is still there for those who prefer it.
+</li><li>
+<b>Optional password for other devices</b> (Settings &gt; Advanced, empty = off). Other devices watch freely; the first change they make asks for the password, which is then remembered on that device (&quot;Forget password on this device&quot; at the bottom of the page). The PC running FlexSkim never asks and is the only one that can set it. Stored salted and hashed; 5 wrong tries lock logins for a minute. View only still wins.
+</li><li>
+<b>CW only</b>: Settings can be saved with no WSPR/FT8/FT4 band ticked when CW skimmer bands are (VE6KDX found &quot;Pick at least one band&quot; blocking it). Plans can be CW-only too.
+</li><li>
+<b>60 m as an IQ band</b>: WSPR + FT8 on 60 m now share one 24 kHz IQ stream when &quot;IQ streams for busy bands&quot; is on, instead of two slices (VE6KDX asked). 60 m is never skimmed for CW.
+</li><li>
+<b>630 m FST4 decodes no longer vanish</b> from the FT8/FT4 page: they shared a 600-message list with FT8, which 4 busy FT8 bands turned over in about 3 minutes. FST4 now has its own list, kept for an hour, so the Decodes view and the 630m FST4 card show them (bug since 0.26.0).
+</li><li>
+FT8/FT4 page: audio meters on the IQ-stream cards (when the stream also has WSPR) and on the FST4 card.
+</li><li>
+<b>iPhone/iPad alerts</b>: iOS pauses or reloads the page in the background, and each reload quietly took everything already in the list as seen. Each device now remembers when it last looked and alerts for what came in meanwhile (up to 10 minutes back).
+</li><li>
+<b>View only</b>: the Spots page&#x27;s Clear button is hidden on view-only devices (it did nothing there), and every button now says why when FlexSkim refuses it, or when FlexSkim can&#x27;t be reached.
+</li><li>
+WSPR: the callsign table hashtable.txt is only rewritten when it changed (it was rewritten after every band&#x27;s decode).
+</li><li>
+Code signing ready: <code>build-windows.sh</code> signs FlexSkim.exe and the installer when given a certificate (docs/SIGNING.md). This release is not signed yet.
+</li><li>
+Website: <code>tools/site/make_site.py</code> builds a FlexSkim site (Home, Download, User Guide, Release Notes, Support, About) for GitHub Pages.
+</li><li>
+LICENSE file (GPL-3.0) at the top of the source.
+</li></ul>
+<h2>0.27.0 (2026-12-17)</h2>
+<ul><li>
+<b>Mute FlexSkim&#x27;s slices on the radio</b> (Settings &gt; Bands and slices, on by default; VE6KDX heard slice audio in his headphones). FlexSkim sends <code>audio_mute=1</code> to its own slices only; the DAX audio it decodes is not affected. A slice left behind on Stop is unmuted. Setting <code>mute_slices</code>.
+</li><li>
+Header countdown also shows FST4 and FST4W with their periods (&quot;FST4-60 0:46 · FST4W-120 1:46&quot;).
+</li><li>
+The slice count above the band grid names 630 m / 2200 m modes (&quot;630m WSPR+FST4W+FST4&quot;).
+</li><li>
+Console: a 630 m / 2200 m slice gets an &quot;FST4 200-2900&quot; view, FST4W calls tagged at the end of their period and FST4 calls on their signal; the side panel lists WSPR, FST4W and FST4 in separate sections.
+</li><li>
+<b>Band cards in the Console style</b> on the WSPR and FT8/FT4 pages: slice badge, band, frequency, mode chips and an audio meter in the card&#x27;s top line (the &quot;Audio captured&quot; row is gone; hover the meter for the number).
+</li><li>
+<b>Compact header pills</b> on narrow windows, tablets and phones: a pill with nothing to report shows only its dot and a short name; amber or red pills stay full size.
+</li><li>
+WSPR drift is now cut to a whole number the way WSJT-X does it (it was rounded), so both programs show the same drift.
+</li><li>
+<b>Automatic decoder tests</b> (<code>ctest</code>): 5 recorded WSPR slots (40 m and VE6KDX&#x27;s 630 m) must give exactly WSJT-X 2.7&#x27;s Deep decodes line for line, and 3 of VE6KDX&#x27;s 630 m FST4-60 recordings plus 2 simulated FST4/FST4W signals must decode as WSJT-X does. The drift difference above was found this way.
+</li><li>
+Code tidy-up for people who build it: <code>main.c</code> split into <code>session.c</code>, <code>webapi.c</code>, <code>ftxlog.c</code>, <code>lf.c</code> and <code>schedrun.c</code> with a shared <code>app.h</code>; the web page is now built from <code>web/src/</code> (page, style, and one script per page). The built page is unchanged.
+</li><li>
+iPhone/iPad: &quot;Add to Home Screen&quot; now shows the FlexSkim logo (VE6KDX found a blank icon). Safari ignores SVG icons, so FlexSkim now serves a 180 px PNG at /apple-touch-icon.png. Remove the old shortcut and add it again to see it.
+</li><li>
+New README and new Help screenshots.
+</li></ul>
+<h2>0.26.0 (2026-12-17)</h2>
+<ul><li>
+<b>FST4W and FST4 on 2200 m and 630 m</b> (VE6KDX asked). The 2200 m and 630 m tiles under Settings &gt; Bands have FST4W and FST4 chips next to WSPR, each with its period: FST4W 120/300/900/1800 s, FST4 60/120/300 s. They decode from the same slice as WSPR, so they cost no extra slice; each mode keeps its own period. Settings <code>lf630</code> and <code>lf2200</code> (for example <code>W,FW120,F60</code>; empty = WSPR only, as before).
+<ul><li>
+The decoder is WSJT-X 3.0.1&#x27;s own FST4 code (Fortran, GPL-3.0) built into FlexSkim, run at WSJT-X&#x27;s deepest setting (Deep, with a-priori decoding). FST4W searches 1400-1600 Hz like WSJT-X; FST4 200-2900 Hz. Decodes that WSJT-X would mark &quot;?&quot; are shown but not reported.
+</li><li>
+FST4W decodes go to the WSPR page (marked FST4W-120 and so on), the panadapter and WSPRnet, with WSJT-X&#x27;s mode numbers (3 = FST4W-120, 5, 15, 30).
+</li><li>
+FST4 messages go to the FT8/FT4 page (a &quot;630m FST4&quot; card, kept for an hour), the panadapter, PSKReporter, the telnet port and the WSJT-X UDP feed.
+</li><li>
+&quot;Save WSPR slot audio&quot; also saves FST4/FST4W periods, in FST4W-120 / FST4-60 sub-folders.
+</li><li>
+Tested with a simulated radio playing FST4W-120 and FST4-60 signals from WSJT-X&#x27;s fst4sim: every period decoded and uploaded. Not yet tried on real signals.
+</li><li>
+Building from source now needs gfortran (<code>install.sh</code> installs it).
+</li></ul>
+</li><li>
+Console: an IQ stream&#x27;s WSPR/FT8/CW zoom buttons and call tags were about 450 Hz off on 80 m and 30 m (VE6KDX found it): the page got the stream&#x27;s centre rounded to 3 decimals (3.573 for 3.57255). Now sent exact (/api/iq and /api/wf centre_mhz, 6 decimals).
+</li><li>
+Status &gt; Spot feeds lists WSPRnet first: &quot;WSPRnet: N sent, N waiting, N failed&quot; (VE6KDX asked; it was only in the header pill).
+</li></ul>
+<h2>0.25.0 (2026-12-17)</h2>
+<ul><li>
+<b>WSPR bands decode in parallel</b>, one band per CPU core (VE6KDX asked). 0.24 decoded one band after another on one core: about 9 s per band in Deep, so 6 bands took nearly a minute. Now with 6 bands and 6 free cores they all finish in about 9 s.
+<ul><li>
+WSJT-X&#x27;s wsprd was made thread-safe: FFTW plans are made per call (the planner is shared, so plan making is locked program-wide, also for the CW and FT8 code), two demodulator caches became locals, the OSD&#x27;s generator matrix is filled once under a lock, and the shared callsign hash table has its own lock.
+</li><li>
+Checked on the 29 recorded 40 m slots: decoded as 4 &quot;bands&quot; at once, every band gives exactly WSJT-X 3.0.1&#x27;s 234 Deep decodes, in the time one band took before.
+</li><li>
+Settings &gt; Advanced &gt; <b>WSPR decoder threads</b>: Auto (default: CPU threads less one, at most 8) or 1-8. Setting <code>wspr_threads</code> (0 = auto); the old <code>decoders</code> setting is ignored. The log says &quot;[wspr] N decoder thread(s)&quot; at start.
+</li></ul>
+</li><li>
+Settings &gt; Bands &gt; <b>60m WSPR frequency</b>: Auto by grid (default), 5.2872 (Europe, Africa, Asia) or 5.3647 (the Americas). VE6KDX&#x27;s 60 m slice heard nothing on 5.2872: North American stations use 5.3647. Changing it moves a ticked 60 m WSPR slice and the plans&#x27; 60 m slices. Settings files from before 0.25 are moved to the frequency for their grid once. Setting <code>wspr60</code> (&quot;&quot; / &quot;5.2872&quot; / &quot;5.3647&quot;).
+</li><li>
+Log: lines from different threads no longer mix (&quot;[IQ 30m] 3 deco00de00(s00)&quot; in VE6KDX&#x27;s log). 0.24.1 wrote the log unbuffered, so Windows wrote lines in pieces; it is now buffered and flushed every 0.1 s.
+</li><li>
+Console: <b>Brightness</b> works again (VE6KDX found it stuck). With Auto level on (the default) the slider was greyed out. Now moving it turns Auto level off and sets the level; with Auto on, the slider follows the automatic level. Right is now brighter (it was the other way round).
+</li></ul>
+<h2>0.24.1 (2026-12-16)</h2>
+<ul><li>
+Ready for other FlexRadio models (VE6KDX asked before a beta). Tested against a fake radio set up as a 2-slice radio (FLEX-6400/8400, Aurora AU-510) and a 4-slice radio (6600/8600, AU-520); not yet on real ones.
+<ul><li>
+Every slice and IQ stream needs a panadapter, and these radios have as many panadapters as slices. FlexSkim now fits IQ streams into what the slices leave (a CW-only stream sharing a slice&#x27;s panadapter needs none) instead of asking the radio for panadapters it doesn&#x27;t have.
+</li><li>
+Bands that don&#x27;t fit (too many bands, no panadapter left, or an antenna with no free receiver) are named in the message bar, which turns amber: &quot;Left out, no room on the FLEX-8600 (4 slices/panadapters): 30m WSPR FT8, 20m WSPR FT8&quot;.
+</li><li>
+Settings counts panadapters against the radio&#x27;s own number (it said 8 for every model) and log/Status messages name the model instead of &quot;8&quot;.
+</li><li>
+If the radio refuses an IQ stream anyway, the message bar says &quot;N of M IQ streams&quot;.
+</li><li>
+Model names are matched anywhere in the radio&#x27;s reply (e.g. &quot;AU-520M&quot;).
+</li></ul>
+</li><li>
+Settings &gt; Advanced &gt; <b>Save support report</b>: one text file with versions, the radio&#x27;s model and replies, settings (log file paths cut to their file names), what is running and the last ~500 KB of the log. FlexSkim now keeps that much of its log in memory (the console shows everything as before). Server: GET /api/report.
+</li><li>
+Header: the countdown now shows each mode that is running, labelled: &quot;next WSPR 1:16 · FT8 0:06 · FT4 0:06&quot; (it was the WSPR slot only, VE6KDX noticed). On a phone it shows the mode of the page you&#x27;re on.
+</li><li>
+Console: slow waterfalls (WSPR slices, 1 to 4 lines a second) glide smoothly between lines instead of stepping a pixel at a time (VE6KDX asked).
+</li></ul>
+<h2>0.24.0 (2026-12-16)</h2>
+<ul><li>
+<b>New WSPR decoder: WSJT-X&#x27;s own.</b> FlexSkim now decodes WSPR with wsprd from WSJT-X 2.7.0 (its decoder files are identical in 3.0.1), run as WSJT-X runs it: three passes with subtraction, block demodulation (1, 2 and 3-symbol blocks plus bit-by-bit), the ordered-statistics decoder (OSD) for stations already in the hash table, and in Deep mode more candidate signals.
+<ul><li>
+On VE6KDX&#x27;s 29 recorded 40 m slots: FlexSkim 0.23 found 190 stations, 0.24 Normal 214, Deep 232. These are exactly WSJT-X 3.0.1&#x27;s decodes (same calls, SNR, frequency), checked line by line.
+</li><li>
+WSJT-X&#x27;s OSD decoder is Fortran; it is translated to C (third_party/wsprd/osdwspr.c), checked to give identical output to the Fortran on all 29 slots.
+</li><li>
+Settings &gt; Advanced &gt; <b>WSPR decoding</b>: Deep (default) or Normal. Deep costs about 9 s of one core per band per slot, Normal about 3 s (0.23: 1.4 s). Setting <code>wspr_deep</code>.
+</li><li>
+The callsign hash table (for <code>&lt;CALL&gt;</code> type-3 messages and OSD) is kept in hashtable.txt in the settings folder.
+</li><li>
+DT is now WSJT-X&#x27;s own (0.0 = started 1 s into the slot); no change in meaning.
+</li></ul>
+</li><li>
+Console: the waterfall slides evenly. Lines are held in a short queue (0.3 s, growing to 1.5 s by itself on a slow link) and painted one at a time, instead of in a jump every quarter second (VE6KDX asked).
+</li><li>
+Console: an IQ stream that doesn&#x27;t skim CW no longer shows &quot;CW skimmer&quot; with left-over CW spots (VE6KDX found it); the right side lists that stream&#x27;s FT8, FT4 and WSPR decodes, and parts it doesn&#x27;t decode are greyed and marked &quot;(not decoded)&quot;.
+</li></ul>
+<h2>0.23.1 (2026-12-16)</h2>
+<ul><li>
+Console: a <b>Speed</b> choice for the waterfall, Fast, Normal or Slow (VE6KDX asked). Slow keeps about 3 minutes on screen (IQ 2.5 lines/s, FT8/FT4 3, WSPR 1) so CW tags stay in view; each slow line averages the spectra taken since the last one, so short keying isn&#x27;t missed. Remembered on each device. Server: /api/wf sp=f|n|s.
+</li><li>
+Settings &gt; Advanced &gt; <b>Save WSPR slot audio</b> (off by default, VE6KDX approved): every WSPR slot on the chosen band is saved as a 16-bit 12 kHz WAV (WSJT-X naming, YYMMDD_HHMM.wav) in <code>wspr_slots/&lt;band&gt;</code> next to the settings file, newest 180 kept. These recordings are for comparing FlexSkim&#x27;s WSPR decoder with WSJT-X&#x27;s before the 0.24.0 decoder upgrade. Setting <code>save_wspr</code> (&quot;&quot; or e.g. &quot;20m&quot;); doesn&#x27;t restart the radio session.
+</li></ul>
+<h2>0.23.0 (2026-12-16)</h2>
+<ul><li>
+New <b>Console</b> page (VE6KDX asked): a radio-console view with live waterfalls. Your slices and IQ streams are down the left; pick one to see its live spectrum and waterfall, with a tag on each decoded signal, and its decodes on the right.
+<ul><li>
+FlexSkim draws the waterfall itself from the audio or IQ its decoders already get (src/wf.c, a windowed FFT max-pooled to at most 768 columns), so the radio&#x27;s load doesn&#x27;t change. Lines come at 2/s (WSPR), 8/s (FT8/FT4) or 12/s (IQ), about 0.2 s behind the air. Only what a browser is watching is computed, up to 4 views at once, and it stops 15 s after the last look. Server: GET /api/wf (k=s|i, i, lo, hi, since).
+</li><li>
+WSPR slices: 200/300/1000 Hz windows at 0.7 Hz per bin, slot lines, call tags at the end of each slot.
+</li><li>
+FT8/FT4 slices: 0 to 3.2 kHz, cycle lines, call tags on each signal, coloured green (CQ), red (new one), orange (new band/mode), yellow (calling you).
+</li><li>
+IQ streams: the whole stream with the CW, FT8, FT4 and WSPR parts shaded, buttons to zoom to each part, click-to-zoom 12 kHz, CW tags with WPM.
+</li><li>
+Auto level (black level from the band noise), brightness, contrast and four colour sets, remembered on each device.
+</li></ul>
+</li><li>
+Settings &gt; <b>Appearance</b> &gt; Start page: open FlexSkim on WSPR or Console (per device). The Console page also has an &quot;Open FlexSkim on this page&quot; box.
+</li><li>
+The page&#x27;s tab bar scrolls sideways on a phone instead of widening the page.
+</li></ul>
+<h2>0.22.1 (2026-12-16)</h2>
+<ul><li>
+Spots: a <b>Recent alerts</b> box above the list (VE6KDX asked). It shows the last 30 minutes, newest first, grows up to 10 rows then scrolls, and hides when there are none. Alerts are sorted by time; before, each batch was added in arrival order.
+</li><li>
+Spots: the country file, log and cluster lines are now one slim line of dots (hover for details, click for Status). The details moved to a new <b>Spots and log</b> card on the Status page, with each cluster&#x27;s state and spot count.
+</li><li>
+Status page is shorter (VE6KDX asked): Radio | Radio health + This PC | GPS + Time and spot feeds | Spots and log, then the slices and IQ streams.
+</li><li>
+FT8/FT4 band cards get the activity bar the WSPR cards have (VE6KDX asked): decodes per 2 minutes over the last hour, FT8 and FT4 stacked in two shades, plus &quot;Decodes, last hour&quot; and &quot;Stations, last hour&quot;. FlexSkim keeps the counts (/api/ftx &quot;hist&quot;), so they are there when the page opens.
+</li><li>
+Cluster and RBN spots with impossible calls (for example 1A9VO3QEV, a skimmer&#x27;s bad FT4 decode) are dropped before they reach the list, alerts or panadapters.
+</li><li>
+Schedule: the next-change line said &quot;sunrise min&quot; for a change exactly at sunrise.
+</li></ul>
+<h2>0.22.0 (2026-12-15)</h2>
+<ul><li>
+New <b>Schedule</b> page (VE6KDX asked): plans and the schedule moved out of Settings.
+<ul><li>
+Plans have their own editor with its own band grid, CW bands and IQ width, so making or changing a plan never touches the radio or the Settings page. &quot;Copy what&#x27;s running now&quot; starts a plan from the current bands.
+</li><li>
+A big on/off switch for the schedule, with what is running and the next change in your own time.
+</li><li>
+&quot;Run now&quot; on each plan puts it on the radio after a confirm (and turns the schedule off if it was on, so it doesn&#x27;t switch straight back). Server: POST /api/plan/run.
+</li><li>
+A 24-hour bar shows which plan runs when today, with night at your grid shaded and sunrise/sunset marked.
+</li><li>
+Everything on the page saves as you change it, without restarting the radio session. Renaming a plan carries through to the schedule.
+</li></ul>
+</li><li>
+Settings split into sections with a side menu: Radio, Bands and slices, CW skimmer, Reporting, Spots and log, Advanced. An amber dot marks sections with unsaved changes. Bands and slices says when its bands came from a plan.
+</li><li>
+Header pills are shortcuts: Running/Audio/temperature to Status, WSPRnet to WSPR, PSKReporter/Telnet to Settings &gt; Reporting, Plan to Schedule. Settings sections have their own addresses (#settings/report).
+</li><li>
+Up to 4 DX cluster / RBN connections at once (VE6KDX asked), e.g. RBN port 7000 (CW) and 7001 (FT8/FT4) plus a cluster node. Spots from several merge into one line. Changing one connection leaves the others connected. The Spots page shows each connection&#x27;s state.
+</li><li>
+Quieter log: the radio&#x27;s status lines and per-stream detail only show with the new &quot;Detailed log&quot; box (Advanced) or <code>-v</code>.
+</li><li>
+WSPRnet Version column now shows <code>FlexSkim</code> + the middle version number (<code>FlexSkim22</code>), so you can see which release a station runs (VE6KDX asked; WSPRnet shows about 10 characters).
+</li><li>
+When the schedule switches plans, the Settings page shows the new bands by itself.
+</li><li>
+Wording pass across Settings: shorter hints, consistent names.
+</li></ul>
+<h2>0.21.4 (2026-12-14)</h2>
+<ul><li>
+The connection to the radio has a 5 s limit and logs each step (&quot;connecting...&quot;, &quot;connected, waiting for the radio&#x27;s greeting&quot;), so a stall can&#x27;t hang FlexSkim; it tries again every 15 s. VE6KDX&#x27;s first start of each new version stalled while the Windows firewall / Norton prompt for the new program was up.
+</li><li>
+If the web port is already taken (most likely by another FlexSkim still running), FlexSkim now says so and doesn&#x27;t start, instead of running without a web page beside the other copy.
+</li></ul>
+<h2>0.21.3 (2026-12-14)</h2>
+<ul><li>
+Fix: without SmartSDR, the radio brings back the panadapters FlexSkim had open in its last session (for example its IQ-stream panadapters) when FlexSkim signs in. They were left open and took the room of new ones, so VE6KDX&#x27;s 30 m and 20 m IQ streams were refused (0x50000009) even after a power cycle. FlexSkim now closes its own station&#x27;s restored panadapters at sign-in (&quot;[pans] closing N panadapter(s) the radio restored...&quot;).
+</li><li>
+Spots: alert settings open from a &quot;🔔 Alerts&quot; button next to Clear (it shows &quot;Alerts on&quot; when any are ticked), with a Done button, instead of a fold-out line (VE6KDX asked).
+</li></ul>
+<h2>0.21.2 (2026-12-14)</h2>
+<ul><li>
+Fix: FlexSkim could hang for ever at &quot;Connecting&quot; when the radio accepted the connection but never sent its greeting (VE6KDX&#x27;s 6700, likely still holding an old session). It now gives up after 10 s, says so in the log, and tries again every 15 s.
+</li></ul>
+<h2>0.21.1 (2026-12-14)</h2>
+<ul><li>
+Alerts (VE6KDX asked): under Spots &gt; Alerts, tick New one / New band / New mode / New slot / Unconfirmed, optionally limited to bands, CW / Digital / Phone, or stations heard here. A match brings a banner on any FlexSkim page, a beep and optionally a Windows pop-up; once per call, band and mode every 30 minutes; last 50 under Recent alerts. Kept per browser.
+</li><li>
+The spot list holds 20,000 lines (was 1,500, which a Reverse Beacon Network feed filled in under an hour). Filtering now happens in FlexSkim, and the page gets the newest 500 matches.
+</li><li>
+LoTW file: a QSO counts as confirmed only when its QSL_RCVD is Y, so an &quot;all QSOs&quot; download no longer marks everything confirmed. A file without QSL_RCVD fields still counts as all confirmed.
+</li></ul>
+<h2>0.21.0 (2026-12-14)</h2>
+<ul><li>
+New <b>Spots</b> page (VE6KDX&#x27;s idea, like DX Summit): FlexSkim&#x27;s own CW, FT8, FT4 and WSPR stations plus a DX cluster&#x27;s spots in one list, one line per call, band and mode, with country, continent, spotter, comment and &quot;Heard here&quot; (mode and SNR when FlexSkim decoded it). Filters: band, mode (CW, Digital, Phone, FT8, FT4, WSPR), source, continent, needed, call or country, last 15 min / hour / 3 h.
+</li><li>
+DXCC needs from your log: an ADIF export (N1MM Logger+), N1MM&#x27;s live contact broadcast (UDP 12060) and a LoTW confirmations ADIF. Each spot shows NEW ONE (red), NEW BAND / NEW MODE / NEW SLOT (orange) or UNCONFIRMED (yellow). Modes count as CW, Phone or Digital. Log files are read again when they change.
+</li><li>
+Country lookup from the AD1C country file (cty.dat), downloaded to the settings folder and refreshed weekly.
+</li><li>
+DX cluster client (DX Spider, AR-Cluster, CC Cluster): logs in with your call, reconnects by itself.
+</li><li>
+Panadapter spots are coloured by need (red, orange, yellow), and cluster spots can go on the panadapters: needed ones only (default), all, or none.
+</li><li>
+New settings section &quot;Spots, DX cluster and your log&quot;. None of these settings restart the radio session.
+</li></ul>
+<h2>0.20.3 (2026-12-14)</h2>
+<ul><li>
+Fix: WSPR cards of IQ-stream bands showed a red dot (no audio) and the header&#x27;s Audio count was short, although they decoded fine. The radio sends 512 IQ pairs per packet, so the &quot;audio arriving&quot; mark was never updated (the fake radio used 128).
+</li></ul>
+<h2>0.20.2 (2026-12-14)</h2>
+<ul><li>
+Status page: the &quot;CW skimmer: IQ streams&quot; card is now &quot;IQ streams&quot;, with a Modes column showing what is decoded from each stream (CW, WSPR, FT8, FT4), VE6KDX asked.
+</li></ul>
+<h2>0.20.1 (2026-12-14)</h2>
+<ul><li>
+Fix: Save and apply refused more than 8 ticked modes (&quot;Pick 8 bands at most&quot;) although bands in an IQ stream take no slice. It now checks slices plus IQ streams against the radio&#x27;s 8 panadapters, like the line above the band grid. Saved plans keep all ticked modes too (they were cut at 8).
+</li></ul>
+<h2>0.20.0 (2026-12-14)</h2>
+<ul><li>
+Automatic IQ streams (VE6KDX&#x27;s idea): a band with two or more modes ticked (WSPR, FT8, FT4) is skimmed from one DAX IQ stream instead of a slice per mode. The stream is only as wide as the ticked modes need (20 m WSPR + FT8 + FT4: 48 kHz; 10 m with FT4: 192 kHz), so it loads the radio less. A CW band takes every mode ticked on it into its CW stream (widened if needed). Up to 4 IQ streams. Setting &quot;Bands with two or more modes use one IQ stream&quot; under Slices (on by default); those band tiles show &quot;IQ&quot;.
+</li><li>
+WSPR is now decoded from IQ streams too: the stream is mixed down to the same 12 kHz audio a slice gives and goes through the same WSPR decoder, cards, spots and WSPRnet upload. Its card and Status line say &quot;IQ 20m stream&quot;. The radio&#x27;s dropped audio blocks hit slices, not the IQ streams.
+</li><li>
+Settings count slices plus IQ streams against the radio&#x27;s 8 panadapters, and stop you ticking more than fit. Up to 16 frequencies can be ticked (bands in an IQ stream take no slice).
+</li><li>
+The start-up line and status show slices and IQ streams separately.
+</li></ul>
+<h2>0.19.2 (2026-12-13)</h2>
+<ul><li>
+Antennas: FlexSkim now checks each of its slices&#x27; receive antenna along with the frequency and mode, and puts it back when the radio changed it (VE6KDX&#x27;s 630 m slice set to ANT1 came up on RX_A, likely from the radio&#x27;s band memory). Logged as &quot;[slice X] antenna put back to ANT1 (radio had RX_A)&quot;.
+</li><li>
+Run without SmartSDR: every slice on the radio is closed only on FlexSkim&#x27;s first start. A restart (Save, a plan switch, a reconnect) closes only FlexSkim&#x27;s own slices, so a slice you open in SmartSDR while FlexSkim runs stays open.
+</li><li>
+The CW IQ log line names the mode of the slice whose panadapter it shares (FT8, FT4 or WSPR) instead of always &quot;WSPR&quot;.
+</li></ul>
+<h2>0.19.1 (2026-12-13)</h2>
+<ul><li>
+Fix: VE6KDX&#x27;s 10 m slice stayed at 28.0755 MHz (the middle of its panadapter) and decoded nothing, because the radio ignored FlexSkim&#x27;s tune. FlexSkim now unlocks each slice before tuning it, checks the radio&#x27;s answer (and logs a refusal), and checks for a moved slice 15 s after start (then 15 s, then once a minute) from the slice&#x27;s last report, even when the radio sends no new one.
+</li><li>
+The web page shows each slice by the mode FlexSkim runs on it, so an FT8 slice the radio has moved no longer shows up as a WSPR card.
+</li><li>
+FT8/FT4 cards show the slice&#x27;s last cycle and &quot;0 decodes&quot; on a quiet band instead of &quot;waiting&quot;.
+</li><li>
+Plans table: each plan&#x27;s bands go on their own line under its name, no longer hidden behind the buttons.
+</li><li>
+Radio load and help: WSPR needs close to 100% audio when the radio drops audio blocks (as with CW IQ streams); &quot;at its limit&quot; now says WSPR loses decodes.
+</li></ul>
+<h2>0.19.0 (2026-12-13)</h2>
+<ul><li>
+Plans and schedule (Settings &gt; Plans and schedule): save the band grid and CW bands as named plans (up to 8), and let FlexSkim switch between them at UTC times or at sunrise/sunset (plus or minus minutes) worked out every day for your grid square. Switches happen just after an even UTC minute and are logged as [sched]. The header shows the plan in use and the next change.
+</li><li>
+630 m (0.4742 MHz) and 2200 m (0.1360 MHz) WSPR in the band grid.
+</li><li>
+PSKReporter: the server&#x27;s address is looked up without holding the feeds&#x27; lock (and kept for an hour), so a slow or failing name lookup (internet down) can no longer hold up decoding, the web page or a reconnect.
+</li><li>
+Saving settings that only change plans, the schedule, the known-calls list or the spot feeds no longer restarts the radio session.
+</li></ul>
+<h2>0.18.1 (2026-12-13)</h2>
+<ul><li>
+Fix: a slice&#x27;s mode (WSPR, FT8, FT4) now comes from the frequency in Settings, not from the radio&#x27;s first report. VE6KDX&#x27;s 10 m FT4 slice came up as WSPR because the radio still reported the previous run&#x27;s 28.0755 MHz. Panadapters are also centred on the frequency FlexSkim tuned, so they no longer drag a slice back to its old frequency.
+</li><li>
+FT8/FT4 page has Bands and Decodes views, like the WSPR page. Bands has a card for each FT8/FT4 slice and each IQ stream that decodes FT8/FT4. FT8/FT4 slices no longer show on the WSPR page.
+</li><li>
+Settings &gt; Slices: the WSPR/FT8/FT4 tick boxes follow a click on the box itself straight away (before, they only changed after Save).
+</li><li>
+Status: a Mode column in &quot;FlexSkim&#x27;s slices&quot;. The IQ box is now called &quot;CW skimmer: IQ streams&quot;.
+</li><li>
+Start-up log says how many slices run each mode (for example &quot;8 slice(s): 8 FT4&quot;).
+</li><li>
+Settings: the CW skimmer box is renamed &quot;CW skimmer (wide IQ streams)&quot;, with wording based on what the 6700 was measured to handle and an amber warning when the slices plus IQ streams are likely too much.
+</li><li>
+Header: a PSKReporter pill (reports sent, amber or red on send errors) and a Telnet pill (programs connected) when those feeds are on. The WSPRnet pill hides while no slice is on WSPR.
+</li><li>
+Removed the one-off diagnostic files code (packet CSV, WSPR slot WAV) that was never shipped.
+</li></ul>
+<h2>0.18.0 (2026-12-13)</h2>
+<ul><li>
+New: each slice can be WSPR, FT8 or FT4, in any mix (VE6KDX&#x27;s idea). Settings&#x27; band grid has WSPR / FT8 / FT4 chips
+ per band; every ticked chip is a slice on that mode&#x27;s dial frequency (FT8 14.074, FT4 14.080 ...). FlexSkim picks
+ the decoder from the slice&#x27;s frequency, so slices opened in SmartSDR on FT8/FT4 frequencies work too.
+</li><li>
+FT8/FT4 slices are decoded from their 24 kHz DAX audio with ft8_lib (15 s captures; FT4 as two 7.5 s slots) by a
+ worker thread of their own, so they never wait behind WSPR decodes. They get a 100-3100 Hz filter. Their messages
+ go to the FT8/FT4 tab, panadapter spots, PSKReporter, telnet and WSJT-X UDP like the IQ-stream ones.
+</li><li>
+A CW IQ stream leaves out FT8/FT4 on a band where a slice already decodes that mode (no duplicates).
+</li><li>
+Bands view: FT8/FT4 slices get a small card (last cycle, audio) pointing to the FT8/FT4 tab.
+</li><li>
+Test env FTX_DUMP=&lt;prefix&gt; writes FT8/FT4 slices&#x27; captured audio.
+</li></ul>
+<h2>0.17.0 (2026-12-13)</h2>
+<ul><li>
+New: PSKReporter upload of CW, FT8 and FT4 spots (IPFIX over UDP to report.pskreporter.info:4739; every 5 min,
+ each call/band/mode at most every 30 min; templates in the first 3 packets, then hourly). Setting psk.
+</li><li>
+New: CW Skimmer style telnet spot port (setting telnet_port, e.g. 7300): banner, &quot;Please enter your callsign:&quot;,
+ &quot;DX de CALL-#:&quot; lines for CW spots and FT8/FT4 panadapter spots, SKIMMER/SETT answered with the CW ranges
+ (&quot;SETT: vlNormal 14000.0-14070.0&quot;), BYE. For RBN Aggregator, N1MM, Log4OM, cluster nodes.
+</li><li>
+New: WSJT-X style UDP output of every FT8/FT4 decode (heartbeat, status with dial frequency, decode), one id per
+ band and mode (&quot;FlexSkim 20m FT8&quot;). Setting wsjtx_udp (host:port). For Aggregator&#x27;s FT# tab, GridTracker, JTAlert.
+</li><li>
+Changing these, or the SCP switch, no longer restarts the radio session.
+</li><li>
+Status: &quot;Spot feeds&quot; section; Radio load says &quot;at its limit, WSPR still decoding&quot; between 70 and 98 % audio
+ (WSPR decodes down to 70 %), &quot;overloaded&quot; only below that.
+</li><li>
+Help: section 7c on sending spots out and RBN.
+</li></ul>
+<h2>0.16.10 (2026-12-13)</h2>
+<ul><li>
+Fixed: re-anchors of +0.5 s every ~20 s on VE6KDX&#x27;s 6700 (0.16.9). The radio sometimes loses runs of exactly 16 or
+ 32 audio packets, which its 4-bit packet counter can&#x27;t see, so the sample clock fell behind. When packets keep
+ arriving 50 ms or more late for 0.3 s, FlexSkim now adds the lost runs of 16 in place. The per-minute
+ <code>[udp] per slice spacing</code> line counts them (&quot;runs of 16 lost packets filled in&quot;).
+</li><li>
+FT8/FT4 tab shows only the last 2 decode cycles of each band and mode (VE6KDX asked); memory ring cut to 600.
+</li><li>
+Settings: the CW bands, IQ width, FT8/FT4 and SCP options are now their own &quot;CW, FT8 and FT4 skimmer&quot; section with
+ a short explanation (they were tucked under Slices as &quot;CW skimmer bands&quot;).
+</li></ul>
+<h2>0.16.9 (2026-12-13)</h2>
+<ul><li>
+Fixed: with the 6700&#x27;s clock not set, its audio timestamps don&#x27;t move forward, so 0.16.7 and 0.16.8 stacked every
+ WSPR packet on the same instant (WSPR decodes collapsed, and the log filled with &quot;the radio&#x27;s clock is ... behind&quot;
+ lines). The radio&#x27;s clock is now ignored for time of day. Each slice keeps its own sample clock, advanced by the
+ radio&#x27;s timestamps when they move sensibly and otherwise by the packet counter (which also shows lost packets),
+ and anchored to the PC clock. Re-anchor messages are capped at 3 per slice; the per-minute line counts the rest.
+</li><li>
+Decodes and Bands are now one WSPR tab with Bands / Decodes buttons (old #decodes and #bands links still work).
+</li></ul>
+<h2>0.16.8 (2026-12-13)</h2>
+<ul><li>
+New: FT8 and FT4 skimming (VE6KDX asked), decoded with ft8_lib (MIT, Kārlis Goba) from the CW skimmer&#x27;s IQ streams, so it
+ needs no extra slices and doesn&#x27;t touch the WSPR audio. A band&#x27;s IQ stream must cover the mode&#x27;s dial frequency
+ (at 96 kHz: 20 m and 17 m get FT8 and FT4, 15 m and 10 m FT8). New FT8/FT4 tab (band, mode, call and CQ filters,
+ distance), panadapter spots (each station at most every 10 minutes per band and mode), setting &quot;Also decode FT8 and
+ FT4&quot; (on by default). About 1% of one core per 192 kHz band. Upload to PSKReporter is not done yet.
+</li><li>
+Fixed: Settings &gt; Save and apply did nothing while any CW skimmer band was ticked (0.16.6-0.16.7): the CW tick boxes
+ were mistaken for WSPR band tiles.
+</li></ul>
+<h2>0.16.7 (2026-12-13)</h2>
+<ul><li>
+WSPR with CW on, second try: 0.16.6 still timed VE6KDX&#x27;s audio by the PC clock, because his 6700&#x27;s clock isn&#x27;t set at
+ all (its timestamps are nowhere near today&#x27;s date) and 0.16.6 only trusted timestamps after the year 2001. Now any
+ radio timestamp is used for spacing, whatever date it shows. The log and the Status page (&quot;Radio clock&quot;) say
+ &quot;not set (N days off)&quot; for such a radio; that is harmless.
+</li><li>
+The slice note only mentions a DIGU offset other than the usual 1500 Hz.
+</li></ul>
+<h2>0.16.6 (2026-12-13)</h2>
+<ul><li>
+WSPR with CW on: fixed. When the radio&#x27;s clock was 30 s or more off the PC&#x27;s (VE6KDX&#x27;s 6700 has no GPS and had just
+ been power-cycled), FlexSkim ignored the radio&#x27;s timestamps and packed the audio packets that arrived end to end.
+ With the CW IQ streams on, the radio sends only about 86% of the audio packets, so the WSPR audio was squeezed
+ together and the 0.68 s symbols smeared: 0-3 decodes per slot instead of 10-25. FlexSkim now always places the
+ audio by the radio&#x27;s timestamps (the PC clock still gives the time of day), so missing audio stays a gap.
+ The minute log line also says how many packets were timed by the PC clock.
+</li><li>
+Settings: CW skimmer bands are tick boxes (up to 4) instead of a text box.
+</li><li>
+Settings: &quot;Save and apply&quot; sits in a bar that stays at the bottom of the screen and turns amber with unsaved changes.
+</li></ul>
+<h2>0.16.5 (2026-12-13)</h2>
+<ul><li>
+FlexSkim now holds its own slices where it tuned them. If the radio reports a slice on another frequency or not in
+ DIGU, FlexSkim logs it (&quot;[slice H] put back to 21.094600 MHz DIGU (radio had ...)&quot;) and tunes it back, at most once a
+ minute and 5 times per run. Another station&#x27;s 15 m slice (0.12.2) sat at 21.0976 MHz although set to 21.0946, so every 15 m
+ spot was 3 kHz high. RIT or a DIGU offset on a FlexSkim slice is logged too.
+</li><li>
+The WSPR panadapter zoom is at least 4 kHz wide, so the slice no longer sits exactly on the panadapter&#x27;s left edge
+ (the 6700 moves slices near an edge).
+</li><li>
+WSPR: decodes whose callsign can&#x27;t exist (Q prefixes, a leading 0, no proper call area digit and suffix, such as
+ 0X4PEI, 014AJJ, Q66VFY seen at another station) are ignored: not shown on the cards, not spotted, not uploaded. They used to
+ show up as the &quot;furthest&quot; or best &quot;km per watt&quot;. The log still lists them, marked &quot;not a possible callsign&quot;.
+</li></ul>
+<h2>0.16.4 (2026-12-13)</h2>
+<ul><li>
+&quot;Run without SmartSDR&quot;: retries after the radio refuses FlexSkim back off (every 15 s at first, then every minute,
+ then every 5 minutes), so the radio&#x27;s relays don&#x27;t click every 15 s while another program holds it.
+</li><li>
+New log line once a minute when WSPR audio is below 97%: &quot;[udp] per slice by timestamp (ms skipped / skips /
+ clock resets)&quot;. It shows whether the radio&#x27;s own timestamps mark the missing audio, to find out why WSPR decodes
+ drop so much more than the missing audio explains while CW is on (VE6KDX&#x27;s A/B test, 17:48Z 13-Dec).
+</li></ul>
+<h2>0.16.3 (2026-12-13)</h2>
+<ul><li>
+&quot;Run without SmartSDR&quot;: if the radio twice doesn&#x27;t answer &quot;client gui &lt;saved station ID&gt;&quot; (VE6KDX&#x27;s 6700 after an old
+ FlexSkim was killed while signed in, even after a power cycle), FlexSkim asks for a fresh station ID and saves it.
+ Waits up to 10 s for the answer (was 5).
+</li><li>
+A clearer message when port 8080 is taken (usually another FlexSkim still running).
+</li><li>
+CW: contest and activity words after CQ (WES = SKCC Weekend Sprintathon, SKCC, CWT, SST, MST, NS, FOC, FD, NAQP,
+ WWFF, IOTA, ...) count as a CQ, like TEST and POTA.
+</li></ul>
+<h2>0.16.2 (2026-12-13)</h2>
+<ul><li>
+&quot;Run without SmartSDR&quot;: when the radio doesn&#x27;t answer &quot;client gui&quot; (another SmartSDR connected, or the radio still
+ dropping an old connection), FlexSkim now retries every 15 s instead of stopping (VE6KDX&#x27;s run, 16:08Z 13-Dec).
+</li><li>
+CW: calls of an unusual shape that aren&#x27;t in the Super Check Partial list (3 characters like N2Y or M7A, or a
+ 4-letter suffix like WA7AMTM) need 4 copies before they are spotted.
+</li></ul>
+<h2>0.16.1 (2026-12-13)</h2>
+<ul><li>
+CW: fixed a lock-up. A CW band finding a call and the web page asking for the CW tab at the same moment could
+ wait on each other for ever (0.15.0-0.16.0). On VE6KDX&#x27;s overnight run that stopped CW decoding and froze the web page
+ (it kept showing 00:10Z) while WSPR decoding and uploads went on. Spot history now has its own lock.
+</li><li>
+The log window now also shows the status messages from the web page&#x27;s message bar (&quot;Cannot reach the radio&quot;,
+ &quot;Stopped. Press Start.&quot;, ...), so a stall is explained in the log.
+</li></ul>
+<h2>0.16.0 (2026-12-12)</h2>
+<ul><li>
+CW: Super Check Partial (VE6KDX asked). FlexSkim downloads MASTER.SCP from www.supercheckpartial.com into the
+ settings folder (next to flexskim.conf) on your PC, and again when it is a week old; it isn&#x27;t shipped with FlexSkim.
+ A copy you put there yourself is used too. Setting: &quot;Use the Super Check Partial list&quot; (on by default).
+</li><li>
+With the list: a known call is spotted after one copy following CQ/TEST/DE (two elsewhere); calls not in the list
+ need the same as before (2 after CQ/DE, 3 elsewhere), so new and casual operators are still spotted. A copy one
+ letter off a known call the same signal has sent is counted as that call.
+</li><li>
+CW tab: number and date of the known calls; a tick after spotted calls that are in the list.
+</li><li>
+Test (VE6KDX&#x27;s 60 s 20 m recording, stand-in list): 9 spots instead of 4, all real calls.
+</li></ul>
+<h2>0.15.1 (2026-12-12)</h2>
+<ul><li>
+CW: &quot;DE&quot; run into a call (&quot;DEW0BZ&quot;, VE6KDX&#x27;s first on-air run) is now read as DE + the call (W0BZ).
+</li><li>
+CW: a call is never built by joining QSO words: &quot;UR 5NN&quot; was spotted as UR5NN. Words like UR, ES, TU, RST, NR,
+ 5NN, 599, 73 are not joined, and nothing containing 5NN or 599 counts as a call.
+</li><li>
+CW: less memory: ONNX Runtime no longer keeps a memory plan for every batch size (VE6KDX&#x27;s 0.15.0 used 750 MB with
+ 4 CW bands; one band in a test went from 326 to 237 MB at the same CPU).
+</li><li>
+VE6KDX&#x27;s first run (0.15.0, 4 x 96 kHz, 8 WSPR bands at 84% audio): about 10 of 12 CW spots real calls in 5 minutes.
+</li></ul>
+<h2>0.15.0 (2026-12-12)</h2>
+<ul><li>
+CW skimmer: FlexSkim now decodes CW. On each band in &quot;CW skimmer bands&quot; (up to 4) it opens a DAX IQ stream,
+ finds every keyed signal in the band&#x27;s CW segment (e.g. 20 m 14.000-14.070), copies it with the DeepCW neural
+ Morse model (third_party/deepcw, MIT, run with ONNX Runtime 1.22, MIT) and posts each callsign as a CW spot on the
+ panadapter (comment: speed, CQ, SNR). A call is spotted once it has been copied twice, and again on the same
+ frequency after 10 minutes.
+</li><li>
+New CW tab: the CW spots (filter by band, call, CQ only) and every signal being copied, with its live text.
+</li><li>
+New API: GET /api/cw. &quot;Clear&quot; also clears the CW spots.
+</li><li>
+Tested on VE6KDX&#x27;s 60 s 20 m recording (192 kHz): K0BUF, N5QLZ, K4SWL, NZ0T, W0MM spotted; KA1UUM, KA8HDT, W0GAF,
+ WA5ZEG, KF0VZY and others copied. About 9% of one CPU core per 192 kHz band.
+</li><li>
+Windows zip now has onnxruntime.dll next to FlexSkim.exe; Linux installs it in /usr/lib/flexskim. Without it
+ FlexSkim runs WSPR as before and the CW tab says why CW is off.
+</li><li>
+tools/cw_replay: runs a recorded IQ file through the CW skimmer.
+</li></ul>
+<h2>0.14.7 (2026-12-12)</h2>
+<ul><li>
+CW test: when FlexSkim moved the 10 m panadapter for a 96 kHz IQ stream, the radio moved the WSPR slice on it from
+ 28.1246 to 28.0834 MHz (it sat 7 kHz from the panadapter&#x27;s edge). The WSPR slice is now kept at least 8 kHz inside
+ the edge, and is tuned back to its WSPR frequency right after the panadapter moves.
+</li><li>
+VE6KDX&#x27;s test: 8 WSPR slices + 4 IQ streams at 96 kHz = 88% WSPR audio, IQ 100%. 4 WSPR + 4 x 192 kHz = 98%.
+</li></ul>
+<h2>0.14.6 (2026-12-12)</h2>
+<ul><li>
+CW test: a CW band with a WSPR slice always shares its panadapter. At 96 kHz the 10 m WSPR window (28.126 MHz) was
+ outside the stream around 28.075, so FlexSkim looked for a 9th panadapter and found none (VE6KDX&#x27;s test 2). The IQ
+ stream now starts 3 kHz below the band edge, where the CW is busiest, and moves up only as far as it must to keep
+ the WSPR window inside. At 96 kHz: 20 m 14.013-14.099, 15 m 21.012-21.098, 10 m 28.042-28.128.
+ At 192 kHz every band covers its bottom edge and WSPR.
+</li><li>
+VE6KDX&#x27;s tests on the 6700 with 8 WSPR slices: 1 x 192 kHz IQ -&gt; WSPR audio 94%; 3 x 96 kHz -&gt; 92%;
+ 4 x 192 kHz -&gt; 68% (too little for WSPR).
+</li></ul>
+<h2>0.14.5 (2026-12-12)</h2>
+<ul><li>
+CW test: IQ arrives on VE6KDX&#x27;s 6700 (0.14.4: 4 x 192 kHz, 100%, 0 lost, 512 samples a packet). Its floats are
+ little-endian on a +-32768 scale; 0.14.4 read them big-endian (level -803 dBFS). Fixed, and the samples are now
+ scaled to +-1, in the level and in recordings.
+</li><li>
+Known: with 8 WSPR slices plus 4 IQ streams at 192 kHz the 6700 sends only 68% of the WSPR audio, too little to
+ decode. Clear the CW bands box for normal WSPR.
+</li></ul>
+<h2>0.14.4 (2026-12-12)</h2>
+<ul><li>
+CW test: the radio refused the IQ connection&#x27;s UDP port (&quot;Port/IP pair already in use&quot;: it was the WSPR audio&#x27;s
+ port). The IQ now has its own UDP port and receive thread, so it also can&#x27;t delay the WSPR audio on this PC.
+</li></ul>
+<h2>0.14.3 (2026-12-12)</h2>
+<ul><li>
+CW test: still no IQ with 0.14.2 on VE6KDX&#x27;s 6700. The radio sends DAX IQ to a client that is bound to a station (as
+ SmartSDR&#x27;s DAX program is), not to the station&#x27;s own connection. FlexSkim now opens a second connection to the
+ radio, binds it to its station (&quot;client bind&quot;), gives it the same UDP port and creates the IQ streams on it. This is
+ how SparkGap does it on a 6700. The log shows the bind with &quot;[iq] second connection&quot;.
+</li></ul>
+<h2>0.14.2 (2026-12-12)</h2>
+<ul><li>
+CW test: IQ now set up in the order the radio needs: create the IQ stream, then put its channel on the panadapter,
+ then set the rate. 0.14.0/0.14.1 put the channel on the panadapter first; VE6KDX&#x27;s 6700 accepted every command but
+ sent no IQ. The working order comes from SparkGap (open-source skimmer, GPL-3.0), which streams DAX IQ from a 6700.
+</li></ul>
+<h2>0.14.1 (2026-12-12)</h2>
+<ul><li>
+CW test: on VE6KDX&#x27;s 6700 every IQ command was accepted, but no IQ showed up. The log now names every stream the radio
+ sends that FlexSkim didn&#x27;t ask for (once each, with its packet class), and the IQ card says when a stream has had
+ no IQ 6 s after it was set up.
+</li></ul>
+<h2>0.14.0 (2026-12-12)</h2>
+<ul><li>
+CW skimmer, step 1 (VE6KDX asked): DAX IQ streams for testing. New setting &quot;CW test: IQ streams on bands&quot; (Settings,
+ e.g. <code>20,17,15,10</code>, up to 4) and &quot;IQ stream width&quot; (default 192 kHz). For each band FlexSkim puts a DAX IQ channel
+ (1 to 4, in the order given) on the panadapter of that band&#x27;s WSPR slice, or opens a panadapter of its own if WSPR
+ isn&#x27;t running there, and centres it so the CW segment and the WSPR frequency are both inside (20 m: 14.075 MHz,
+ 17 m: 18.100, 15 m: 21.075, 10 m: 28.075). No CW decoding yet.
+</li><li>
+Status page: new &quot;CW test: IQ streams&quot; card with the IQ arriving (% of the rate), packets per second, packets lost per
+ minute by the radio&#x27;s counter, and the stream&#x27;s level. Every command the radio refuses is shown there and logged.
+</li><li>
+Record 60 s of any IQ stream to an IQ WAV file (I left, Q right, 32-bit float, about 92 MB at 192 kHz) next to the
+ settings file. Lost packets are filled with silence so the timing stays right. HDSDR and SDR# can play the file.
+</li><li>
+WSPR is unchanged. With no CW bands set, FlexSkim does exactly what 0.13.1 did.
+</li></ul>
+<h2>0.13.1 (2026-12-12)</h2>
+<ul><li>
+WSPRnet: the Version column on wsprnet.org cut &quot;FlexSkim-0.13.0&quot; down to &quot;FlexSkim-0&quot; (it shows only about
+ 10 characters). Spots now report the version as just <code>FlexSkim</code>. The full version still goes in the upload&#x27;s
+ User-Agent, the log and the web page.
+</li></ul>
+<h2>0.13.0 (2026-12-12)</h2>
+<ul><li>
+Full Help guide (VE6KDX asked): 14 sections with screenshots covering installing, quick start, every page, every
+ setting, SmartSDR vs. own-station mode, phones and View only, amplifier band data, antennas, DAX, clock,
+ troubleshooting and long-term running. Built into FlexSkim (Help link next to the tabs, /help, works offline, on
+ phones and in View only) and shipped as HELP.html in the Windows zip. Printable.
+</li><li>
+WSPRnet: a spot that still fails after its 3 quick tries (timeout or server error) is kept and tried again 2, 5
+ and 10 minutes later, after the even-minute rush. Only then is it counted as failed. Queued now includes spots
+ waiting for a later try. Spots WSPRnet rejects outright (HTTP 4xx) aren&#x27;t retried.
+</li></ul>
+<h2>0.12.2 (2026-12-12)</h2>
+<ul><li>
+WSPRnet: 4 uploads at once instead of one after another (WSPRnet often takes a second or more per spot, so a busy
+ slot could still be uploading when the next one arrived). Tested against a server that takes 1 s per spot: 40
+ spots in 10 s instead of 40 s. On Windows, WinINet&#x27;s 2-connections-per-server limit is raised to 8.
+</li></ul>
+<h2>0.12.1 (2026-12-12)</h2>
+<ul><li>
+View only: the Settings tab is hidden on other devices (VE6KDX&#x27;s idea), so they see only Decodes, Bands and Status.
+</li></ul>
+<h2>0.12.0 (2026-12-12)</h2>
+<ul><li>
+View-only for other devices: new setting &quot;Let other devices change settings and start or stop&quot; (Settings &gt;
+ Advanced; config remote_control, default on). Off: phones, tablets and other PCs can watch every page but the
+ server refuses their changes (HTTP 403), and the page hides Start/Stop, Clear and Save and shows &quot;View only&quot;.
+ Only the computer running FlexSkim can change this setting. New GET /api/whoami.
+</li><li>
+Phone and tablet layout: settings rows stack on narrow screens, one band per line, status cards one per row, and
+ wide tables scroll sideways inside their card instead of widening the page (checked at iPhone 13 and iPad sizes).
+</li></ul>
+<h2>0.11.0 (2026-12-12)</h2>
+<ul><li>
+New setting &quot;Amplifier band data follows&quot; (Settings &gt; Slices; config amp_mhz). For an amplifier switched by the
+ radio&#x27;s USB cables set to &quot;TX Slice&quot; (a band-switched amplifier on CAT cables): FlexSkim makes the chosen band&#x27;s slice the
+ TX slice after start-up, so the amp goes to that band and its antenna instead of whatever band the radio picks.
+ FlexSkim never transmits. Default &quot;No TX slice&quot; keeps 0.9.1&#x27;s behaviour.
+</li></ul>
+<h2>0.10.5 (2026-12-12)</h2>
+<ul><li>
+Status page, Radio health: new &quot;Radio load&quot; line (light / busy, keeping up / struggling / overloaded) with slices
+ and panadapters in use and the worst slice&#x27;s audio over the last hour. The radio reports no CPU load of its own,
+ so this is worked out from what it does report.
+</li><li>
+Status page, raw values: long names (e.g. enforce_private_ip_connections) wrap instead of running into the value.
+</li></ul>
+<h2>0.10.4 (2026-12-12)</h2>
+<ul><li>
+Status page, This PC rearranged: a small table puts CPU and memory for the whole PC and for FlexSkim side by side
+ with bars and fixed-width figures, so nothing jumps around as the numbers change; clock items grouped under Time.
+</li><li>
+&quot;Signal in filter&quot; renamed &quot;Level in filter (noise)&quot;, with a tooltip explaining the S-units.
+</li></ul>
+<h2>0.10.3 (2026-12-12)</h2>
+<ul><li>
+Status page, This PC: FlexSkim&#x27;s own CPU use (as a share of the whole PC, so it compares with the PC&#x27;s figure)
+ and memory, next to the PC totals. The Radio clock line also shows when the radio sends no usable timestamps.
+</li></ul>
+<h2>0.10.2 (2026-12-12)</h2>
+<ul><li>
+Fix: audio was timed by the radio&#x27;s clock, which can be a second or more off (a radio without GPS that nothing
+ sets; VE6KDX&#x27;s decodes showed DT -1.2 s while his PC was GPS-locked). FlexSkim now uses the radio&#x27;s timestamps only
+ for spacing and the PC clock for the time of day. The log and the Status page show how far the radio&#x27;s clock is
+ off.
+</li><li>
+Fix: every DT was reported 1.0 s too low (the vendored wsprd assumes its recording starts 1 s into the slot;
+ FlexSkim&#x27;s starts at the slot boundary). DT now matches WSJT-X, on the page and in WSPRnet reports, so the
+ Clock check reads correctly. A station transmitting on time now shows DT near 0.
+</li></ul>
+<h2>0.10.1 (2026-12-12)</h2>
+<ul><li>
+Credit: &quot;Written by VE6KDX with the use of Claude Code&quot; on the web page footer, at start-up, in --version, in the
+ Windows file properties and in the READMEs.
+</li></ul>
+<h2>0.10.0 (2026-12-12)</h2>
+<ul><li>
+Finds radios on the network by itself (the radio&#x27;s discovery broadcasts on UDP 4992, as SmartSDR does).
+ Settings lists every radio found with a &quot;Use this radio&quot; button; on a fresh install with one radio on the
+ network FlexSkim fills in its IP address. FlexSkim listens only while stopped, so it never holds port 4992 while
+ SmartSDR, DAX or CAT may need it. API: /api/discovery.
+</li><li>
+When stopped with no radio set, the page says it is looking for radios instead of just &quot;Stopped&quot;.
+</li></ul>
+<h2>0.9.3 (2026-12-12)</h2>
+<ul><li>
+Status page, This PC: &quot;Clock check&quot; from the decodes. The median DT of the last hour&#x27;s decodes sits near 0 s when
+ the PC clock is right (green within 0.5 s, amber within 1 s, red beyond). Works on Windows and Linux alike.
+</li></ul>
+<h2>0.9.2 (2026-12-12)</h2>
+<ul><li>
+Status page: &quot;Audio last minute&quot; is measured over the real time that passed (it showed 103%), the health bars are
+ wider, a radio without GPS just says &quot;No GPS fitted&quot;, and Windows shows CPU use.
+</li></ul>
+<h2>0.9.1 (2026-12-12)</h2>
+<ul><li>
+Each slice&#x27;s receive antenna is shown on the Bands cards and on the Status page (which also marks a TX slice).
+</li><li>
+FlexSkim&#x27;s slices are no longer the transmit slice (&quot;slice set N tx=0&quot;). The radio&#x27;s USB/accessory band data
+ follows the TX slice, so a FlexSkim slice on 160 m was switching the amplifier to 160 m.
+</li><li>
+Fix: 0.8.0&#x27;s Status page styles had squeezed the Bands cards&#x27; figures.
+</li></ul>
+<h2>0.9.0 (2026-12-12)</h2>
+<ul><li>
+Windows version: FlexSkim.exe (64-bit, Windows 7 and later), built from the same code with MinGW-w64
+ (build-windows.sh). Opens the web page on start; closing its window closes FlexSkim&#x27;s slices first. Settings in
+ %APPDATA%\FlexSkim\flexskim.conf. WSPRnet upload uses Windows&#x27; own WinINet. The Status page shows CPU use and
+ memory; load average, CPU temperature and clock sync are Linux-only for now.
+</li><li>
+&quot;Run without SmartSDR&quot;: FlexSkim&#x27;s panadapters are opened tiny (64x32 pixels, 1 FPS, slowest waterfall), as
+ nobody looks at them, so the radio has more time for the audio.
+</li><li>
+WSPRnet upload code no longer needs libcurl for escaping; Linux still uses libcurl to send.
+</li></ul>
+<h2>0.8.0 (2026-12-12)</h2>
+<ul><li>
+New Status page: the radio (model, name, serial, firmware, uptime, address, available slices and pans, reference
+ oscillator, transmit state), radio health meters (PA temperature, supply voltages, fans), GPS, this PC (load,
+ memory, CPU temperature, clock sync, dropped packets) and FlexSkim&#x27;s slices (signal level in the filter, audio
+ arriving per minute, packets lost). Everything else the radio reports is under &quot;raw values&quot;. API: /api/status.
+</li><li>
+The radio&#x27;s temperature (hottest meter, normally the PA) is shown in the page header.
+</li></ul>
+<h2>0.7.1 (2026-12-12)</h2>
+<ul><li>
+Fix: 0.6.3/0.7.0 set the waterfall RATE to 100, its fastest; it is now set to 1, the slowest.
+</li></ul>
+<h2>0.7.0 (2026-12-11)</h2>
+<ul><li>
+Each slice&#x27;s panadapter zooms in on the WSPR window (dial + 1.4-1.6 kHz) so the traces are visible. Width is a
+ Settings choice: 2, 3 (default), 5, 10 or 20 kHz, or leave SmartSDR&#x27;s width. Sent again once all slices are up.
+</li></ul>
+<h2>0.6.3 (2026-12-11)</h2>
+<ul><li>
+FlexSkim&#x27;s panadapters open at 5 FPS with the slowest waterfall (Settings, on by default). With 8 pans at full
+ rate the 6700 sent only 76% of the DAX audio; with the displays turned down it sent 92%.
+</li></ul>
+<h2>0.6.2 (2026-12-11)</h2>
+<ul><li>
+Slots now decode from 70% of the audio (8 slices on a 6700 were arriving at 73-75%, just under 0.6.1&#x27;s 75%).
+</li><li>
+Once a minute, when audio is missing, the log also shows per slice how many packets arrived and how many the
+ radio&#x27;s packet counter says were lost, to tell &quot;lost on the network&quot; from &quot;the radio sent fewer&quot;.
+</li><li>
+Logs it if the radio refuses reduced-bandwidth DAX.
+</li></ul>
+<h2>0.6.1 (2026-12-11)</h2>
+<ul><li>
+Fix: with 8 slices on a slower PC about a quarter of the audio packets went missing, and every slot fell below the
+ 90% needed, so nothing decoded and nothing was logged. Slots now decode from 75% up, a short slot is logged with
+ its percentage, and once a minute FlexSkim reports if audio packets are missing and how many this PC dropped.
+</li><li>
+FlexSkim&#x27;s slices get a 1300-1700 Hz filter and slow AGC (Settings, on by default), so strong signals elsewhere
+ in the passband don&#x27;t pump the AGC.
+</li><li>
+The installer raises the Linux UDP receive buffer limit (net.core.rmem_max = 8 MB) so the PC can absorb short stalls.
+</li></ul>
+<h2>0.6.0 (2026-12-11)</h2>
+<ul><li>
+On Stop/exit, optionally load a SmartSDR global profile (picked from the radio&#x27;s list), or the layout saved
+ automatically when FlexSkim started.
+</li></ul>
+<h2>0.5.1 (2026-12-11)</h2>
+<ul><li>
+When FlexSkim opens the slices (following SmartSDR), it first closes your station&#x27;s other slices and their
+ panadapters (keeping slice A, per &quot;When stopping, keep&quot;), so all receivers are free.
+</li><li>
+Each slice&#x27;s antenna is now also set with <code>slice set rxant=</code>, because the radio ignored the antenna given when
+ the panadapter was created.
+</li></ul>
+<h2>0.5.0 (2026-12-11)</h2>
+<ul><li>
+Reads the radio&#x27;s model, slice count, receivers (SCUs) and antenna list on connect; the page limits bands to match.
+</li><li>
+Antenna choice per band (up to as many different antennas as the radio has receivers).
+</li><li>
+DAX channel follows the slice letter (A = DAX 1 ... H = DAX 8) and is put back if changed.
+</li><li>
+&quot;Run without SmartSDR&quot;: FlexSkim signs in as its own station; closes all open slices first.
+</li><li>
+Logo, favicon and new page background; more figures on the band cards.
+</li><li>
+Installer (<code>install.sh</code>, .deb package, background service that starts on boot).
+</li><li>
+Version numbering.
+</li></ul>
+<h2>0.4.0 (2026-12-11)</h2>
+<ul><li>
+Web page on port 8080: decodes, bands and settings; settings file.
+</li><li>
+FlexSkim opens slices on chosen bands, each on its own panadapter, and closes them on Stop
+ (keeping slice A when following SmartSDR).
+</li></ul>
+<h2>0.3.0 (2026-12-11)</h2>
+<ul><li>
+WSPRnet upload; one log line per decode; fix for decodes with an unresolved (hashed) callsign.
+</li></ul>
+<h2>0.2.0 (2026-12-11)</h2>
+<ul><li>
+Headless SmartSDR API client: DAX audio from every slice of one station, wsprd decoder, spots on the panadapter.
+</li></ul></div>
+</main>
+<footer><div class="wrap">FlexSkim 0.31.0 · Designed and tested by VE6KDX. Code written by Claude (Anthropic) using Claude Code · Free software under the
+<a href="https://github.com/Karl-VE6KDX/FlexSkim/blob/main/LICENSE">GNU GPL v3</a> · <a href="https://github.com/Karl-VE6KDX/FlexSkim">Source on GitHub</a><br>
+FlexSkim is not affiliated with or endorsed by FlexRadio. FlexRadio, SmartSDR and FLEX-6000/8000 are trademarks of their owners.</div></footer>
+</body></html>
