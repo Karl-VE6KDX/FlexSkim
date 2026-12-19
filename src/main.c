@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /// @file main.c
-/// @brief FlexSkim: a headless SmartSDR API client that decodes WSPR on up to 8 slices at once, posts the decodes as
+/// @brief OctoSkim: a headless SmartSDR API client that decodes WSPR on up to 8 slices at once, posts the decodes as
 ///        Panadapter spots, optionally reports them to WSPRnet, and serves a web GUI.
 ///
 /// A "session" is one connection to the radio:
@@ -29,8 +29,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <ctype.h>
-#ifndef FLEXSKIM_VERSION
-#define FLEXSKIM_VERSION "dev"
+#ifndef OCTOSKIM_VERSION
+#define OCTOSKIM_VERSION "dev"
 #endif
 #include <stdio.h>
 #include <stdlib.h>
@@ -198,8 +198,8 @@ void on_status(uint32_t from, int ntok, char **tok, void *user) {
         }
         if (c && in_use && atoi(in_use) == 0 && !g.created[idx]) fprintf(stderr, "[slice %c] closed in SmartSDR\n", c->letter);
 
-        // FlexSkim's own slices must stay where it tuned them, in DIGU. Another station's 15 m slice (0.12.2, 13-Dec) reported
-        // 21.0976 MHz although FlexSkim tuned 21.0946, so every 15 m spot was 3 kHz high. Log what the radio says
+        // OctoSkim's own slices must stay where it tuned them, in DIGU. Another station's 15 m slice (0.12.2, 13-Dec) reported
+        // 21.0976 MHz although OctoSkim tuned 21.0946, so every 15 m spot was 3 kHz high. Log what the radio says
         // and put the slice back.
         const int64_t want = atomic_load(&g.want_hz[idx]);
         if (want > 0) {
@@ -292,20 +292,20 @@ void *udp_main(void *arg) {
         }
         struct channel *c = channel_by_stream(p.stream_id);
         if (!c) {
-            // Log each stream FlexSkim didn't ask for once, so a stream arriving under an unexpected number shows up.
+            // Log each stream OctoSkim didn't ask for once, so a stream arriving under an unexpected number shows up.
             static uint32_t seen_ids[32];
             static int nseen;
             bool seen = false;
             for (int k = 0; k < nseen && !seen; ++k) seen = seen_ids[k] == p.stream_id;
             if (!seen && nseen < 32) {
                 seen_ids[nseen++] = p.stream_id;
-                // Mostly the panadapter and waterfall data of FlexSkim's own panadapters: detail only (0.22.0).
-                if (g.verbose) fprintf(stderr, "[udp] packets on stream 0x%08X (class 0x%04X, type %u, %zd bytes) that FlexSkim didn't ask for\n",
+                // Mostly the panadapter and waterfall data of OctoSkim's own panadapters: detail only (0.22.0).
+                if (g.verbose) fprintf(stderr, "[udp] packets on stream 0x%08X (class 0x%04X, type %u, %zd bytes) that OctoSkim didn't ask for\n",
                         p.stream_id, p.packet_class, p.type, len);
             }
             static uint64_t iq_unknown;
             if (g.verbose && iq_is_iq_class(p.packet_class) && iq_unknown++ % 20000 == 0)
-                fprintf(stderr, "[iq] IQ packets on stream 0x%08X that FlexSkim didn't ask for (class 0x%04X)\n",
+                fprintf(stderr, "[iq] IQ packets on stream 0x%08X that OctoSkim didn't ask for (class 0x%04X)\n",
                         p.stream_id, p.packet_class);
             if (g.verbose && ++unknown % 5000 == 1)
                 fprintf(stderr, "[udp] ignoring stream 0x%08X class 0x%04X\n", p.stream_id, p.packet_class);
@@ -599,7 +599,7 @@ static void plan_aprs_hf(void) {
         return;
     }
     if (!cfg->manage_slices) {
-        fprintf(stderr, "[aprs] HF APRS %.4f MHz needs a slice, and FlexSkim is not opening slices: not decoded\n", f);
+        fprintf(stderr, "[aprs] HF APRS %.4f MHz needs a slice, and OctoSkim is not opening slices: not decoded\n", f);
         return;
     }
     if (cfg->nfreqs >= MAX_FREQS) return;
@@ -845,7 +845,7 @@ static void on_cw_spot(const struct cw_spot *c, void *user) {
     fflush(stdout);
 }
 
-/// Starts a CW decoder on each IQ stream once its packets come at the rate FlexSkim set.
+/// Starts a CW decoder on each IQ stream once its packets come at the rate OctoSkim set.
 void cw_start_streams(void) {
     for (int i = 0; i < iq_count(); ++i) {
         struct iq_stream *s = iq_get(i);
@@ -948,7 +948,7 @@ static void on_signal(int sig) {
 
 #ifdef _WIN32
 static _Atomic bool main_done;
-/// Closing the console window, logging off or shutting down: stop cleanly (close FlexSkim's slices) before Windows
+/// Closing the console window, logging off or shutting down: stop cleanly (close OctoSkim's slices) before Windows
 /// ends the process. Windows allows about 5 s.
 static BOOL WINAPI on_console_event(DWORD ev) {
     (void) ev;
@@ -962,15 +962,15 @@ static void usage(const char *prog) {
     fprintf(stderr,
             "Usage: %s [options]\n\n"
 #ifdef _WIN32
-            "Settings are read from %%APPDATA%%\\FlexSkim\\flexskim.conf (change them in the web page).\n"
+            "Settings are read from %%APPDATA%%\\OctoSkim\\octoskim.conf (change them in the web page).\n"
 #else
-            "Settings are read from ~/.config/flexskim/flexskim.conf (change them in the web page).\n"
+            "Settings are read from ~/.config/octoskim/octoskim.conf (change them in the web page).\n"
 #endif
             "Options given here override the file for this run.\n\n"
             "  -h, --host <ip>          Radio IP\n"
             "  -s, --station <name>     SmartSDR station name to follow (default: first GUI client found)\n"
             "  -l, --slices <letters>   Skim these open slices, e.g. ABCD (default: all of the station's slices)\n"
-            "  -f, --freqs <MHz,...>    Open FlexSkim's own slices on these dial frequencies instead\n"
+            "  -f, --freqs <MHz,...>    Open OctoSkim's own slices on these dial frequencies instead\n"
             "  -d, --first-dax <n>      Lowest DAX channel to use (default 1)\n"
             "  -g, --gain <0-100>       DAX audio gain (default 50)\n"
             "  -u, --udp-port <port>    Local UDP port for audio (default: any free port)\n"
@@ -1009,8 +1009,9 @@ int main(int argc, char **argv) {
     for (int i = 1; i + 1 < argc; ++i)
         if (!strcmp(argv[i], "--config")) snprintf(g.cfg_path, sizeof(g.cfg_path), "%s", argv[i + 1]);
     for (int i = 1; i < argc; ++i)
-        if (!strcmp(argv[i], "-V") || !strcmp(argv[i], "--version")) return printf("FlexSkim %s\nDesigned and tested by VE6KDX. Code written by Claude (Anthropic) using Claude Code\n", FLEXSKIM_VERSION), 0;
-    fprintf(stderr, "FlexSkim %s - designed and tested by VE6KDX, code written by Claude (Anthropic) using Claude Code\n", FLEXSKIM_VERSION);
+        if (!strcmp(argv[i], "-V") || !strcmp(argv[i], "--version")) return printf("OctoSkim %s\nDesigned and tested by VE6KDX. Code written by Claude (Anthropic) using Claude Code\n", OCTOSKIM_VERSION), 0;
+    fprintf(stderr, "OctoSkim %s - designed and tested by VE6KDX, code written by Claude (Anthropic) using Claude Code\n", OCTOSKIM_VERSION);
+    config_migrate_old(g.cfg_path);
     const bool had_file = config_load(&g.cfg, g.cfg_path) == 0;
     const char *env = getenv("SSDR_RADIO_ADDRESS");
     if (env && !g.cfg.host[0]) config_set(&g.cfg, "host", env);
@@ -1057,7 +1058,7 @@ int main(int argc, char **argv) {
             case 'K': break; // handled above
             case 'B': g.no_browser = true; break;
             case 'H': usage(argv[0]); return 0;
-            case 'V': printf("FlexSkim %s\n", FLEXSKIM_VERSION); return 0;
+            case 'V': printf("OctoSkim %s\n", OCTOSKIM_VERSION); return 0;
             default: usage(argv[0]); return 1;
         }
         if (key && config_set(&g.cfg, key, optarg) != 0) {
@@ -1089,7 +1090,7 @@ int main(int argc, char **argv) {
     signal(SIGTERM, on_signal);
 #ifdef _WIN32
     SetConsoleCtrlHandler(on_console_event, TRUE);
-    SetConsoleTitleA("FlexSkim " FLEXSKIM_VERSION " - close this window to stop FlexSkim");
+    SetConsoleTitleA("OctoSkim " OCTOSKIM_VERSION " - close this window to stop OctoSkim");
 #else
     signal(SIGPIPE, SIG_IGN);
 #endif
@@ -1105,11 +1106,11 @@ int main(int argc, char **argv) {
     feeds_start(&g.cfg);
     aprs_apply(&g.cfg);
     if (g.cfg.http_port > 0 && httpd_start(g.cfg.http_port, web_handler) != 0) {
-        // Most likely another FlexSkim is still running (VE6KDX 14-Dec: a hung first copy kept the port, the second ran
+        // Most likely another OctoSkim is still running (VE6KDX 14-Dec: a hung first copy kept the port, the second ran
         // without a web page and both talked to the radio). Don't run half-working beside it.
-        fprintf(stderr, "[web] FlexSkim is not starting: port %d is taken, most likely by another FlexSkim that is still "
-                        "running. End every FlexSkim in Task Manager (or change http_port in the settings file), then "
-                        "start FlexSkim again.\n", g.cfg.http_port);
+        fprintf(stderr, "[web] OctoSkim is not starting: port %d is taken, most likely by another OctoSkim that is still "
+                        "running. End every OctoSkim in Task Manager (or change http_port in the settings file), then "
+                        "start OctoSkim again.\n", g.cfg.http_port);
 #ifdef _WIN32
         fprintf(stderr, "This window closes in 60 seconds.\n");
         Sleep(60000);

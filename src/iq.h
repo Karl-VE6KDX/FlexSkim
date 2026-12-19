@@ -3,10 +3,10 @@
 /// @brief DAX IQ streams for the CW skimmer (step 1: open them, measure them, record them to a WAV file).
 ///
 /// The FLEX-6700 has 4 DAX IQ channels, each up to 192 kHz wide and centred on the panadapter it is assigned to.
-/// FlexSkim puts one on a panadapter per CW band, counts what arrives, and can record a stretch to an IQ WAV file
+/// OctoSkim puts one on a panadapter per CW band, counts what arrives, and can record a stretch to an IQ WAV file
 /// (2 channels: I left, Q right, 32-bit float) for offline decoder tests or for SDR programs such as HDSDR.
-#ifndef FLEXSKIM_IQ_H
-#define FLEXSKIM_IQ_H
+#ifndef OCTOSKIM_IQ_H
+#define OCTOSKIM_IQ_H
 
 #include <stdatomic.h>
 #include <stdbool.h>
@@ -18,7 +18,7 @@
 #define IQ_MAX 4
 #define IQ_FULL_SCALE 32768.0f ///< DAX IQ floats run to +-32768 (SparkGap: DAXIQ_FULL_SCALE); scaled to +-1
 
-/// Panadapter centre (MHz) FlexSkim uses for a CW band, e.g. "20" -> 14.075; 0 if the band isn't known.
+/// Panadapter centre (MHz) OctoSkim uses for a CW band, e.g. "20" -> 14.075; 0 if the band isn't known.
 /// The centre puts the CW segment and the band's WSPR frequency inside the middle 170 kHz of a 192 kHz stream.
 double iq_band_centre(const char *band);
 /// Bottom edge of the band (MHz), 0 if unknown.
@@ -108,4 +108,4 @@ bool iq_is_iq_class(uint16_t packet_class);
 /// Rate a DAX IQ packet class stands for, Hz (0 if unknown).
 int iq_class_rate(uint16_t packet_class);
 
-#endif // FLEXSKIM_IQ_H
+#endif // OCTOSKIM_IQ_H

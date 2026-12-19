@@ -1,6 +1,6 @@
 ---
 name: Idea or feature request
-about: A mode, band, page or setting you'd like FlexSkim to have
+about: A mode, band, page or setting you'd like OctoSkim to have
 labels: enhancement
 ---
 

@@ -18,7 +18,7 @@ few weeks after signing.
 
 ## Signing a build
 
-`build-windows.sh` signs `FlexSkim.exe` and the installer when these are set:
+`build-windows.sh` signs `OctoSkim.exe` and the installer when these are set:
 
 ```
 SIGN_PFX=/path/to/certificate.pfx SIGN_PASS='its password' sh build-windows.sh
@@ -29,7 +29,7 @@ time-stamp server). For a certificate on a USB token or a cloud service, sign th
 vendor's tool or `signtool` instead, after the build:
 
 ```
-signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /a FlexSkim.exe
+signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /a OctoSkim.exe
 ```
 
-Sign `FlexSkim.exe` before it goes into the zip and the installer, then sign the installer itself.
+Sign `OctoSkim.exe` before it goes into the zip and the installer, then sign the installer itself.

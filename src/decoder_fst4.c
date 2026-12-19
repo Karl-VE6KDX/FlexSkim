@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/// FST4 / FST4W: hands one period of audio to WSJT-X's decoder (third_party/fst4/fst4_flexskim.f90), run with
+/// FST4 / FST4W: hands one period of audio to WSJT-X's decoder (third_party/fst4/fst4_octoskim.f90), run with
 /// WSJT-X's defaults: depth 3 (Deep), noise blanker 0. FST4W searches 1500 +-100 Hz (WSJT-X's FST4W Rx 1500, F Tol
-/// 100); FST4 searches 200-2900 Hz (WSJT-X's default is 600-1400; FlexSkim looks at the whole passband).
+/// 100); FST4 searches 200-2900 Hz (WSJT-X's default is 600-1400; OctoSkim looks at the whole passband).
 #include "decoder_fst4.h"
 
 #include <math.h>

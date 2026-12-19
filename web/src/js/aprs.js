@@ -127,7 +127,7 @@ function apStatus(d) {
   const deaf = d.running && d.quiet_min >= 60;
   $("apDeaf").classList.toggle("hidden", !deaf);
   if (deaf) $("apDeaf").innerHTML = `<b>The 2 m slice may be deaf.</b> Not one 2 m packet, not even a broken one, in ${d.quiet_min >= 120 ? (d.quiet_min / 60).toFixed(1).replace(/\.0$/, "") + " hours" : d.quiet_min + " minutes"}${d.frames ? ` (${d.frames} decoded earlier)` : ""}. ` +
-    `If stations near you are on the air (check aprs.fi), press Stop, then Start on the Status page. On the 6700 the 2 m slice stops hearing anything when another panadapter on ANT1/ANT2 is opened after it (by SmartSDR or another program), so open SmartSDR's panadapters before starting FlexSkim. Quiet areas at night can also go an hour without a packet.`;
+    `If stations near you are on the air (check aprs.fi), press Stop, then Start on the Status page. On the 6700 the 2 m slice stops hearing anything when another panadapter on ANT1/ANT2 is opened after it (by SmartSDR or another program), so open SmartSDR's panadapters before starting OctoSkim. Quiet areas at night can also go an hour without a packet.`;
   apFarthest();
 }
 function apFarthest() { // farthest station heard in the last 24 h, per band
@@ -146,7 +146,7 @@ async function apPoll() {
   if ($("tab-aprs").classList.contains("hidden")) return;
   let d;
   try { d = await (await fetch(`/api/aprs?t=${AP.t}&seq=${AP.seq}`)).json(); } catch (e) { return; }
-  if (d.seq < AP.seq) { AP.st.clear(); AP.pk = []; AP.seq = 0; AP.t = 0; } // FlexSkim restarted
+  if (d.seq < AP.seq) { AP.st.clear(); AP.pk = []; AP.seq = 0; AP.t = 0; } // OctoSkim restarted
   if (d.home_lat !== undefined) { AP.homeLat = d.home_lat; AP.homeLon = d.home_lon; }
   for (const s of d.stations || []) AP.st.set(s.call, s);
   AP.pk.push(...(d.packets || []));

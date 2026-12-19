@@ -4,8 +4,8 @@
 ///
 /// The skimmer threads write here; the web server reads it and renders JSON. A future Qt front end would read the
 /// same JSON API, so nothing here depends on how it is displayed.
-#ifndef FLEXSKIM_STATE_H
-#define FLEXSKIM_STATE_H
+#ifndef OCTOSKIM_STATE_H
+#define OCTOSKIM_STATE_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -22,7 +22,7 @@ struct slice_status {
     int dax;
     int64_t dial_hz;
     char ant[16];          ///< Receive antenna (rxant)
-    char mode[8];          ///< What FlexSkim decodes on it: WSPR, FT8 or FT4
+    char mode[8];          ///< What OctoSkim decodes on it: WSPR, FT8 or FT4
     char src[16];          ///< "" = a slice; "IQ 20m" = WSPR taken from that band's IQ stream
     uint64_t packets;
     int64_t last_packet;   ///< UNIX seconds
@@ -66,4 +66,4 @@ int state_decodes_json(char *out, size_t len, uint64_t since_id, int limit);
 /// CSV of the whole history into a malloc'd buffer (caller frees). *n gets the length.
 char *state_decodes_csv(size_t *n);
 
-#endif // FLEXSKIM_STATE_H
+#endif // OCTOSKIM_STATE_H

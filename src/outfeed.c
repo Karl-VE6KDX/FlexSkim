@@ -16,8 +16,8 @@
 #include <fcntl.h>
 #endif
 
-#ifndef FLEXSKIM_VERSION
-#define FLEXSKIM_VERSION "0"
+#ifndef OCTOSKIM_VERSION
+#define OCTOSKIM_VERSION "0"
 #endif
 
 static void sleep_ms(int ms) {
@@ -175,7 +175,7 @@ static int psk_build(struct wbuf *w, bool templates, int max) {
     size_t s = w->n;
     w16(w, 0x9992); w16(w, 0);
     char sw[48];
-    snprintf(sw, sizeof(sw), "FlexSkim %s", FLEXSKIM_VERSION);
+    snprintf(sw, sizeof(sw), "OctoSkim %s", OCTOSKIM_VERSION);
     wstr(w, cfg.call);
     wstr(w, cfg.grid);
     wstr(w, sw);
@@ -212,8 +212,8 @@ static int psk_flush(void) {
         struct sockaddr_storage nsa;
         socklen_t nlen;
         pthread_mutex_unlock(&lk);
-        const int rc = resolve_udp(getenv("FLEXSKIM_PSK_HOST") ? getenv("FLEXSKIM_PSK_HOST") : PSK_HOST,
-                                   getenv("FLEXSKIM_PSK_PORT") ? atoi(getenv("FLEXSKIM_PSK_PORT")) : PSK_PORT, &nsa, &nlen);
+        const int rc = resolve_udp(getenv("OCTOSKIM_PSK_HOST") ? getenv("OCTOSKIM_PSK_HOST") : PSK_HOST,
+                                   getenv("OCTOSKIM_PSK_PORT") ? atoi(getenv("OCTOSKIM_PSK_PORT")) : PSK_PORT, &nsa, &nlen);
         pthread_mutex_lock(&lk);
         if (rc == 0) {
             sa = nsa;
@@ -273,7 +273,7 @@ static void tn_send(struct tn_client *c, const char *s) {
     }
 }
 
-static void spotter(char *out, size_t n) { snprintf(out, n, "%s-#:", cfg.call[0] ? cfg.call : "FLEXSKIM"); }
+static void spotter(char *out, size_t n) { snprintf(out, n, "%s-#:", cfg.call[0] ? cfg.call : "OCTOSKIM"); }
 
 /// "DX de VE6KDX-#:  14025.6  K1TOO        CW    41 dB  27 WPM  CQ      2004Z"
 static void tn_broadcast_spot(double mhz, const char *call, const char *comment, int64_t t) {
@@ -300,8 +300,8 @@ static void tn_line(struct tn_client *c, char *line) {
         if (!up[0]) { tn_send(c, "Please enter your callsign: "); return; }
         snprintf(c->call, sizeof(c->call), "%.15s", up);
         c->logged = true;
-        snprintf(buf, sizeof(buf), "\r\nHello %s, this is the FlexSkim %s skimmer of %s.\r\n\r\n%s-#>\r\n", c->call,
-                 FLEXSKIM_VERSION, cfg.call[0] ? cfg.call : "?", cfg.call[0] ? cfg.call : "FLEXSKIM");
+        snprintf(buf, sizeof(buf), "\r\nHello %s, this is the OctoSkim %s skimmer of %s.\r\n\r\n%s-#>\r\n", c->call,
+                 OCTOSKIM_VERSION, cfg.call[0] ? cfg.call : "?", cfg.call[0] ? cfg.call : "OCTOSKIM");
         tn_send(c, buf);
         fprintf(stderr, "[telnet] %s logged in\n", c->call);
         return;
@@ -313,7 +313,7 @@ static void tn_line(struct tn_client *c, char *line) {
         tn_send(c, "CU AGN!\r\n");
         if (c->fd >= 0) { sock_close(c->fd); c->fd = -1; }
     } else if (up[0]) {
-        snprintf(buf, sizeof(buf), "%s-#>\r\n", cfg.call[0] ? cfg.call : "FLEXSKIM");
+        snprintf(buf, sizeof(buf), "%s-#>\r\n", cfg.call[0] ? cfg.call : "OCTOSKIM");
         tn_send(c, buf); // other commands (SET/..., SH/DX, SKIMMER/...) are accepted and ignored
     }
 }
@@ -367,8 +367,8 @@ static void wx_heartbeat_status(const struct wx_inst *x) {
     struct wbuf w;
     qhdr(&w, 0, x->id); // Heartbeat
     q32(&w, 3);
-    qstr(&w, "FlexSkim");
-    qstr(&w, FLEXSKIM_VERSION);
+    qstr(&w, "OctoSkim");
+    qstr(&w, OCTOSKIM_VERSION);
     wx_send(&w);
     qhdr(&w, 1, x->id); // Status
     q64(&w, x->dial_hz);
@@ -387,7 +387,7 @@ static void wx_heartbeat_status(const struct wx_inst *x) {
     w8(&w, 0); // special operation mode
     q32(&w, 0xFFFFFFFFu); // frequency tolerance
     q32(&w, !strcmp(x->mode, "FT4") ? 7 : !strcmp(x->mode, "FST4") ? 60 : 15); // T/R period
-    qstr(&w, "FlexSkim"); // configuration name
+    qstr(&w, "OctoSkim"); // configuration name
     qstr(&w, ""); // TX message
     wx_send(&w);
 }
@@ -428,8 +428,8 @@ static void *feed_main(void *arg) {
                         inet_ntop(AF_INET, &a.sin_addr, ip, sizeof(ip));
                         fprintf(stderr, "[telnet] connection from %s\n", ip);
                         char b[160];
-                        snprintf(b, sizeof(b), "Welcome to the FlexSkim telnet spot port!\r\nFlexSkim %s is operated by %s (%s)\r\nPlease enter your callsign: ",
-                                 FLEXSKIM_VERSION, cfg.call[0] ? cfg.call : "?", cfg.grid);
+                        snprintf(b, sizeof(b), "Welcome to the OctoSkim telnet spot port!\r\nOctoSkim %s is operated by %s (%s)\r\nPlease enter your callsign: ",
+                                 OCTOSKIM_VERSION, cfg.call[0] ? cfg.call : "?", cfg.grid);
                         tn_send(&tn[slot], b);
                     }
                 }
@@ -453,7 +453,7 @@ static void *feed_main(void *arg) {
         const double nm = now_mono();
         if (cfg.psk && (nm >= psk_next || pskq_n >= 80)) {
             psk_flush();
-            psk_next = nm + (getenv("FLEXSKIM_PSK_HOST") ? 20.0 : 300.0 + (double) (rand() % 60)); // every 5 min, not tied to the clock
+            psk_next = nm + (getenv("OCTOSKIM_PSK_HOST") ? 20.0 : 300.0 + (double) (rand() % 60)); // every 5 min, not tied to the clock
         }
         if (wx_ok && nm >= next_hb) {
             for (int i = 0; i < wx_n; ++i) wx_heartbeat_status(&wx[i]);
@@ -499,7 +499,7 @@ void outfeed_start(const struct outfeed_cfg *c) {
         srand((unsigned) time(NULL) ^ (unsigned) (uintptr_t) &cfg);
         psk_obs = ((uint32_t) rand() << 16) ^ (uint32_t) rand();
     }
-    psk_next = now_mono() + (getenv("FLEXSKIM_PSK_HOST") ? 20.0 : 60.0 + (double) (rand() % 60)); // first batch a minute or two in (test: 20 s)
+    psk_next = now_mono() + (getenv("OCTOSKIM_PSK_HOST") ? 20.0 : 60.0 + (double) (rand() % 60)); // first batch a minute or two in (test: 20 s)
     if (cfg.psk) {
         if (!cfg.call[0] || strlen(cfg.grid) < 4) {
             fprintf(stderr, "[psk] PSKReporter upload needs your callsign and grid (Settings > Reporting)\n");
@@ -568,7 +568,7 @@ void outfeed_ftx_decode(const char *band, const char *mode, int64_t slot, double
     if (call && call[0]) psk_queue(call, grid, mode, mhz, snr, slot);
     if (wx_ok) {
         char id[32];
-        snprintf(id, sizeof(id), "FlexSkim %sm %s", band, mode);
+        snprintf(id, sizeof(id), "OctoSkim %sm %s", band, mode);
         int i = 0;
         while (i < wx_n && strcmp(wx[i].id, id)) ++i;
         const uint64_t dial = (uint64_t) (mhz * 1e6 + 0.5) - (uint64_t) audio_hz;

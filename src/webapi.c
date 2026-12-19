@@ -11,8 +11,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <ctype.h>
-#ifndef FLEXSKIM_VERSION
-#define FLEXSKIM_VERSION "dev"
+#ifndef OCTOSKIM_VERSION
+#define OCTOSKIM_VERSION "dev"
 #endif
 #include <stdio.h>
 #include <stdlib.h>
@@ -81,7 +81,7 @@ static bool read_line_file(const char *path, char *out, size_t len) {
 }
 #endif
 
-/// FlexSkim's own CPU use (share of the whole PC, since the last call) and memory.
+/// OctoSkim's own CPU use (share of the whole PC, since the last call) and memory.
 static void process_json(struct jbuf *j) {
     static double prev_cpu_s = -1, prev_wall = 0;
     double cpu_s = -1, mem_mb = -1;
@@ -135,7 +135,7 @@ static void process_json(struct jbuf *j) {
     if (mem_mb >= 0) jbuf_kv_num(j, "proc_mem_mb", mem_mb, 0);
 }
 
-/// The PC FlexSkim runs on: load, memory, CPU temperature, clock sync, uptime.
+/// The PC OctoSkim runs on: load, memory, CPU temperature, clock sync, uptime.
 static void host_json(struct jbuf *j) {
     char line[256];
     jbuf_raw(j, "{");
@@ -289,7 +289,7 @@ bool cli_verbose; ///< -v on the command line (the log_detail setting turns the 
 /// A DX cluster spot (cluster thread): into the Spots list, and on the panadapters if wanted.
 static void on_cluster_spot(const struct cluster_spot *s) {
     // Skimmers on the cluster/RBN pass on their own bad decodes (e.g. "1A9VO3QEV" from an FT4 skimmer): drop calls no
-    // country could issue, as for FlexSkim's own WSPR decodes.
+    // country could issue, as for OctoSkim's own WSPR decodes.
     if (!call_plausible(s->call)) return;
     spotlist_add(SL_CLUSTER, s->call, s->mhz, s->mode, INT32_MIN, s->spotter, s->comment, NULL, s->t);
     const int mode = g.cfg.cluster_pan;
@@ -443,10 +443,10 @@ static void support_report(struct http_response *resp) {
     const char *os = "Linux";
 #endif
     o += (size_t) snprintf(out + o, cap - o,
-                           "FlexSkim support report\n=======================\nFlexSkim %s (%s), made %s\n"
+                           "OctoSkim support report\n=======================\nOctoSkim %s (%s), made %s\n"
                            "Settings file: %s\n\nPlease send this file as it is. It holds your call, grid, radio and PC "
                            "details and the recent log; no passwords.\n",
-                           FLEXSKIM_VERSION, os, ts, g.cfg_path);
+                           OCTOSKIM_VERSION, os, ts, g.cfg_path);
     static const char *const parts[][2] = {
         {"/api/state", "What is running (/api/state)"},
         {"/api/status", "Radio, PC, slices and IQ streams (/api/status)"},
@@ -488,7 +488,7 @@ static void support_report(struct http_response *resp) {
     static char disp[160];
     char fn[40];
     strftime(fn, sizeof(fn), "%Y%m%d-%H%MZ", gmtime(&now));
-    snprintf(disp, sizeof(disp), "Content-Disposition: attachment; filename=\"FlexSkim-report-%s.txt\"\r\n", fn);
+    snprintf(disp, sizeof(disp), "Content-Disposition: attachment; filename=\"OctoSkim-report-%s.txt\"\r\n", fn);
     resp->content_type = "text/plain; charset=utf-8";
     resp->extra_headers = disp;
     resp->body = out;
@@ -546,7 +546,7 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
         }
         char extra[2600];
         snprintf(extra, sizeof(extra),
-                 "%s,\"version\":\"" FLEXSKIM_VERSION "\",\"profiles\":\"%s\",\"want_run\":%s,\"radio_model\":\"%s\",\"max_slices\":%d,"
+                 "%s,\"version\":\"" OCTOSKIM_VERSION "\",\"profiles\":\"%s\",\"want_run\":%s,\"radio_model\":\"%s\",\"max_slices\":%d,"
                  "\"upload\":{\"enabled\":%s,\"available\":%s,\"sent\":%lu,\"failed\":%lu,\"queued\":%d}",
                  temp_json, profs, atomic_load(&g.want_run) ? "true" : "false", model, max_slices, upload ? "true" : "false",
                  wsprnet_available() ? "true" : "false", sent, failed, queued);
@@ -571,7 +571,7 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
             iq_ft_modes(&f8, &f4);
             const size_t el0 = strlen(extra);
             snprintf(extra + el0, sizeof(extra) - el0, ",\"lf_modes\":\"%s\"", atomic_load(&g.running) ? lf : "");
-            { // preamp (rfgain, dB) per antenna of FlexSkim's own panadapters (0.28.1), for Settings
+            { // preamp (rfgain, dB) per antenna of OctoSkim's own panadapters (0.28.1), for Settings
                 char pg[160] = "";
                 pthread_mutex_lock(&g.disc_lock);
                 for (int k = 0; k < 32; ++k) {
@@ -619,7 +619,7 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
         struct jbuf j;
         jbuf_init(&j, buf, cap);
         jbuf_raw(&j, "{");
-        jbuf_kv_str(&j, "version", FLEXSKIM_VERSION);
+        jbuf_kv_str(&j, "version", OCTOSKIM_VERSION);
         if (n_active_streams() > 0) jbuf_kv_num(&j, "radio_clock_offset_s", atomic_load(&g.radio_clock_off_us) / 1e6, 3);
         {
             int worst = -1, mins = 0;
@@ -728,7 +728,7 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
         size_t n = 0;
         char *csv = state_decodes_csv(&n);
         resp->content_type = "text/csv";
-        resp->extra_headers = "Content-Disposition: attachment; filename=\"flexskim-decodes.csv\"\r\n";
+        resp->extra_headers = "Content-Disposition: attachment; filename=\"octoskim-decodes.csv\"\r\n";
         resp->body = csv ? csv : "";
         resp->body_len = csv ? n : 0;
         resp->free_body = csv ? free_wrapper : NULL;
@@ -748,7 +748,7 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
     snprintf(pw_salt, sizeof(pw_salt), "%s", g.cfg.pw_salt);
     snprintf(pw_hash, sizeof(pw_hash), "%s", g.cfg.pw_hash);
     pthread_mutex_unlock(&g.cfg_lock);
-    // Optional password for other devices (0.28.0). The PC running FlexSkim never needs it; other devices log in once and
+    // Optional password for other devices (0.28.0). The PC running OctoSkim never needs it; other devices log in once and
     // keep a token (derived from the stored hash, so it survives restarts and changes when the password does).
     char pw_token[65] = "";
     if (pw_hash[0]) {
@@ -769,7 +769,7 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
     }
     if (post && !can_control) {
         respond_text(resp, 403, "application/json",
-                     "{\"ok\":false,\"error\":\"View only: changes can only be made on the computer running FlexSkim\"}");
+                     "{\"ok\":false,\"error\":\"View only: changes can only be made on the computer running OctoSkim\"}");
         return;
     }
     if (post && !strcmp(req->path, "/api/login")) {
@@ -805,10 +805,10 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
         respond_text(resp, 401, "application/json", "{\"ok\":false,\"error\":\"Password needed\"}");
         return;
     }
-    if (post && !strcmp(req->path, "/api/password")) { // set or clear: only on the PC running FlexSkim
+    if (post && !strcmp(req->path, "/api/password")) { // set or clear: only on the PC running OctoSkim
         if (!req->local) {
             respond_text(resp, 403, "application/json",
-                         "{\"ok\":false,\"error\":\"The password can only be set on the computer running FlexSkim\"}");
+                         "{\"ok\":false,\"error\":\"The password can only be set on the computer running OctoSkim\"}");
             return;
         }
         char pw[128] = "";
@@ -845,7 +845,7 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
         for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); ++i) {
             char v[640];
             if (http_param(req->body, keys[i], v, sizeof(v)) != 0) continue;
-            if (!req->local && !strcmp(keys[i], "remote_control")) continue; // only the PC running FlexSkim decides
+            if (!req->local && !strcmp(keys[i], "remote_control")) continue; // only the PC running OctoSkim decides
             if (config_set(&c, keys[i], v) != 0) {
                 snprintf(err, sizeof(err), "{\"ok\":false,\"error\":\"Invalid value for %s\"}", keys[i]);
                 respond_text(resp, 400, "application/json", err);

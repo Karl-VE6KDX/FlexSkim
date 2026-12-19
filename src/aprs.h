@@ -3,11 +3,11 @@
 /// @brief APRS on 2 m (0.29.0): AFSK 1200 demodulator, AX.25/HDLC framing, APRS position parsing, the station list
 /// behind the APRS page, and an optional receive-only iGate to APRS-IS.
 ///
-/// Audio is the APRS slice's DAX audio after FlexSkim's decimator (12 kHz mono, 10 samples per 1200 baud bit). Several
+/// Audio is the APRS slice's DAX audio after OctoSkim's decimator (12 kHz mono, 10 samples per 1200 baud bit). Several
 /// demodulators with different mark/space weighting run side by side (FM transmitters differ in pre-emphasis) and a
 /// frame is kept once if any of them gets a good FCS.
-#ifndef FLEXSKIM_APRS_H
-#define FLEXSKIM_APRS_H
+#ifndef OCTOSKIM_APRS_H
+#define OCTOSKIM_APRS_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -74,4 +74,4 @@ void aprs_igate_config(bool on, const char *call, const char *server, bool beaco
 /// Status page line for the iGate ("VE6KDX-10, gated 12 (connected ...)"); false when the iGate is off.
 bool aprs_igate_describe(char *out, size_t len);
 
-#endif // FLEXSKIM_APRS_H
+#endif // OCTOSKIM_APRS_H

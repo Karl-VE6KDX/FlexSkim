@@ -9,8 +9,8 @@
 ///   -> every 3 s: run the model on each signal's last 12 s, stitch the overlapping windows (posterior averaging,
 ///      ported from deepcw-engine's decode_morse.py, MIT), append the new characters to that signal's text
 ///   -> pick out callsigns (CQ / DE / TEST context, a call must be copied twice) and report spots.
-#ifndef FLEXSKIM_CW_H
-#define FLEXSKIM_CW_H
+#ifndef OCTOSKIM_CW_H
+#define OCTOSKIM_CW_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -34,7 +34,7 @@ typedef void (*cw_spot_cb)(const struct cw_spot *sp, void *user);
 
 struct cw_band;
 
-/// CW segment (MHz) FlexSkim decodes on a band, e.g. "20" -> 14.000..14.070. Returns false if unknown.
+/// CW segment (MHz) OctoSkim decodes on a band, e.g. "20" -> 14.000..14.070. Returns false if unknown.
 bool cw_band_segment(const char *band, double *lo, double *hi);
 
 /// Starts a band's decoder thread. rate: IQ samples/s (24000..192000). Returns NULL on failure.
@@ -56,4 +56,4 @@ void cw_clear_spots(void);
 // Exposed for tests.
 bool cw_is_callsign(const char *s);
 
-#endif // FLEXSKIM_CW_H
+#endif // OCTOSKIM_CW_H

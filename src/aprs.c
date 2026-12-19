@@ -1129,9 +1129,9 @@ static void *igate_main(void *arg) {
         }
         sock_set_rcvtimeo(fd, 200);
         char login[200];
-        snprintf(login, sizeof(login), "user %s pass %d vers FlexSkim %s\r\n", call, aprs_passcode(call),
-#ifdef FLEXSKIM_VERSION
-                 FLEXSKIM_VERSION
+        snprintf(login, sizeof(login), "user %s pass %d vers OctoSkim %s\r\n", call, aprs_passcode(call),
+#ifdef OCTOSKIM_VERSION
+                 OCTOSKIM_VERSION
 #else
                  "dev"
 #endif

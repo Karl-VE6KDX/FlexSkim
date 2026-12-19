@@ -40,7 +40,7 @@ function renderSpots() {
   const rows = d.spots || [];
   $("spCount").textContent = `${d.matched ?? rows.length} of ${d.total ?? rows.length} spots${(d.matched || 0) > rows.length ? ` (newest ${rows.length} shown)` : ""}`;
   $("spRows").innerHTML = rows.map(spotRow).join("") ||
-    `<tr><td colspan="11" class="dim">${d.total ? "No spots match the filters." : "No spots yet. Spots come from FlexSkim's own CW, FT8, FT4 and WSPR decodes, and from a DX cluster if you set one under Settings."}</td></tr>`;
+    `<tr><td colspan="11" class="dim">${d.total ? "No spots match the filters." : "No spots yet. Spots come from OctoSkim's own CW, FT8, FT4 and WSPR decodes, and from a DX cluster if you set one under Settings."}</td></tr>`;
 }
 const hm = t => fmtTime(t, false);
 function modeClass(m) { m = (m || "").toUpperCase(); return m === "CW" ? "CW" : ["SSB", "USB", "LSB", "AM", "FM"].includes(m) ? "PH" : "DIG"; }
@@ -49,7 +49,7 @@ function spotRow(s) {
     <td>${hm(s.t)}</td><td class="num">${(s.mhz * 1000).toFixed(1)}</td><td class="call">${esc(s.call)}</td>
     <td title="${esc(s.pfx)}">${esc(s.entity || "?")}</td><td>${esc(s.cont)}</td><td>${esc(s.band)}</td><td>${esc(s.mode)}</td>
     <td>${NEED_TXT[s.need] ? `<span class="need nd-${s.need}">${NEED_TXT[s.need]}</span>` : ""}</td>
-    <td>${s.src & 7 ? `<span class="here" title="Decoded by FlexSkim">${SRC_TXT(s.src)}${s.snr != null ? " " + s.snr + " dB" : ""}</span>` : ""}</td>
+    <td>${s.src & 7 ? `<span class="here" title="Decoded by OctoSkim">${SRC_TXT(s.src)}${s.snr != null ? " " + s.snr + " dB" : ""}</span>` : ""}</td>
     <td>${esc(s.spotter || "")}</td><td class="dim">${esc([s.grid, s.comment].filter(Boolean).join(" "))}</td></tr>`;
 }
 
@@ -90,7 +90,7 @@ function alSummary() {
   $("alBtn").textContent = n.length ? "🔔 Alerts on" : "🔔 Alerts";
   $("alSum").textContent = n.length ? `Alerts: ${n.join(", ")}${alCfg.bands.length ? " on " + alCfg.bands.join(" ") : ""}${alCfg.modes.length ? " · " + alCfg.modes.map(m => ({ CW: "CW", DIG: "Digital", PH: "Phone" })[m]).join("/") : ""}${alCfg.here ? " · heard here" : ""}` : "Alerts: off. Tick what you want to be alerted for.";
   const secure = window.isSecureContext && "Notification" in window;
-  $("alPopNote").textContent = !secure ? "Pop-ups need the page opened as http://localhost:" + location.port + " on the PC running FlexSkim." :
+  $("alPopNote").textContent = !secure ? "Pop-ups need the page opened as http://localhost:" + location.port + " on the PC running OctoSkim." :
     alCfg.pop && Notification.permission === "denied" ? "Pop-ups are blocked for this page in the browser's site settings." : "";
 }
 document.querySelectorAll("#alBox input").forEach(x => x.addEventListener("change", async () => {
@@ -127,7 +127,7 @@ function alRenderRecent() {
   renderAlInline();
 }
 $("alTest").addEventListener("click", () => {
-  const s = { call: "TEST", entity: "Test alert", mhz: 14.025, band: "20m", mode: "CW", t: Date.now() / 1000, need: "new", src: 0, spotter: "FlexSkim" };
+  const s = { call: "TEST", entity: "Test alert", mhz: 14.025, band: "20m", mode: "CW", t: Date.now() / 1000, need: "new", src: 0, spotter: "OctoSkim" };
   if (alCfg.pop && window.isSecureContext && "Notification" in window && Notification.permission === "default") Notification.requestPermission();
   alShow(s); if (alCfg.beep) beep();
 });

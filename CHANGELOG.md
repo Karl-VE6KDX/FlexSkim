@@ -1,8 +1,17 @@
-# FlexSkim changes
+# OctoSkim changes
 
-The version is set once, in `CMakeLists.txt` (`project(flexskim VERSION x.y.z ...)`). It appears in the log, on the
-web page header, in WSPRnet's User-Agent (`FlexSkim-x.y.z`; the spot list's Version column gets `FlexSkim` + the middle number, e.g. `FlexSkim22`) and in the .deb package name. `flexskim --version` prints it.
+The version is set once, in `CMakeLists.txt` (`project(octoskim VERSION x.y.z ...)`). It appears in the log, on the
+web page header, in WSPRnet's User-Agent (`OctoSkim-x.y.z`; the spot list's Version column gets `OctoSkim` + the middle number, e.g. `OctoSkim32`) and in the .deb package name. `octoskim --version` prints it.
 Bump the last number for fixes and the middle one for new features.
+
+## 0.32.0 (2026-12-19): FlexSkim is now OctoSkim
+- **New name: OctoSkim**, with a new logo: an octopus with eight arms, one for each slice or mode it listens to. FlexRadio asks developers not to use "Flex" in product names, so the program was renamed before more people start using it. Nothing else changes in how it works.
+- **Your settings come with you.** On its first start OctoSkim copies the files in the old FlexSkim settings folder (`%APPDATA%\FlexSkim` on Windows, `~/.config/flexskim` on Linux) into its own folder (`%APPDATA%\OctoSkim`, `~/.config/octoskim`). The old folder is left as it was. Saved slot audio (sub-folders) is not copied.
+- **Windows installer:** removes FlexSkim if it is installed (closing it first), then installs OctoSkim into `Program Files\OctoSkim` with its own Start menu entry, desktop icon and firewall rule. If you had "Start when I sign in" ticked, tick it again in the installer.
+- **Linux package:** the `octoskim` package replaces `flexskim`, stops and disables the old service and copies its settings from `/var/lib/flexskim`.
+- WSPRnet's Version column now shows `OctoSkim32`; PSKReporter, the iGate comment (if you kept the default), the telnet port greeting and WSJT-X UDP ids say OctoSkim.
+- Other devices that use the Settings password stay signed in; the page address and port are unchanged.
+- The GitHub repository and website move to `github.com/Karl-VE6KDX/OctoSkim` and `karl-ve6kdx.github.io/OctoSkim`. Old FlexSkim links are forwarded by GitHub.
 
 ## 0.31.0 (2026-12-19), first public beta
 - **First public release.** The code, Help and website were checked for launch: no personal details (addresses, positions, other stations' notes) in the code, docs or screenshots; examples use made-up addresses.

@@ -2,8 +2,8 @@
 /// @file dxlog.h
 /// @brief The operator's log, for "needed" DXCC: an ADIF export (N1MM Logger+), the LoTW confirmations ADIF and the
 /// contacts N1MM broadcasts as they are logged (UDP, <contactinfo>). Files are re-read when they change.
-#ifndef FLEXSKIM_DXLOG_H
-#define FLEXSKIM_DXLOG_H
+#ifndef OCTOSKIM_DXLOG_H
+#define OCTOSKIM_DXLOG_H
 
 #include <stdbool.h>
 

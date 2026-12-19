@@ -45,18 +45,18 @@ void wsprnet_report_mode(int64_t slot_start, int64_t dial_hz, const struct decod
 
 #define QUEUE_LEN 1024
 #define URL_LEN 640
-#ifndef FLEXSKIM_VERSION
-#define FLEXSKIM_VERSION "dev"
+#ifndef OCTOSKIM_VERSION
+#define OCTOSKIM_VERSION "dev"
 #endif
-#define APP_VERSION "FlexSkim-" FLEXSKIM_VERSION
+#define APP_VERSION "OctoSkim-" OCTOSKIM_VERSION
 /* WSPRnet's spot list shows only ~10 characters of the version field, so send just the name there. */
-// WSPRnet's Version column shows about 10 characters ("FlexSkim-0.13.0" came out as "FlexSkim-0"), so the release
-// goes in as "FlexSkim" + the middle number of the version (0.22.x -> "FlexSkim22"), VE6KDX's choice 15-Dec.
+// WSPRnet's Version column shows about 10 characters ("OctoSkim-0.13.0" came out as "OctoSkim-0"), so the release
+// goes in as "OctoSkim" + the middle number of the version (0.22.x -> "OctoSkim22"), VE6KDX's choice 15-Dec.
 static const char *wsprnet_version(void) {
     static char v[16];
     if (!v[0]) {
-        const char *dot = strchr(FLEXSKIM_VERSION, '.');
-        snprintf(v, sizeof(v), "FlexSkim%d", dot ? atoi(dot + 1) : 0);
+        const char *dot = strchr(OCTOSKIM_VERSION, '.');
+        snprintf(v, sizeof(v), "OctoSkim%d", dot ? atoi(dot + 1) : 0);
     }
     return v;
 }

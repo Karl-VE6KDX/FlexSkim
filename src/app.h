@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /// @file app.h
-/// @brief FlexSkim's shared program state (struct app g, channels) and the functions the main.c parts share.
+/// @brief OctoSkim's shared program state (struct app g, channels) and the functions the main.c parts share.
 #pragma once
 
 #include <getopt.h>
@@ -12,8 +12,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <ctype.h>
-#ifndef FLEXSKIM_VERSION
-#define FLEXSKIM_VERSION "dev"
+#ifndef OCTOSKIM_VERSION
+#define OCTOSKIM_VERSION "dev"
 #endif
 #include <stdio.h>
 #include <stdlib.h>
@@ -78,7 +78,7 @@ struct lfjob {
     int period;                 // 0 = off
     bool w;                     // FST4W (else FST4)
     struct slot_assembler sa;   // assembler thread
-    int64_t first_full;         // periods before this one started before FlexSkim did
+    int64_t first_full;         // periods before this one started before OctoSkim did
     float *buf;                 // job, guarded by g.job_lock
     size_t n;
     int64_t slot, dial;
@@ -190,21 +190,21 @@ struct app {
     struct { uint32_t id, handle; bool alive; char ant[12]; int rfgain; bool has_rfgain; int gain_tries; int64_t gain_at; }
         radio_pans[32]; ///< panadapters the radio reported ("sub pan all"), with antenna and preamp (rfgain, dB)
     bool created[16];           // slices this session opened (and must close)
-    bool muted[16];             // slices FlexSkim muted (unmuted again if left open)
-    _Atomic int64_t want_hz[16]; // frequency FlexSkim tuned each of its slices to, 0 = not ours to hold
-    char want_ant[16][16];      // antenna FlexSkim set on each of its slices, "" = none (session thread)
-    char want_mode[16][8];      // mode FlexSkim set on each of its slices ("" = DIGU; the APRS slice is FM)
+    bool muted[16];             // slices OctoSkim muted (unmuted again if left open)
+    _Atomic int64_t want_hz[16]; // frequency OctoSkim tuned each of its slices to, 0 = not ours to hold
+    char want_ant[16][16];      // antenna OctoSkim set on each of its slices, "" = none (session thread)
+    char want_mode[16][8];      // mode OctoSkim set on each of its slices ("" = DIGU; the APRS slice is FM)
     int aprs_idx;               // radio slice index of the APRS slice, -1 = none
-    bool prev_created[16];      // slices earlier sessions opened (closed again on a restart if still FlexSkim's)
-    uint32_t prev_handle;       // FlexSkim's station handle in the previous session
+    bool prev_created[16];      // slices earlier sessions opened (closed again on a restart if still OctoSkim's)
+    uint32_t prev_handle;       // OctoSkim's station handle in the previous session
     _Atomic bool fix_freq[16];  // the radio reported another frequency or mode: put it back (session thread)
     _Atomic bool fix_mode[16];
-    int64_t fixed_at[16];       // last time FlexSkim put a slice back, UNIX s (session thread)
+    int64_t fixed_at[16];       // last time OctoSkim put a slice back, UNIX s (session thread)
     int nfixes[16];
     char slice_extra[16][96];   // last logged RIT / DIGU offset text per slice (status thread)
     int rfg_lo, rfg_hi, rfg_step; // preamp range from "display pan rfgain_info" (step 0 = not asked yet)
     char slice_dsp[16][160];    // last logged AGC / noise-tool state per slice (status thread)
-    _Atomic bool fix_dsp[16];   // a noise tool came back on one of FlexSkim's slices: switch it off again
+    _Atomic bool fix_dsp[16];   // a noise tool came back on one of OctoSkim's slices: switch it off again
     int ndspfix[16];
     _Atomic bool pinging;       // own-station mode: keep-alive pings running
     bool ping_started;

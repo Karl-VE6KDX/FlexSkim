@@ -9,8 +9,8 @@
 ///                               "S<handle>|<object> key=value ..." status
 ///                               "M<code>|<text>" messages
 /// Spaces inside values travel as byte 0x7F; flex_api decodes them back to spaces in status lines.
-#ifndef FLEXSKIM_FLEX_API_H
-#define FLEXSKIM_FLEX_API_H
+#ifndef OCTOSKIM_FLEX_API_H
+#define OCTOSKIM_FLEX_API_H
 
 #include <pthread.h>
 #include <stdatomic.h>
@@ -64,4 +64,4 @@ int flex_api_call(struct flex_api *api, uint32_t *code, char *msg, size_t msglen
 /// Finds key=value in a token list. Returns the value or NULL.
 const char *flex_kv(int ntok, char **tokens, const char *key);
 
-#endif // FLEXSKIM_FLEX_API_H
+#endif // OCTOSKIM_FLEX_API_H

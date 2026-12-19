@@ -1,21 +1,23 @@
-<p align="center"><img src="web/logo.svg" width="96" alt="FlexSkim logo"></p>
+<p align="center"><img src="web/logo.svg" width="96" alt="OctoSkim logo"></p>
 
-<h1 align="center">FlexSkim</h1>
+<h1 align="center">OctoSkim</h1>
 
 <p align="center">A multi-mode skimmer for FlexRadio 6000/8000-series radios: WSPR, FST4W, FST4, FT8, FT4, CW and APRS (2 m and HF),<br>
 decoded from slices and IQ streams in one program, with spots to the panadapter, WSPRnet, PSKReporter, APRS-IS and cluster software.</p>
 
+<p align="center"><i>OctoSkim was called FlexSkim up to version 0.31.0. Updating keeps your settings.</i></p>
+
 <p align="center">Designed and tested by VE6KDX. Code written by Claude (Anthropic) using Claude Code.</p>
 
-<p align="center"><b><a href="https://github.com/Karl-VE6KDX/FlexSkim/releases">⬇ Download FlexSkim</a></b> (Windows installer or zip, and Linux source, under Releases) · <a href="https://karl-ve6kdx.github.io/FlexSkim/">Website</a></p>
+<p align="center"><b><a href="https://github.com/Karl-VE6KDX/OctoSkim/releases">⬇ Download OctoSkim</a></b> (Windows installer or zip, and Linux source, under Releases) · <a href="https://karl-ve6kdx.github.io/OctoSkim/">Website</a></p>
 
-<p align="center"><b>Public beta.</b> Running daily on a FLEX-6700. Reports from other Flex models are very welcome: <a href="https://github.com/Karl-VE6KDX/FlexSkim/issues">open an issue</a> and attach a support report (Settings &gt; Advanced).</p>
+<p align="center"><b>Public beta.</b> Running daily on a FLEX-6700. Reports from other Flex models are very welcome: <a href="https://github.com/Karl-VE6KDX/OctoSkim/issues">open an issue</a> and attach a support report (Settings &gt; Advanced).</p>
 
-<p align="center"><img src="docs/help-img/console_ft8.png" width="800" alt="FlexSkim Console page"></p>
+<p align="center"><img src="docs/help-img/console_ft8.png" width="800" alt="OctoSkim Console page"></p>
 
 ## What it does
 
-FlexSkim talks to the radio over its network API, opens its own slices, panadapters and DAX streams, and decodes
+OctoSkim talks to the radio over its network API, opens its own slices, panadapters and DAX streams, and decodes
 them all in one process. No SmartSDR, DAX driver or WSJT-X instances are needed (it can also work alongside SmartSDR).
 
 | Mode | Where it comes from | Where the decodes go |
@@ -30,39 +32,39 @@ them all in one process. No SmartSDR, DAX driver or WSJT-X instances are needed 
 
 The decoders are the real ones: WSPR is WSJT-X 3.0.1's `wsprd` (Normal or Deep), FST4/FST4W is WSJT-X 3.0.1's own
 Fortran decoder, FT8/FT4 is [ft8_lib](https://github.com/kgoba/ft8_lib), CW uses the DeepCW neural model, and APRS
-uses FlexSkim's own AFSK demodulators (several running side by side, like Dire Wolf) with a full APRS parser (Mic-E,
+uses OctoSkim's own AFSK demodulators (several running side by side, like Dire Wolf) with a full APRS parser (Mic-E,
 compressed, objects, weather, messages).
 Automatic tests decode real recordings on every build and check them against WSJT-X line for line.
 
-Also: a live **Console** with waterfalls drawn from FlexSkim's own audio, a **Spots** page with DX cluster/RBN feeds
+Also: a live **Console** with waterfalls drawn from OctoSkim's own audio, a **Spots** page with DX cluster/RBN feeds
 and DXCC "needed" colours from your N1MM or LoTW log, a **Schedule** that switches band plans by time or by
 sunrise/sunset, an **APRS** page (2 m and HF APRS on one map, stations and packets, optional receive-only iGate), WSJT-X-style UDP output, a status page with the radio's health, and a web page that works on a PC,
 iPad or iPhone, with times in UTC or local. The built-in **Help** page (also `HELP.html` in the Windows zip) explains every setting.
 
 ## Radios
 
-Tested on FLEX-6700s (SmartSDR v4.x). FlexSkim reads the model when it connects and fits its slices, panadapters and
+Tested on FLEX-6700s (SmartSDR v4.x). OctoSkim reads the model when it connects and fits its slices, panadapters and
 IQ streams to it: 8 slices on a 6700, 4 on a 6600/6500/8600/AU-520, 2 on a 6400/6300/8400/AU-510. Other models
 were only tested against a simulated radio, so reports are welcome (Settings > Advanced > Save support report).
 
 ## Install
 
-**Windows:** run `FlexSkim-<version>-setup.exe`. It installs into `Program Files\FlexSkim`, adds Start menu and
-desktop shortcuts, allows FlexSkim through Windows Firewall on private networks, and can start it at sign-in. Updates
-install the same way and keep your settings (`%APPDATA%\FlexSkim`). Or unzip `FlexSkim-<version>-windows.zip` into one
-fixed folder and double-click `FlexSkim.exe`. The web page opens at `http://localhost:8080`.
+**Windows:** run `OctoSkim-<version>-setup.exe`. It installs into `Program Files\OctoSkim`, adds Start menu and
+desktop shortcuts, allows OctoSkim through Windows Firewall on private networks, and can start it at sign-in. Updates
+install the same way and keep your settings (`%APPDATA%\OctoSkim`). Or unzip `OctoSkim-<version>-windows.zip` into one
+fixed folder and double-click `OctoSkim.exe`. The web page opens at `http://localhost:8080`.
 
 **Linux** (Mint, Ubuntu, Debian, Raspberry Pi OS): unpack the source and run the installer.
 
 ```sh
-tar xzf flexskim-<version>.tar.gz && cd flexskim && sh install.sh
+tar xzf octoskim-<version>.tar.gz && cd octoskim && sh install.sh
 ```
 
 It installs the build tools (gcc, gfortran, cmake, FFTW, libcurl), builds a `.deb` and installs it as a service that
 starts on boot. Then open `http://<that computer>:8080`.
 
-- Log: `journalctl -u flexskim -f` · Restart: `sudo systemctl restart flexskim` · Remove: `sudo apt remove flexskim`
-- Settings: `/var/lib/flexskim/.config/flexskim/flexskim.conf` (service) or `~/.config/flexskim/flexskim.conf`
+- Log: `journalctl -u octoskim -f` · Restart: `sudo systemctl restart octoskim` · Remove: `sudo apt remove octoskim`
+- Settings: `/var/lib/octoskim/.config/octoskim/octoskim.conf` (service) or `~/.config/octoskim/octoskim.conf`
 - The CW skimmer needs ONNX Runtime (x64 only, in `third_party/onnxruntime`); the other modes don't.
 
 ## Build
@@ -82,7 +84,7 @@ Command line (everything is also in the web page):
 | Option | Meaning |
 |---|---|
 | `-h <ip>` | Radio IP (found automatically on a fresh install) |
-| `-f 14.0956,7.0386` | Open FlexSkim's own slices on these dial frequencies (MHz) |
+| `-f 14.0956,7.0386` | Open OctoSkim's own slices on these dial frequencies (MHz) |
 | `-s <name>` / `-l ABCD` | Skim the open slices of this SmartSDR station instead |
 | `-p <port>` | Web page port (default 8080, 0 = off) |
 | `--upload --call <CALL> --grid <GRID>` | Report to WSPRnet |
@@ -118,9 +120,9 @@ third_party/        wsprd, fst4 (WSJT-X), ft8_lib, deepcw, onnxruntime, Windows 
 
 ## Licence
 
-GPL-3.0-or-later. FlexSkim includes code from WSJT-X (GPL-3.0), ft8_lib (MIT), DeepCW (MIT), ONNX Runtime (MIT),
+GPL-3.0-or-later. OctoSkim includes code from WSJT-X (GPL-3.0), ft8_lib (MIT), DeepCW (MIT), ONNX Runtime (MIT),
 FFTW (GPL) and Leaflet (BSD-2, the APRS map; map pictures from OpenStreetMap); their licences are in `third_party/`
 and `web/src/vendor/`.
 
-FlexSkim is an independent program and is not made, endorsed or supported by FlexRadio. FlexRadio, FLEX-6700,
-SmartSDR and SmartLink are trademarks of FlexRadio, Inc. and are used here only to say which radios FlexSkim works with.
+OctoSkim is an independent program and is not made, endorsed or supported by FlexRadio. FlexRadio, FLEX-6700,
+SmartSDR and SmartLink are trademarks of FlexRadio, Inc. and are used here only to say which radios OctoSkim works with.

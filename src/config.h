@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /// @file config.h
-/// @brief FlexSkim settings, kept in a key=value file (default ~/.config/flexskim/flexskim.conf).
-#ifndef FLEXSKIM_CONFIG_H
-#define FLEXSKIM_CONFIG_H
+/// @brief OctoSkim settings, kept in a key=value file (default ~/.config/octoskim/octoskim.conf).
+#ifndef OCTOSKIM_CONFIG_H
+#define OCTOSKIM_CONFIG_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -40,21 +40,21 @@ struct config {
     char upload_url[160];  ///< WSPRnet endpoint (changeable for testing)
     int http_port;         ///< Web GUI port, 0 = off
     bool autostart;        ///< Start skimming when the program starts
-    bool manage_slices;    ///< FlexSkim opens its own slices at freqs[] (and closes them on stop)
+    bool manage_slices;    ///< OctoSkim opens its own slices at freqs[] (and closes them on stop)
     int nfreqs;
     double freqs[MAX_FREQS]; ///< Dial frequencies in MHz for managed slices
     char antenna[8];       ///< Default RX antenna for managed slices (ANT1, ANT2, RX_A, RX_B)
     int nants;
     char ants[MAX_FREQS][8]; ///< Per-band RX antenna, parallel to freqs[] ("" = default antenna)
-    char ant_list[64];     ///< Antennas the radio reported (ant list); set by FlexSkim
-    int scus;              ///< Receivers (SCUs) the radio has = most antennas at once; set by FlexSkim
-    char radio_model[24];  ///< Last model the radio reported (e.g. FLEX-6700); set by FlexSkim
-    int max_slices;        ///< Slices that model has (2, 4 or 8); set by FlexSkim, 8 until known
+    char ant_list[64];     ///< Antennas the radio reported (ant list); set by OctoSkim
+    int scus;              ///< Receivers (SCUs) the radio has = most antennas at once; set by OctoSkim
+    char radio_model[24];  ///< Last model the radio reported (e.g. FLEX-6700); set by OctoSkim
+    int max_slices;        ///< Slices that model has (2, 4 or 8); set by OctoSkim, 8 until known
     char stop_profile[64]; ///< SmartSDR global profile to load on Stop/exit ("" = none, "*saved*" = layout from before Start)
     bool remote_control;   ///< Other devices may change settings/start/stop (false = they can only look)
     char pw_salt[33];      ///< Optional password for other devices (0.28.0): random salt, hex ("" = no password)
     char pw_hash[65];      ///< sha256(salt + password), hex ("" = no password). Never sent to the page.
-    double amp_mhz;        ///< Make the FlexSkim slice nearest this dial frequency the TX slice, so a band-switched amp
+    double amp_mhz;        ///< Make the OctoSkim slice nearest this dial frequency the TX slice, so a band-switched amp
                            ///< (CAT/BCD cable on "TX Slice") follows that band; 0 = no TX slice (default)
     int pan_zoom_khz;      ///< Panadapter width around the WSPR window, kHz (0 = leave the radio's width)
     bool scp;              ///< CW: use (and download weekly) the Super Check Partial known-calls list
@@ -62,15 +62,15 @@ struct config {
     bool psk;              ///< report CW/FT8/FT4 spots to PSKReporter
     int telnet_port;       ///< CW Skimmer-style telnet spot port, 0 = off
     char wsjtx_udp[64];    ///< "host:port" for WSJT-X-style UDP decode messages, "" = off
-    char slice_agc[8];     ///< AGC on FlexSkim's slices: "slow" (default), "off" (fixed gain) or "radio" (leave it)
-    bool dsp_off;          ///< turn the radio's noise tools (NR, NB, ANF and friends) off on FlexSkim's slices
-    bool wnb;              ///< wideband noise blanker on FlexSkim's slices' panadapters
+    char slice_agc[8];     ///< AGC on OctoSkim's slices: "slow" (default), "off" (fixed gain) or "radio" (leave it)
+    bool dsp_off;          ///< turn the radio's noise tools (NR, NB, ANF and friends) off on OctoSkim's slices
+    bool wnb;              ///< wideband noise blanker on OctoSkim's slices' panadapters
     char rfgain[64];       ///< preamp per antenna, "ANT1:10,RX_B:0" ("" or a missing antenna = leave as the radio has it)
-    bool mute_slices;      ///< Mute FlexSkim's slices on the radio's headphones/speaker (DAX is not affected)
-    bool light_display;    ///< Slowest FPS and waterfall rate on FlexSkim's panadapters, so the radio has time for DAX
-    bool narrow_filter;    ///< Set FlexSkim's slices to a 1300-1700 Hz filter and slow AGC
-    bool standalone;       ///< Sign in as FlexSkim's own station instead of following SmartSDR (works with the PC off)
-    char gui_client_id[48];///< Client id the radio gave FlexSkim's own station (kept between runs)
+    bool mute_slices;      ///< Mute OctoSkim's slices on the radio's headphones/speaker (DAX is not affected)
+    bool light_display;    ///< Slowest FPS and waterfall rate on OctoSkim's panadapters, so the radio has time for DAX
+    bool narrow_filter;    ///< Set OctoSkim's slices to a 1300-1700 Hz filter and slow AGC
+    bool standalone;       ///< Sign in as OctoSkim's own station instead of following SmartSDR (works with the PC off)
+    char gui_client_id[48];///< Client id the radio gave OctoSkim's own station (kept between runs)
     char cw_bands[32];     ///< Bands to open a DAX IQ stream on for CW (test), e.g. "20,17,15,10" ("" = none, max 4)
     bool iq_auto;          ///< A band with 2+ digital modes ticked gets one IQ stream instead of a slice per mode
     int iq_rate;           ///< DAX IQ sample rate, Hz (24000, 48000, 96000 or 192000)
@@ -79,7 +79,7 @@ struct config {
     struct plan plans[MAX_PLANS]; ///< plan1..plan8 in the file: "Name|freqs|ants|cw_bands|iq_rate[|lf630|lf2200]"
     bool sched_on;         ///< change plans automatically by the schedule
     char sched[400];       ///< "06:00>Day,sunset-60>Night,sunrise+30>Grey line" (UTC hh:mm, or sunrise/sunset +-minutes)
-    char sched_plan[24];   ///< plan the scheduler applied last (set by FlexSkim)
+    char sched_plan[24];   ///< plan the scheduler applied last (set by OctoSkim)
     char adif_path[400];   ///< the operator's ADIF log export (N1MM Logger+ File > Export > ADIF), "" = none
     char lotw_path[400];   ///< LoTW confirmations ADIF (lotwreport.adi), "" = none
     int n1mm_port;         ///< UDP port for N1MM contact broadcasts, 0 = off
@@ -125,9 +125,10 @@ int config_lf_parse(const char *v, bool *wspr, int *fst4, int *fst4w);
 int config_save(const struct config *c, const char *path);
 /// Sets one setting from text. Returns 0 if the key is known and the value valid.
 int config_set(struct config *c, const char *key, const char *value);
-/// Default path: $XDG_CONFIG_HOME/flexskim/flexskim.conf or ~/.config/flexskim/flexskim.conf
+/// Default path: $XDG_CONFIG_HOME/octoskim/octoskim.conf or ~/.config/octoskim/octoskim.conf
 void config_default_path(char *out, size_t len);
+int config_migrate_old(const char *new_path);
 /// Writes the settings as a JSON object.
 int config_to_json(const struct config *c, char *out, size_t len);
 
-#endif // FLEXSKIM_CONFIG_H
+#endif // OCTOSKIM_CONFIG_H

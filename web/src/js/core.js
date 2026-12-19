@@ -8,7 +8,7 @@ const BANDS = [ // BANDS[4][1], 60m WSPR, follows the wspr60 setting (setWspr60)
   ["15m", 21.0946, 21.074, 21.140], ["12m", 24.9246, 24.915, 24.919], ["10m", 28.1246, 28.074, 28.180], ["6m", 50.293, 50.313, 50.318]
 ];
 const MODES = ["WSPR", "FT8", "FT4"];
-/// "WSPR" / "FT8" / "FT4" for a dial frequency (FlexSkim decides a slice's mode from its frequency the same way).
+/// "WSPR" / "FT8" / "FT4" for a dial frequency (OctoSkim decides a slice's mode from its frequency the same way).
 function modeOfFreq(f) {
   for (const b of BANDS) { if (Math.abs(f - b[2]) < 0.0002) return "FT8"; if (b[3] && Math.abs(f - b[3]) < 0.0002) return "FT4"; }
   return "WSPR";
@@ -60,7 +60,7 @@ function tzLabel() { return tzLocal ? "Local" : "UTC"; }
 function tzApply() { document.querySelectorAll(".tmH").forEach(th => { th.textContent = tzLabel(); }); }
 function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 2500); }
 // Optional password for other devices (0.28.0): the token from /api/login is kept per device and sent with every change.
-const authHeader = () => { const t = localStorage.getItem("fsToken"); return t ? { "X-FlexSkim-Token": t } : {}; };
+const authHeader = () => { const t = localStorage.getItem("fsToken"); return t ? { "X-OctoSkim-Token": t } : {}; };
 function askPassword(why) {
   return new Promise(done => {
     const dlg = $("pwDlg"), inp = $("pwIn");
@@ -72,7 +72,7 @@ function askPassword(why) {
       ev.preventDefault();
       let r, j;
       try { r = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "pw=" + encodeURIComponent(inp.value) }); j = await r.json(); }
-      catch (e) { $("pwMsg").textContent = "Couldn't reach FlexSkim."; return; }
+      catch (e) { $("pwMsg").textContent = "Couldn't reach OctoSkim."; return; }
       if (!r.ok || !j.ok) { $("pwMsg").textContent = j.error || "Wrong password"; inp.select(); return; }
       if (j.token) localStorage.setItem("fsToken", j.token);
       if (typeof checkControl === "function") checkControl();
@@ -85,13 +85,13 @@ async function post(path, body) {
   let r;
   try {
     r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", ...authHeader() }, body: body || "" });
-  } catch (e) { toast("Couldn't reach FlexSkim. Is it still running?"); return { ok: false, error: "network" }; }
+  } catch (e) { toast("Couldn't reach OctoSkim. Is it still running?"); return { ok: false, error: "network" }; }
   const j = await r.json().catch(() => ({ ok: r.ok }));
   if (r.status === 401 && !post.retry) { // password needed (0.28.0): ask once, then try again
     if (await askPassword(j.error)) { post.retry = true; try { return await post(path, body); } finally { post.retry = false; } }
     return { ok: false, error: "password" };
   }
-  if (!r.ok) toast(j.error || `FlexSkim refused this (HTTP ${r.status}).`);
+  if (!r.ok) toast(j.error || `OctoSkim refused this (HTTP ${r.status}).`);
   return j;
 }
 
@@ -110,7 +110,7 @@ async function pollState() {
     if (s.last_id < lastId) { decodes = []; lastId = 0; } // history cleared
     if (s.last_id > lastId) pollDecodes();
   } catch (e) {
-    $("runmsg").textContent = "Lost contact with FlexSkim. Is it still running?";
+    $("runmsg").textContent = "Lost contact with OctoSkim. Is it still running?";
     $("runmsg").className = "msg err";
     setDot("dotRadio", "bad");
   }
@@ -146,7 +146,7 @@ function renderHeader() {
   if (s.version) { $("ver").textContent = "v" + s.version; $("verFoot").textContent = "v" + s.version; }
   if (s.profiles !== undefined && s.profiles !== profileList && cfg) { profileList = s.profiles; renderProfiles($("stop_profile").value); }
   const model = s.radio_model ? s.radio_model + ` · ${s.max_slices} slices` : "";
-  $("station").textContent = [model, s.station ? (s.station.startsWith("FlexSkim") ? "own station" : "following " + s.station) : ""].filter(Boolean).join(" · ");
+  $("station").textContent = [model, s.station ? (s.station.startsWith("OctoSkim") ? "own station" : "following " + s.station) : ""].filter(Boolean).join(" · ");
   const runCls = { running: "ok", connecting: "warn", reconnecting: "warn", error: "bad", stopped: "" }[s.run];
   setDot("dotRadio", runCls);
   $("txtRadio").textContent = { running: "Running", connecting: "Connecting", reconnecting: "Reconnecting", error: "Problem", stopped: "Stopped" }[s.run] || s.run;
@@ -273,7 +273,7 @@ function renderTable() {
     <td class="num">${d.freq.toFixed(6)}</td><td class="num">${d.drift}</td>
     <td class="call ${d.reported ? "" : "dim"}" title="${d.reported ? "" : "Hashed callsign not resolved yet; not reported"}">${esc(d.call)}</td>
     <td>${esc(d.grid)}</td><td class="num">${d.dbm ?? ""}</td><td class="num">${d.km ?? ""}</td></tr>`).join("") ||
-    `<tr><td colspan="10" class="dim" style="text-align:center;padding:24px">${decodes.length ? "No decodes match the filters" : "No decodes yet. They appear about 2 minutes after FlexSkim starts, at each even UTC minute."}</td></tr>`;
+    `<tr><td colspan="10" class="dim" style="text-align:center;padding:24px">${decodes.length ? "No decodes match the filters" : "No decodes yet. They appear about 2 minutes after OctoSkim starts, at each even UTC minute."}</td></tr>`;
   const stations = new Set(rows.map(d => d.call)).size;
   $("count").textContent = `${rows.length} decode${rows.length === 1 ? "" : "s"}, ${stations} station${stations === 1 ? "" : "s"}` + (rows.length > shown.length ? ` (showing ${shown.length})` : "");
 }
@@ -286,7 +286,7 @@ document.querySelectorAll("th[data-k]").forEach(th => th.addEventListener("click
 ["fBand", "fAge", "fUnique"].forEach(id => $(id).addEventListener("change", renderTable));
 $("fCall").addEventListener("input", renderTable);
 $("btnClear").addEventListener("click", async () => {
-  if (!confirm("Clear the decode history kept by FlexSkim?")) return;
+  if (!confirm("Clear the decode history kept by OctoSkim?")) return;
   await post("/api/clear"); decodes = []; lastId = 0; renderTable(); toast("History cleared");
 });
 

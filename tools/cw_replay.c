@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /// @file cw_replay.c
-/// @brief Runs an IQ recording from FlexSkim's "Record 60 s" (float WAV, I left, Q right) through the CW skimmer and
+/// @brief Runs an IQ recording from OctoSkim's "Record 60 s" (float WAV, I left, Q right) through the CW skimmer and
 /// prints the spots and each signal's copy. Usage: cw_replay <file.wav> <band> <centre MHz> [MASTER.SCP folder]
 #include <stdint.h>
 #include <stdio.h>

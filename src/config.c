@@ -9,6 +9,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "platform.h"
+#include <dirent.h>
+#include <sys/stat.h>
 
 #include "json.h"
 #include "sched.h"
@@ -46,7 +48,7 @@ void config_defaults(struct config *c) {
     snprintf(c->aprs_ant, sizeof(c->aprs_ant), "XVTR");
     snprintf(c->igate_server, sizeof(c->igate_server), "rotate.aprs2.net:14580");
     c->igate_beacon = true;
-    snprintf(c->igate_comment, sizeof(c->igate_comment), "FlexSkim RX-only iGate");
+    snprintf(c->igate_comment, sizeof(c->igate_comment), "OctoSkim RX-only iGate");
 }
 
 static bool ant_name_ok(const char *v) {
@@ -104,13 +106,69 @@ static int parse_freqs(struct config *c, const char *v) {
 void config_default_path(char *out, size_t len) {
 #ifdef _WIN32
     const char *appdata = getenv("APPDATA");
-    snprintf(out, len, "%s\\FlexSkim\\flexskim.conf", appdata && appdata[0] ? appdata : ".");
+    snprintf(out, len, "%s\\OctoSkim\\octoskim.conf", appdata && appdata[0] ? appdata : ".");
     return;
 #endif
     const char *xdg = getenv("XDG_CONFIG_HOME");
     const char *home = getenv("HOME");
-    if (xdg && xdg[0]) snprintf(out, len, "%s/flexskim/flexskim.conf", xdg);
-    else snprintf(out, len, "%s/.config/flexskim/flexskim.conf", home ? home : ".");
+    if (xdg && xdg[0]) snprintf(out, len, "%s/octoskim/octoskim.conf", xdg);
+    else snprintf(out, len, "%s/.config/octoskim/octoskim.conf", home ? home : ".");
+}
+
+/// OctoSkim was called FlexSkim up to 0.31.0. On the first start after the rename, copy the old settings folder's files
+/// (settings, country file, SCP list, panadapter notes...) into the new one, so nothing has to be set up again. The old
+/// folder is left as it was, so an older FlexSkim still finds its own settings. Sub-folders (saved slot audio) are not
+/// copied. Returns 1 when settings were copied.
+int config_migrate_old(const char *new_path) {
+    FILE *t = fopen(new_path, "rb");
+    if (t) { fclose(t); return 0; }
+    char olddir[1024], newdir[1024];
+#ifdef _WIN32
+    const char *appdata = getenv("APPDATA");
+    if (!appdata || !appdata[0]) return 0;
+    snprintf(olddir, sizeof(olddir), "%s\\FlexSkim", appdata);
+    snprintf(newdir, sizeof(newdir), "%s\\OctoSkim", appdata);
+#else
+    const char *xdg = getenv("XDG_CONFIG_HOME");
+    const char *home = getenv("HOME");
+    if (xdg && xdg[0]) { snprintf(olddir, sizeof(olddir), "%s/flexskim", xdg); snprintf(newdir, sizeof(newdir), "%s/octoskim", xdg); }
+    else { snprintf(olddir, sizeof(olddir), "%s/.config/flexskim", home ? home : "."); snprintf(newdir, sizeof(newdir), "%s/.config/octoskim", home ? home : "."); }
+#endif
+    // only for the default place: a --config path elsewhere is left alone
+    const size_t nl = strlen(newdir);
+    if (strncmp(new_path, newdir, nl) != 0 || (new_path[nl] != '/' && new_path[nl] != '\\')) return 0;
+    char oldconf[1100];
+    snprintf(oldconf, sizeof(oldconf), "%s%cflexskim.conf", olddir, OCTOSKIM_PATH_SEP);
+    t = fopen(oldconf, "rb");
+    if (!t) return 0;
+    fclose(t);
+    DIR *d = opendir(olddir);
+    if (!d) return 0;
+    make_dir(newdir);
+    int n = 0;
+    struct dirent *e;
+    while ((e = readdir(d))) {
+        if (e->d_name[0] == '.') continue;
+        char src[1400], dst[1400];
+        snprintf(src, sizeof(src), "%s%c%s", olddir, OCTOSKIM_PATH_SEP, e->d_name);
+        struct stat st;
+        if (stat(src, &st) || !S_ISREG(st.st_mode)) continue;
+        const char *name = strcmp(e->d_name, "flexskim.conf") ? e->d_name : "octoskim.conf";
+        snprintf(dst, sizeof(dst), "%s%c%s", newdir, OCTOSKIM_PATH_SEP, name);
+        FILE *in = fopen(src, "rb");
+        if (!in) continue;
+        FILE *out = fopen(dst, "wb");
+        if (!out) { fclose(in); continue; }
+        char buf[65536];
+        size_t k;
+        while ((k = fread(buf, 1, sizeof(buf), in)) > 0) fwrite(buf, 1, k, out);
+        fclose(in);
+        fclose(out);
+        ++n;
+    }
+    closedir(d);
+    fprintf(stderr, "[config] OctoSkim used to be called FlexSkim: copied %d file(s) of its settings from %s to %s\n", n, olddir, newdir);
+    return 1;
 }
 
 static bool parse_bool(const char *v) {
@@ -310,6 +368,7 @@ int config_set(struct config *c, const char *key, const char *v) {
         if (strlen(v) >= sizeof(c->igate_comment)) return -1;
         for (const char *q = v; *q; ++q)
             if ((unsigned char) *q < 32 || (unsigned char) *q > 126 || *q == '|' || *q == '~') return -1;
+        if (!strcmp(v, "FlexSkim RX-only iGate")) v = "OctoSkim RX-only iGate"; // old default, renamed in 0.32.0
         return snprintf(c->igate_comment, sizeof(c->igate_comment), "%s", v), 0;
     }
     if (!strcmp(key, "wnb")) return c->wnb = parse_bool(v), 0;
@@ -552,7 +611,7 @@ int config_save(const struct config *c, const char *path) {
     snprintf(tmp, sizeof(tmp), "%s.tmp", path);
     FILE *f = fopen(tmp, "w");
     if (!f) return -1;
-    fprintf(f, "# FlexSkim settings. Edited by the web page; you can also edit this file by hand.\n");
+    fprintf(f, "# OctoSkim settings. Edited by the web page; you can also edit this file by hand.\n");
     fprintf(f, "host=%s\nstation=%s\nslices=%s\nfirst_dax=%d\ngain=%d\nudp_port=%d\nwspr_threads=%d\n", c->host,
             c->station, c->slices, c->first_dax, c->gain, c->udp_port, c->wspr_threads);
     fprintf(f, "call=%s\ngrid=%s\nupload=%d\nupload_url=%s\nhttp_port=%d\nautostart=%d\n", c->call, c->grid,

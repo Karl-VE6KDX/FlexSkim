@@ -1,4 +1,4 @@
-// ---------- Console (0.23.0): live waterfall of one slice or IQ stream, drawn from what FlexSkim receives ----------
+// ---------- Console (0.23.0): live waterfall of one slice or IQ stream, drawn from what OctoSkim receives ----------
 const CW_SEG = { "160": [1.800, 1.840], "80": [3.500, 3.570], "40": [7.000, 7.045], "30": [10.100, 10.130], "20": [14.000, 14.070],
   "17": [18.068, 18.095], "15": [21.000, 21.070], "12": [24.890, 24.915], "10": [28.000, 28.070], "6": [50.000, 50.100] };
 const CX_PALS = {

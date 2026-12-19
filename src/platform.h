@@ -4,8 +4,8 @@
 ///
 /// On Windows (MinGW-w64, posix thread model) Winsock replaces BSD sockets. Socket handles are kept in an int, which
 /// is safe on Windows in practice (handles are small kernel object indexes) and keeps the rest of the code unchanged.
-#ifndef FLEXSKIM_PLATFORM_H
-#define FLEXSKIM_PLATFORM_H
+#ifndef OCTOSKIM_PLATFORM_H
+#define OCTOSKIM_PLATFORM_H
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -37,7 +37,7 @@ static inline int platform_init(void) {
     WSADATA w;
     return WSAStartup(MAKEWORD(2, 2), &w) == 0 ? 0 : -1;
 }
-#define FLEXSKIM_PATH_SEP '\\'
+#define OCTOSKIM_PATH_SEP '\\'
 #ifndef SHUT_WR
 #define SHUT_WR SD_SEND
 #endif
@@ -64,8 +64,8 @@ static inline int sock_set_rcvtimeo(int fd, int ms) {
 }
 static inline int make_dir(const char *p) { return mkdir(p, 0755); }
 static inline int platform_init(void) { return 0; }
-#define FLEXSKIM_PATH_SEP '/'
+#define OCTOSKIM_PATH_SEP '/'
 
 #endif
 
-#endif // FLEXSKIM_PLATFORM_H
+#endif // OCTOSKIM_PLATFORM_H

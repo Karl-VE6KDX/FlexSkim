@@ -6,8 +6,8 @@
 ///   function=wspr     one request per decode (rcall, rgrid, rqrg=dial MHz, date=YYMMDD, time=HHMM, sig, dt,
 ///                     drift, tqrg=signal MHz, tcall, tgrid, dbm, version, mode=2)
 ///   function=wsprstat one request per slice per slot with no decodes, so WSPRnet knows we were listening
-#ifndef FLEXSKIM_WSPRNET_H
-#define FLEXSKIM_WSPRNET_H
+#ifndef OCTOSKIM_WSPRNET_H
+#define OCTOSKIM_WSPRNET_H
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -26,4 +26,4 @@ void wsprnet_report(int64_t slot_start, int64_t dial_hz, const struct decode_res
 /// The same for FST4W: mode = WSJT-X's code (3 = FST4W-120, 5, 15, 30 = the period in minutes).
 void wsprnet_report_mode(int64_t slot_start, int64_t dial_hz, const struct decode_result *r, int n, int mode);
 
-#endif // FLEXSKIM_WSPRNET_H
+#endif // OCTOSKIM_WSPRNET_H

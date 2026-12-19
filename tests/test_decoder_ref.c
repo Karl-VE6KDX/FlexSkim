@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /// @file test_decoder_ref.c
-/// @brief Regression test for FlexSkim's decoders on real and simulated recordings (0.27.0).
+/// @brief Regression test for OctoSkim's decoders on real and simulated recordings (0.27.0).
 ///
 ///   test_decoder_ref wspr <slot.wav> <slot.ref> <dial MHz>
-///       Decodes one recorded 2-minute WSPR slot (Deep, as FlexSkim runs it) with an empty callsign hash table and
+///       Decodes one recorded 2-minute WSPR slot (Deep, as OctoSkim runs it) with an empty callsign hash table and
 ///       checks every decode against <slot.ref>: the output of WSJT-X 2.7.0/3.0.1 wsprd -C 500 -o 4 -d on the same
 ///       file (WSJT-X's "Deep"). SNR, DT, frequency, drift and message must all match, line for line.
 ///   test_decoder_ref fst4 <period> <W|Q> <file.wav> <expected message | @file.ref>

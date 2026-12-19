@@ -40,7 +40,7 @@ typedef const OrtApiBase *(ORT_API_CALL *get_api_base_fn)(void);
 
 static get_api_base_fn load_library(void) {
 #ifdef _WIN32
-    // Next to FlexSkim.exe first: Windows 11 has an older onnxruntime.dll in System32 that may lack our API version.
+    // Next to OctoSkim.exe first: Windows 11 has an older onnxruntime.dll in System32 that may lack our API version.
     wchar_t path[MAX_PATH];
     DWORD n = GetModuleFileNameW(NULL, path, MAX_PATH);
     while (n > 0 && path[n - 1] != L'\\') --n;
@@ -51,12 +51,12 @@ static get_api_base_fn load_library(void) {
     }
     if (!h) h = LoadLibraryW(L"onnxruntime.dll");
     if (!h) {
-        snprintf(err, sizeof(err), "onnxruntime.dll not found next to FlexSkim.exe");
+        snprintf(err, sizeof(err), "onnxruntime.dll not found next to OctoSkim.exe");
         return NULL;
     }
     return (get_api_base_fn) (void *) GetProcAddress(h, "OrtGetApiBase");
 #else
-    // Next to the program, then the installed copy (/usr/lib/flexskim), then the system's.
+    // Next to the program, then the installed copy (/usr/lib/octoskim), then the system's.
     char exe[512], path[600];
     const ssize_t n = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
     void *h = NULL;
@@ -67,7 +67,7 @@ static get_api_base_fn load_library(void) {
         snprintf(path, sizeof(path), "%s/libonnxruntime.so.1", exe);
         h = dlopen(path, RTLD_NOW | RTLD_LOCAL);
         if (!h) {
-            snprintf(path, sizeof(path), "%s/../lib/flexskim/libonnxruntime.so.1", exe);
+            snprintf(path, sizeof(path), "%s/../lib/octoskim/libonnxruntime.so.1", exe);
             h = dlopen(path, RTLD_NOW | RTLD_LOCAL);
         }
     }
@@ -107,9 +107,9 @@ int cw_model_init(void) {
         goto fail;
     }
     OrtSessionOptions *opt = NULL;
-    if (!check(ort->CreateEnv(ORT_LOGGING_LEVEL_WARNING, "flexskim", &env), "CreateEnv")) goto fail;
+    if (!check(ort->CreateEnv(ORT_LOGGING_LEVEL_WARNING, "octoskim", &env), "CreateEnv")) goto fail;
     if (!check(ort->CreateSessionOptions(&opt), "CreateSessionOptions")) goto fail;
-    // One thread per call: FlexSkim runs one decoder thread per band, so the bands use the cores.
+    // One thread per call: OctoSkim runs one decoder thread per band, so the bands use the cores.
     check(ort->SetIntraOpNumThreads(opt, 1), "SetIntraOpNumThreads");
     check(ort->SetInterOpNumThreads(opt, 1), "SetInterOpNumThreads");
     check(ort->SetSessionGraphOptimizationLevel(opt, ORT_ENABLE_ALL), "SetSessionGraphOptimizationLevel");

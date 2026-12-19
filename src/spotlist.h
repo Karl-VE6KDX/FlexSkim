@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /// @file spotlist.h
-/// @brief The Spots tab: FlexSkim's own skimmer spots and DX cluster spots in one list, one row per call, band and
+/// @brief The Spots tab: OctoSkim's own skimmer spots and DX cluster spots in one list, one row per call, band and
 /// mode, with the DXCC entity and whether it is needed (dxlog).
-#ifndef FLEXSKIM_SPOTLIST_H
-#define FLEXSKIM_SPOTLIST_H
+#ifndef OCTOSKIM_SPOTLIST_H
+#define OCTOSKIM_SPOTLIST_H
 
 #include <stdint.h>
 

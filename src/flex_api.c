@@ -92,7 +92,7 @@ static void *reader_main(void *arg) {
         switch (line[0]) {
             case 'R': handle_response(api, line); break;
             case 'S': handle_status(api, line); break;
-            case 'M': // "Client connected from IP ..." comes for each of FlexSkim's own connections: detail only
+            case 'M': // "Client connected from IP ..." comes for each of OctoSkim's own connections: detail only
                 if (api->log_status || !strstr(line, "Client connected from IP")) fprintf(stderr, "[radio] %s\n", line + 1);
                 break;
             default: break;
@@ -125,7 +125,7 @@ int flex_api_connect(struct flex_api *api, const char *host, flex_status_cb cb, 
     }
     api->fd = socket(res->ai_family, res->ai_socktype, res->ai_protocol);
     // Connect with a 5 s limit (VE6KDX 14-Dec: the first start of a new version sometimes stalled here for good, likely
-    // while a firewall or antivirus looked at the new program); then FlexSkim simply tries again.
+    // while a firewall or antivirus looked at the new program); then OctoSkim simply tries again.
     fprintf(stderr, "[api] connecting to %s port %s...\n", host, FLEX_API_PORT);
     bool ok = sock_valid(api->fd);
     if (ok) {
@@ -165,7 +165,7 @@ int flex_api_connect(struct flex_api *api, const char *host, flex_status_cb cb, 
 
     char line[256];
     // The radio greets with V<version> and H<handle> at once. VE6KDX 14-Dec: a 6700 still holding an old session took
-    // the connection but sent nothing, and FlexSkim waited forever at "Connecting". Give it 10 s.
+    // the connection but sent nothing, and OctoSkim waited forever at "Connecting". Give it 10 s.
     sock_set_rcvtimeo(api->fd, 10000);
     for (int got = 0; got < 2;) {
         if (read_line(api->fd, line, sizeof(line)) < 0) {

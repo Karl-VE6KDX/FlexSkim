@@ -1,4 +1,4 @@
-# Cross-compiling FlexSkim for 64-bit Windows from Linux (Ubuntu/Mint: sudo apt install mingw-w64).
+# Cross-compiling OctoSkim for 64-bit Windows from Linux (Ubuntu/Mint: sudo apt install mingw-w64).
 #   cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Release
 # See build-windows.sh.
 set(CMAKE_SYSTEM_NAME Windows)

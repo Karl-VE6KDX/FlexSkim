@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Builds web/help.html from tools/help/help.src.html: inlines the screenshots in docs/help-img/ as JPEG data URIs
-and fills in the version, so FlexSkim can serve the guide with no extra files. Needs Pillow (pip install pillow).
+and fills in the version, so OctoSkim can serve the guide with no extra files. Needs Pillow (pip install pillow).
 Run from the project folder: python3 tools/help/make_help.py"""
 import base64, io, os, re, sys
 from PIL import Image
 root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 src = open(os.path.join(root, "tools/help/help.src.html"), encoding="utf-8").read()
-ver = re.search(r"project\(flexskim VERSION ([0-9.]+)", open(os.path.join(root, "CMakeLists.txt")).read()).group(1)
+ver = re.search(r"project\(octoskim VERSION ([0-9.]+)", open(os.path.join(root, "CMakeLists.txt")).read()).group(1)
 
 def img(m):
     name, cap = m.group(1), m.group(2)

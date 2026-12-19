@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Builds FlexSkim's website (GitHub Pages) into the folder given (default build/site).
+"""Builds OctoSkim's website (GitHub Pages) into the folder given (default build/site).
 
     python3 tools/site/make_site.py [outdir]
 
 Pages: Home, Download, User Guide (web/help.html as is), Release Notes (CHANGELOG.md), Support, About.
 Publish by pushing the folder's contents to the gh-pages branch; GitHub Pages serves it at
-https://karl-ve6kdx.github.io/FlexSkim/ once the repo is public and Pages is on (Settings > Pages > gh-pages, /root).
+https://karl-ve6kdx.github.io/OctoSkim/ once the repo is public and Pages is on (Settings > Pages > gh-pages, /root).
 """
 import html, os, re, shutil, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "build", "site"))
-REPO = "https://github.com/Karl-VE6KDX/FlexSkim"
-VER = re.search(r"project\(flexskim VERSION ([0-9.]+)", open(os.path.join(ROOT, "CMakeLists.txt")).read()).group(1)
+REPO = "https://github.com/Karl-VE6KDX/OctoSkim"
+VER = re.search(r"project\(octoskim VERSION ([0-9.]+)", open(os.path.join(ROOT, "CMakeLists.txt")).read()).group(1)
 LOGO = open(os.path.join(ROOT, "web", "logo.svg")).read()
 
 NAV = [("index.html", "Home"), ("download.html", "Download"), ("guide.html", "User Guide"),
@@ -61,17 +61,17 @@ def page(fname, title, body):
     logo = re.sub(r"<svg ", '<svg aria-hidden="true" ', LOGO, count=1)
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{html.escape(title)} - FlexSkim</title>
-<meta name="description" content="FlexSkim: a WSPR, FST4, FT8/FT4 and CW skimmer for FlexRadio 6000, 8000 and Aurora radios.">
+<title>{html.escape(title)} - OctoSkim</title>
+<meta name="description" content="OctoSkim: a WSPR, FST4, FT8/FT4 and CW skimmer for FlexRadio 6000, 8000 and Aurora radios.">
 <link rel="icon" href="logo.svg"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="stylesheet" href="site.css">
 </head><body>
-<header><div class="wrap bar"><a class="brand" href="index.html">{logo}<b>Flex<span>Skim</span></b></a><nav>{nav}</nav></div></header>
+<header><div class="wrap bar"><a class="brand" href="index.html">{logo}<b>Octo<span>Skim</span></b></a><nav>{nav}</nav></div></header>
 <main class="wrap">
 {body}
 </main>
-<footer><div class="wrap">FlexSkim {VER} · Designed and tested by VE6KDX. Code written by Claude (Anthropic) using Claude Code · Free software under the
+<footer><div class="wrap">OctoSkim {VER} · Designed and tested by VE6KDX. Code written by Claude (Anthropic) using Claude Code · Free software under the
 <a href="{REPO}/blob/main/LICENSE">GNU GPL v3</a> · <a href="{REPO}">Source on GitHub</a><br>
-FlexSkim is not affiliated with or endorsed by FlexRadio. FlexRadio, SmartSDR and FLEX-6000/8000 are trademarks of their owners.</div></footer>
+OctoSkim is not affiliated with or endorsed by FlexRadio. FlexRadio, SmartSDR and FLEX-6000/8000 are trademarks of their owners.</div></footer>
 </body></html>
 """
 
@@ -121,16 +121,16 @@ def main():
 
     home = f"""
 <h1>One program. Every slice. Every mode.</h1>
-<p class="lead">FlexSkim is a skimmer for FlexRadio 6000, 8000 and Aurora series radios. It decodes WSPR, FST4W, FST4,
+<p class="lead">OctoSkim is a skimmer for FlexRadio 6000, 8000 and Aurora series radios. It decodes WSPR, FST4W, FST4,
 FT8, FT4 and CW on up to 8 slices and 4 wide IQ streams at once, puts the calls on your panadapters, and reports
 to WSPRnet and PSKReporter (and to the Reverse Beacon Network through RBN's Aggregator), without running a copy of
 WSJT-X for every slice.</p>
-<div class="btns"><a class="btn primary" href="download.html">Download FlexSkim {VER}</a><a class="btn" href="guide.html">Read the User Guide</a></div>
-<figure><img src="img/console_ft8.png" alt="FlexSkim's Console page on an FT8 slice"><figcaption>The Console: live waterfall from FlexSkim's own audio, with every decode tagged on its signal.</figcaption></figure>
+<div class="btns"><a class="btn primary" href="download.html">Download OctoSkim {VER}</a><a class="btn" href="guide.html">Read the User Guide</a></div>
+<figure><img src="img/console_ft8.png" alt="OctoSkim's Console page on an FT8 slice"><figcaption>The Console: live waterfall from OctoSkim's own audio, with every decode tagged on its signal.</figcaption></figure>
 <div class="grid">
-<div class="card"><h3>WSJT-X's own decoders</h3><p>WSPR, FST4 and FST4W use WSJT-X 3.0's decoders, so FlexSkim finds the same stations as WSJT-X, line for line.</p></div>
+<div class="card"><h3>WSJT-X's own decoders</h3><p>WSPR, FST4 and FST4W use WSJT-X 3.0's decoders, so OctoSkim finds the same stations as WSJT-X, line for line.</p></div>
 <div class="card"><h3>CW skimmer</h3><p>A neural Morse decoder copies every CW signal in a band from one IQ stream and spots the calls.</p></div>
-<div class="card"><h3>Runs without SmartSDR</h3><p>FlexSkim signs in to the radio as its own station, so the radio and one small program are all you need.</p></div>
+<div class="card"><h3>Runs without SmartSDR</h3><p>OctoSkim signs in to the radio as its own station, so the radio and one small program are all you need.</p></div>
 <div class="card"><h3>Watch from anywhere at home</h3><p>Everything is a web page: your PC, tablet and phone all see the same skimmer. Optional password and View only.</p></div>
 <div class="card"><h3>DXCC needs and alerts</h3><p>Reads your N1MM or LoTW log, colours what you need, and alerts on new ones from your own decodes and the DX cluster.</p></div>
 <div class="card"><h3>Schedule</h3><p>Switch bands by time of day or by sunrise and sunset at your grid.</p></div>
@@ -148,18 +148,18 @@ WSJT-X for every slice.</p>
 """
     download = f"""
 <h1>Download</h1>
-<p class="lead">The current release is FlexSkim {VER}. Every release, with its notes, is on
+<p class="lead">The current release is OctoSkim {VER}. Every release, with its notes, is on
 <a href="{REPO}/releases">GitHub Releases</a>.</p>
 <div class="btns"><a class="btn primary" href="{latest}">Latest release on GitHub</a><a class="btn" href="releases.html">What's new</a></div>
 <h2>Windows 10 and 11 (64-bit)</h2>
-<p><b>FlexSkim-{VER}-setup.exe</b> installs FlexSkim into Program Files with a Start menu entry, lets it through Windows Firewall on
+<p><b>OctoSkim-{VER}-setup.exe</b> installs OctoSkim into Program Files with a Start menu entry, lets it through Windows Firewall on
 your home network, and can start it when you sign in. Updating is the same: run the new installer, your settings are kept.</p>
-<p>Prefer no installer? <b>FlexSkim-{VER}-windows.zip</b> runs from any folder. Unzip new versions over the same folder.</p>
-<div class="note">FlexSkim isn't code-signed yet, so Windows may say "Windows protected your PC": click <b>More info</b>, then
-<b>Run anyway</b>. Some antivirus programs flag new unsigned programs; add the FlexSkim folder to its exclusions.</div>
+<p>Prefer no installer? <b>OctoSkim-{VER}-windows.zip</b> runs from any folder. Unzip new versions over the same folder.</p>
+<div class="note">OctoSkim isn't code-signed yet, so Windows may say "Windows protected your PC": click <b>More info</b>, then
+<b>Run anyway</b>. Some antivirus programs flag new unsigned programs; add the OctoSkim folder to its exclusions.</div>
 <h2>Linux (Mint, Ubuntu, Debian, Raspberry Pi OS 64-bit)</h2>
-<p><b>flexskim-{VER}.tar.gz</b> is the source. Unpack it and run <code>sh install.sh</code>: it installs what it needs, builds
-FlexSkim and runs it as a service that starts at boot.</p>
+<p><b>octoskim-{VER}.tar.gz</b> is the source. Unpack it and run <code>sh install.sh</code>: it installs what it needs, builds
+OctoSkim and runs it as a service that starts at boot.</p>
 <h2>What you need</h2>
 <ul><li>A FlexRadio FLEX-6000, FLEX-8000 or Aurora series radio on your network (SmartSDR v3 or v4 firmware).</li>
 <li>A PC on the same network. About 1 CPU core for 8 WSPR bands; more for CW skimming.</li>
@@ -172,20 +172,20 @@ FlexSkim and runs it as a service that starts at boot.</p>
     support = f"""
 <h1>Support</h1>
 <ol>
-<li><b>Read the <a href="guide.html">User Guide</a></b>, especially <a href="guide.html#trouble">Troubleshooting</a>. It is also built into FlexSkim (the Help tab).</li>
+<li><b>Read the <a href="guide.html">User Guide</a></b>, especially <a href="guide.html#trouble">Troubleshooting</a>. It is also built into OctoSkim (the Help tab).</li>
 <li><b>Ask in <a href="{REPO}/discussions">GitHub Discussions</a></b>: questions, ideas and how others run their stations.</li>
-<li><b>Report a bug in <a href="{REPO}/issues">GitHub Issues</a></b>. Please attach a support report: in FlexSkim, Settings &gt; Advanced &gt;
+<li><b>Report a bug in <a href="{REPO}/issues">GitHub Issues</a></b>. Please attach a support report: in OctoSkim, Settings &gt; Advanced &gt;
 <i>Save support report</i>. It holds your radio model, settings (log files by name only) and the recent log, which usually shows the cause.</li>
 </ol>
-<div class="note">FlexSkim has been run mostly on FLEX-6700s. Other models were tested against a simulated radio, so reports from
+<div class="note">OctoSkim has been run mostly on FLEX-6700s. Other models were tested against a simulated radio, so reports from
 6400, 6600, 8400, 8600 and Aurora owners are especially welcome.</div>
 """
     about = f"""
-<h1>About FlexSkim</h1>
-<p class="lead">FlexSkim was designed and tested on the air by VE6KDX (DO34). The code was written by Claude (Anthropic) using Claude Code. It started as a way to decode WSPR on all 8
+<h1>About OctoSkim</h1>
+<p class="lead">OctoSkim was designed and tested on the air by VE6KDX (DO34). The code was written by Claude (Anthropic) using Claude Code. It started as a way to decode WSPR on all 8
 slices of a FLEX-6700 without running 8 copies of WSJT-X, and grew from there.</p>
 <h2>Licence</h2>
-<p>FlexSkim is free software under the <a href="{REPO}/blob/main/LICENSE">GNU General Public License v3</a>. The source is on
+<p>OctoSkim is free software under the <a href="{REPO}/blob/main/LICENSE">GNU General Public License v3</a>. The source is on
 <a href="{REPO}">GitHub</a>.</p>
 <h2>Thanks</h2>
 <table><tr><th>Part</th><th>From</th><th>Licence</th></tr>
@@ -198,8 +198,8 @@ slices of a FLEX-6700 without running 8 copies of WSJT-X, and grew from there.</
 <tr><td>Super Check Partial</td><td>supercheckpartial.com</td><td></td></tr>
 <tr><td>APRS map</td><td>Leaflet; map data © OpenStreetMap contributors</td><td>BSD-2 / ODbL</td></tr></table>
 <h2>Trademarks</h2>
-<p>FlexSkim is an independent program. It is not made, endorsed or supported by FlexRadio. FlexRadio, SmartSDR, FLEX-6000,
-FLEX-8000 and Aurora are trademarks of their owners and are used here only to say which radios FlexSkim works with.</p>
+<p>OctoSkim is an independent program. It is not made, endorsed or supported by FlexRadio. FlexRadio, SmartSDR, FLEX-6000,
+FLEX-8000 and Aurora are trademarks of their owners and are used here only to say which radios OctoSkim works with.</p>
 """
     for f, t, b in [("index.html", "WSPR, FST4, FT8/FT4 and CW skimmer for FlexRadio", home), ("download.html", "Download", download),
                     ("releases.html", "Release notes", rel), ("support.html", "Support", support), ("about.html", "About", about)]:

@@ -2,11 +2,11 @@
 /// @file dxcc.h
 /// @brief Callsign -> DXCC entity, from the AD1C country file cty.dat (www.country-files.com).
 ///
-/// FlexSkim downloads cty.dat to the settings folder and again when the copy is older than 7 days; a copy placed there
+/// OctoSkim downloads cty.dat to the settings folder and again when the copy is older than 7 days; a copy placed there
 /// by hand is used too. WAE-only entries (prefix starting with '*') are skipped, so those calls count for their DXCC
 /// entity.
-#ifndef FLEXSKIM_DXCC_H
-#define FLEXSKIM_DXCC_H
+#ifndef OCTOSKIM_DXCC_H
+#define OCTOSKIM_DXCC_H
 
 #include <stdbool.h>
 

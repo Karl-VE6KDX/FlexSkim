@@ -101,7 +101,7 @@ static void handle_conn(int fd, bool local) {
     for (char *h = strstr(buf, "\r\n"); h && h < hdr_end; h = strstr(h + 2, "\r\n"))
     {
         if (strncasecmp(h + 2, "Content-Length:", 15) == 0) clen = strtoul(h + 17, NULL, 10);
-        if (strncasecmp(h + 2, "X-FlexSkim-Token:", 17) == 0) {
+        if (strncasecmp(h + 2, "X-OctoSkim-Token:", 17) == 0) {
             const char *v = h + 19;
             while (*v == ' ') ++v;
             size_t k = 0;
@@ -156,8 +156,8 @@ static void *server_main(void *arg) {
         if (peer.sin_family == AF_INET) {
             const uint32_t p = ntohl(peer.sin_addr.s_addr);
             local = (p >> 24) == 127;
-            // tests: with FLEXSKIM_TEST_REMOTE set, 127.0.0.2 counts as another device on the network
-            if (p == 0x7F000002 && getenv("FLEXSKIM_TEST_REMOTE")) local = false;
+            // tests: with OCTOSKIM_TEST_REMOTE set, 127.0.0.2 counts as another device on the network
+            if (p == 0x7F000002 && getenv("OCTOSKIM_TEST_REMOTE")) local = false;
             if (!local && getsockname(fd, (struct sockaddr *) &me, &ml) == 0 && me.sin_family == AF_INET)
                 local = me.sin_addr.s_addr == peer.sin_addr.s_addr;
         }
@@ -174,13 +174,13 @@ int httpd_start(int port, http_handler handler) {
     if (!sock_valid(listen_fd)) return -1;
     const int one = 1;
 #ifdef _WIN32
-    setsockopt(listen_fd, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, (const void *) &one, sizeof(one)); // one FlexSkim per port
+    setsockopt(listen_fd, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, (const void *) &one, sizeof(one)); // one OctoSkim per port
 #else
     setsockopt(listen_fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
 #endif
     struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons((uint16_t) port), .sin_addr.s_addr = INADDR_ANY};
     if (bind(listen_fd, (struct sockaddr *) &a, sizeof(a)) != 0 || listen(listen_fd, 16) != 0) {
-        fprintf(stderr, "[web] cannot listen on port %d (%s). Is another FlexSkim (or another program) already running on it? Close it in Task Manager / with kill, or change http_port.\n", port, strerror(errno));
+        fprintf(stderr, "[web] cannot listen on port %d (%s). Is another OctoSkim (or another program) already running on it? Close it in Task Manager / with kill, or change http_port.\n", port, strerror(errno));
         sock_close(listen_fd);
         listen_fd = -1;
         return -1;

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /// @file dl.h
 /// @brief Downloads a URL to a file (WinINet on Windows, libcurl on Linux), through a .tmp file.
-#ifndef FLEXSKIM_DL_H
-#define FLEXSKIM_DL_H
+#ifndef OCTOSKIM_DL_H
+#define OCTOSKIM_DL_H
 
 #include <stddef.h>
 

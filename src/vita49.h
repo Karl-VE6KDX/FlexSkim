@@ -5,8 +5,8 @@
 /// FlexRadio packet class codes, as used by kc2g-flex-tools/nDAX and flexclient (not in FlexRadio's public wiki):
 ///   0x0123  DAX audio, reduced bandwidth: 24 kHz mono int16 big-endian (nDAX's default, "send_reduced_bw_dax")
 ///   0x03E3  IF narrow float32 big-endian (remote audio / high-bandwidth DAX)
-#ifndef FLEXSKIM_VITA49_H
-#define FLEXSKIM_VITA49_H
+#ifndef OCTOSKIM_VITA49_H
+#define OCTOSKIM_VITA49_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -37,4 +37,4 @@ int vita_parse(const uint8_t *buf, size_t len, struct vita_packet *out);
 size_t vita_payload_s16be(const struct vita_packet *p, float *out, size_t max_out);
 size_t vita_payload_f32be(const struct vita_packet *p, float *out, size_t max_out, int stride);
 
-#endif // FLEXSKIM_VITA49_H
+#endif // OCTOSKIM_VITA49_H

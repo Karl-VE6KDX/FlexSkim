@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(flexskim VERSION 0.31.0 LANGUAGES C)
+project(octoskim VERSION 0.32.0 LANGUAGES C)
 if(WIN32)
     enable_language(RC)
 endif()
@@ -20,7 +20,7 @@ else()
     find_library(FFTW3F_LIBRARY fftw3f)
 endif()
 
-add_library(flexskim_core STATIC
+add_library(octoskim_core STATIC
     src/flex_api.c
     src/vita49.c
     src/iq.c
@@ -49,15 +49,15 @@ add_library(flexskim_core STATIC
     src/aprs.c
     ${CMAKE_CURRENT_BINARY_DIR}/cw_model_onnx.c
 )
-target_compile_definitions(flexskim_core PUBLIC FLEXSKIM_VERSION="${PROJECT_VERSION}")
-target_include_directories(flexskim_core PUBLIC src)
-target_compile_options(flexskim_core PRIVATE -Wall -Wextra)
-target_link_libraries(flexskim_core PUBLIC Threads::Threads m)
+target_compile_definitions(octoskim_core PUBLIC OCTOSKIM_VERSION="${PROJECT_VERSION}")
+target_include_directories(octoskim_core PUBLIC src)
+target_compile_options(octoskim_core PRIVATE -Wall -Wextra)
+target_link_libraries(octoskim_core PUBLIC Threads::Threads m)
 # CW: the DeepCW model (third_party/deepcw, MIT) is compiled in; ONNX Runtime (third_party/onnxruntime, MIT) is loaded
-# at run time, so FlexSkim still runs (WSPR only) without it.
-target_include_directories(flexskim_core PRIVATE third_party/onnxruntime/include)
+# at run time, so OctoSkim still runs (WSPR only) without it.
+target_include_directories(octoskim_core PRIVATE third_party/onnxruntime/include)
 if(NOT WIN32)
-    target_link_libraries(flexskim_core PUBLIC ${CMAKE_DL_LIBS})
+    target_link_libraries(octoskim_core PUBLIC ${CMAKE_DL_LIBS})
 endif()
 add_custom_command(
     OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/cw_model_onnx.c
@@ -70,9 +70,9 @@ add_custom_command(
 # WSPRnet upload needs libcurl on Linux (Debian/Ubuntu/Mint: sudo apt install libcurl4-openssl-dev). Optional.
 # Windows uses its built-in WinINet instead.
 if(WIN32)
-    target_link_libraries(flexskim_core PUBLIC ws2_32 wininet shell32)
+    target_link_libraries(octoskim_core PUBLIC ws2_32 wininet shell32)
     # Windows 7 and later; gmtime_r and friends from MinGW's time.h
-    target_compile_definitions(flexskim_core PUBLIC _WIN32_WINNT=0x0601 _POSIX_THREAD_SAFE_FUNCTIONS
+    target_compile_definitions(octoskim_core PUBLIC _WIN32_WINNT=0x0601 _POSIX_THREAD_SAFE_FUNCTIONS
         __USE_MINGW_ANSI_STDIO=1)  # C99 printf (%zu, %lld) instead of the old msvcrt one
     set(CURL_FOUND OFF)
 else()
@@ -80,8 +80,8 @@ else()
 endif()
 if(WIN32)
 elseif(CURL_FOUND)
-    target_compile_definitions(flexskim_core PRIVATE HAVE_CURL)
-    target_link_libraries(flexskim_core PUBLIC CURL::libcurl)
+    target_compile_definitions(octoskim_core PRIVATE HAVE_CURL)
+    target_link_libraries(octoskim_core PUBLIC CURL::libcurl)
 else()
     message(WARNING "libcurl not found: WSPRnet upload disabled. Install it with: sudo apt install libcurl4-openssl-dev")
 endif()
@@ -115,14 +115,14 @@ if(FFTW3_INCLUDE_DIR AND FFTW3F_LIBRARY)
     target_include_directories(ft8lib PUBLIC third_party/ft8_lib)
     target_compile_options(ft8lib PRIVATE -O3 -w)
     target_link_libraries(ft8lib PUBLIC m)
-    target_sources(flexskim_core PRIVATE src/decoder_wspr.c src/cw.c src/ftx.c)
-    target_link_libraries(flexskim_core PUBLIC ft8lib)
-    target_include_directories(flexskim_core PUBLIC ${FFTW3_INCLUDE_DIR})
-    target_compile_definitions(flexskim_core PUBLIC HAVE_CW)
-    target_link_libraries(flexskim_core PUBLIC wsprd)
+    target_sources(octoskim_core PRIVATE src/decoder_wspr.c src/cw.c src/ftx.c)
+    target_link_libraries(octoskim_core PUBLIC ft8lib)
+    target_include_directories(octoskim_core PUBLIC ${FFTW3_INCLUDE_DIR})
+    target_compile_definitions(octoskim_core PUBLIC HAVE_CW)
+    target_link_libraries(octoskim_core PUBLIC wsprd)
     set(HAVE_WSPRD ON)
     # FST4 / FST4W (2200 m, 630 m): WSJT-X 3.0.1's decoder, compiled from its own Fortran (third_party/fst4) with a
-    # small C entry point. Needs gfortran (Debian/Ubuntu/Mint: sudo apt install gfortran); without it FlexSkim builds
+    # small C entry point. Needs gfortran (Debian/Ubuntu/Mint: sudo apt install gfortran); without it OctoSkim builds
     # without FST4.
     include(CheckLanguage)
     check_language(Fortran)
@@ -142,25 +142,25 @@ if(FFTW3_INCLUDE_DIR AND FFTW3F_LIBRARY)
             ${F4}/fst4/osd240_101.f90 ${F4}/fst4/fastosd240_74.f90 ${F4}/fst4/encode240_101.f90
             ${F4}/fst4/encode240_74.f90 ${F4}/fst4/get_crc24.f90 ${F4}/fst4/get_fst4_bitmetrics.f90
             ${F4}/fst4/get_fst4_bitmetrics2.f90 ${F4}/fst4/fst4_baseline.f90 ${F4}/fst4/gen_fst4wave.f90
-            ${F4}/fst4/genfst4.f90 ${F4}/fst4_decode.f90 third_party/fst4/fst4_flexskim.f90
+            ${F4}/fst4/genfst4.f90 ${F4}/fst4_decode.f90 third_party/fst4/fst4_octoskim.f90
         )
         set_target_properties(fst4 PROPERTIES Fortran_MODULE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/fst4mod)
         target_include_directories(fst4 PRIVATE ${F4} ${F4}/fst4 third_party/fst4/include)
-        # WSJT-X's release flags, less -fbounds-check (an out-of-range index would stop all of FlexSkim)
+        # WSJT-X's release flags, less -fbounds-check (an out-of-range index would stop all of OctoSkim)
         target_compile_options(fst4 PRIVATE -O3 -funroll-all-loops -fno-f2c -fno-second-underscore -w)
         target_link_libraries(fst4 PUBLIC ${FFTW3F_LIBRARY} m)
-        target_sources(flexskim_core PRIVATE src/decoder_fst4.c)
-        target_link_libraries(flexskim_core PUBLIC fst4)
-        target_compile_definitions(flexskim_core PUBLIC HAVE_FST4)
+        target_sources(octoskim_core PRIVATE src/decoder_fst4.c)
+        target_link_libraries(octoskim_core PUBLIC fst4)
+        target_compile_definitions(octoskim_core PUBLIC HAVE_FST4)
         message(STATUS "FST4/FST4W decoder: on (${CMAKE_Fortran_COMPILER})")
     else()
         message(WARNING "No Fortran compiler: building without FST4/FST4W. Install it with: sudo apt install gfortran")
-        target_sources(flexskim_core PRIVATE src/decoder_fst4_stub.c)
+        target_sources(octoskim_core PRIVATE src/decoder_fst4_stub.c)
     endif()
 else()
     message(WARNING "libfftw3f not found: building with the stub decoder (no decodes). "
                     "Install it with: sudo apt install libfftw3-dev")
-    target_sources(flexskim_core PRIVATE src/decoder_stub.c src/decoder_fst4_stub.c)
+    target_sources(octoskim_core PRIVATE src/decoder_stub.c src/decoder_fst4_stub.c)
 endif()
 
 # The web page is compiled into the program, so there are no files to install next to it.
@@ -196,59 +196,59 @@ add_custom_command(
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/web/apple-touch-icon.png ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
     COMMENT "Embedding web/apple-touch-icon.png")
 
-add_executable(flexskim src/main.c src/sha256.c src/session.c src/webapi.c src/ftxlog.c src/lf.c src/schedrun.c ${CMAKE_CURRENT_BINARY_DIR}/web_index.c ${CMAKE_CURRENT_BINARY_DIR}/web_help.c ${CMAKE_CURRENT_BINARY_DIR}/web_icon.c)
-target_compile_options(flexskim PRIVATE -Wall -Wextra)
-target_link_libraries(flexskim PRIVATE flexskim_core)
+add_executable(octoskim src/main.c src/sha256.c src/session.c src/webapi.c src/ftxlog.c src/lf.c src/schedrun.c ${CMAKE_CURRENT_BINARY_DIR}/web_index.c ${CMAKE_CURRENT_BINARY_DIR}/web_help.c ${CMAKE_CURRENT_BINARY_DIR}/web_icon.c)
+target_compile_options(octoskim PRIVATE -Wall -Wextra)
+target_link_libraries(octoskim PRIVATE octoskim_core)
 if(WIN32)
-    # One FlexSkim.exe that needs only Windows itself plus libfftw3f-3.dll next to it.
-    set_target_properties(flexskim PROPERTIES OUTPUT_NAME FlexSkim)
-    configure_file(packaging/windows/flexskim.rc.in ${CMAKE_CURRENT_BINARY_DIR}/flexskim.rc @ONLY)
-    target_sources(flexskim PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/flexskim.rc)
+    # One OctoSkim.exe that needs only Windows itself plus libfftw3f-3.dll next to it.
+    set_target_properties(octoskim PROPERTIES OUTPUT_NAME OctoSkim)
+    configure_file(packaging/windows/octoskim.rc.in ${CMAKE_CURRENT_BINARY_DIR}/octoskim.rc @ONLY)
+    target_sources(octoskim PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/octoskim.rc)
     # -static: no MinGW runtime DLLs to ship. --stack: wsprd keeps big arrays on the stack; Windows threads get only
     # the exe's default (2 MB) where Linux gives 8 MB, and the decoder overflowed it.
-    target_link_options(flexskim PRIVATE -static -Wl,--stack,33554432)
-    add_custom_command(TARGET flexskim POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FFTW3F_LIBRARY} $<TARGET_FILE_DIR:flexskim>
+    target_link_options(octoskim PRIVATE -static -Wl,--stack,33554432)
+    add_custom_command(TARGET octoskim POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FFTW3F_LIBRARY} $<TARGET_FILE_DIR:octoskim>
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/third_party/onnxruntime/win64/onnxruntime.dll
-                $<TARGET_FILE_DIR:flexskim>)
+                $<TARGET_FILE_DIR:octoskim>)
 else()
-    # ONNX Runtime next to the program for running from the build folder (installed: /usr/lib/flexskim).
-    add_custom_command(TARGET flexskim POST_BUILD
+    # ONNX Runtime next to the program for running from the build folder (installed: /usr/lib/octoskim).
+    add_custom_command(TARGET octoskim POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 ${CMAKE_CURRENT_SOURCE_DIR}/third_party/onnxruntime/linux-x64/libonnxruntime.so.1.22.0
-                $<TARGET_FILE_DIR:flexskim>/libonnxruntime.so.1)
+                $<TARGET_FILE_DIR:octoskim>/libonnxruntime.so.1)
 endif()
 if(HAVE_WSPRD)
-    # Runs a recorded IQ file (FlexSkim's "Record 60 s") through the CW skimmer.
+    # Runs a recorded IQ file (OctoSkim's "Record 60 s") through the CW skimmer.
     add_executable(cw_replay tools/cw_replay.c)
-    target_link_libraries(cw_replay PRIVATE flexskim_core)
+    target_link_libraries(cw_replay PRIVATE octoskim_core)
     # Runs a recorded IQ file through the FT8/FT4 decoder.
     add_executable(ftx_replay tools/ftx_replay.c)
-    target_link_libraries(ftx_replay PRIVATE flexskim_core)
+    target_link_libraries(ftx_replay PRIVATE octoskim_core)
 endif()
 
 # Runs WAV recordings (Save slot audio: 2m) through the APRS decoder.
 add_executable(aprs_replay tools/aprs_replay.c)
-target_link_libraries(aprs_replay PRIVATE flexskim_core)
+target_link_libraries(aprs_replay PRIVATE octoskim_core)
 
 add_executable(spot_inject tools/spot_inject.c)
-target_link_libraries(spot_inject PRIVATE flexskim_core)
+target_link_libraries(spot_inject PRIVATE octoskim_core)
 
 enable_testing()
 add_executable(test_core tests/test_core.c)
-target_link_libraries(test_core PRIVATE flexskim_core)
+target_link_libraries(test_core PRIVATE octoskim_core)
 add_test(NAME core COMMAND test_core)
 add_executable(test_aprs tests/test_aprs.c)
-target_link_libraries(test_aprs PRIVATE flexskim_core)
+target_link_libraries(test_aprs PRIVATE octoskim_core)
 add_test(NAME aprs COMMAND test_aprs)
 if(HAVE_WSPRD)
     add_executable(test_wspr_decode tests/test_wspr_decode.c)
-    target_link_libraries(test_wspr_decode PRIVATE flexskim_core)
+    target_link_libraries(test_wspr_decode PRIVATE octoskim_core)
     add_test(NAME wspr_decode COMMAND test_wspr_decode)
-    # Decoder regression tests on real recordings (tests/data): FlexSkim's WSPR decodes must match WSJT-X's line
+    # Decoder regression tests on real recordings (tests/data): OctoSkim's WSPR decodes must match WSJT-X's line
     # for line, and the FST4/FST4W decoder must find WSJT-X fst4sim's messages.
     add_executable(test_decoder_ref tests/test_decoder_ref.c)
-    target_link_libraries(test_decoder_ref PRIVATE flexskim_core)
+    target_link_libraries(test_decoder_ref PRIVATE octoskim_core)
     # tests/data/wspr_<dial MHz>/<slot>.wav + <slot>.ref (WSJT-X wsprd -C 500 -o 4 -d on the same file)
     file(GLOB REF_SLOTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/wspr_*/*.wav)
     foreach(wav ${REF_SLOTS})
@@ -277,9 +277,9 @@ if(WIN32)
     return()
 endif()
 include(GNUInstallDirs)
-install(TARGETS flexskim spot_inject RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-install(FILES packaging/flexskim.service DESTINATION lib/systemd/system)
-install(FILES third_party/onnxruntime/linux-x64/libonnxruntime.so.1.22.0 DESTINATION lib/flexskim
+install(TARGETS octoskim spot_inject RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(FILES packaging/octoskim.service DESTINATION lib/systemd/system)
+install(FILES third_party/onnxruntime/linux-x64/libonnxruntime.so.1.22.0 DESTINATION lib/octoskim
         RENAME libonnxruntime.so.1)
 install(FILES third_party/onnxruntime/LICENSE DESTINATION ${CMAKE_INSTALL_DOCDIR} RENAME LICENSE.onnxruntime)
 install(FILES third_party/deepcw/LICENSE DESTINATION ${CMAKE_INSTALL_DOCDIR} RENAME LICENSE.deepcw)
@@ -287,12 +287,14 @@ install(FILES third_party/ft8_lib/LICENSE DESTINATION ${CMAKE_INSTALL_DOCDIR} RE
 install(FILES README.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
 
 set(CPACK_GENERATOR DEB)
-set(CPACK_PACKAGE_NAME flexskim)
-set(CPACK_PACKAGE_CONTACT "FlexSkim")
+set(CPACK_PACKAGE_NAME octoskim)
+set(CPACK_PACKAGE_CONTACT "OctoSkim")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "WSPR and CW skimmer for FlexRadio 6000 series, decodes all slices, web page on port 8080")
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
 set(CPACK_DEBIAN_PACKAGE_SECTION hamradio)
+set(CPACK_DEBIAN_PACKAGE_CONFLICTS flexskim)   # the old name, up to 0.31.0
+set(CPACK_DEBIAN_PACKAGE_REPLACES flexskim)
 set(CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/postinst
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/prerm
