@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlexSkim</title>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="FlexSkim">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzBkM2I4YyIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzEyYTRiOCIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0id2YiIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZmZmZmZmIiBzdG9wLW9wYWNpdHk9Ii41NSIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2ZmZmZmZiIgc3RvcC1vcGFjaXR5PSIwIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNiZykiLz4KICA8IS0tIHdhdGVyZmFsbCBzdHJlYWtzIHVuZGVyIHRoZSB0aHJlZSBzaWduYWxzIC0tPgogIDxyZWN0IHg9IjE3IiB5PSI0MCIgd2lkdGg9IjMiIGhlaWdodD0iMTYiIHJ4PSIxLjUiIGZpbGw9InVybCgjd2YpIi8+CiAgPHJlY3QgeD0iMzEiIHk9IjQwIiB3aWR0aD0iMyIgaGVpZ2h0PSIxNiIgcng9IjEuNSIgZmlsbD0idXJsKCN3ZikiLz4KICA8cmVjdCB4PSI0NCIgeT0iNDAiIHdpZHRoPSIzIiBoZWlnaHQ9IjE2IiByeD0iMS41IiBmaWxsPSJ1cmwoI3dmKSIvPgogIDwhLS0gc3BlY3RydW0gdHJhY2Ugd2l0aCB0aHJlZSBXU1BSIHNpZ25hbHMgLS0+CiAgPHBhdGggZD0iTTYgMzggTDEyIDM3IEwxNSAzOCBMMTguNSAxNyBMMjIgMzggTDI2IDM2LjUgTDI5IDM4IEwzMi41IDI2IEwzNiAzOCBMNDAgMzcgTDQyIDM4IEw0NS41IDMxIEw0OSAzOCBMNTMgMzcgTDU4IDM4IgogICAgICAgIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8Y2lyY2xlIGN4PSIxOC41IiBjeT0iMTIiIHI9IjIuNiIgZmlsbD0iIzdmZjNmZiIvPgo8L3N2Zz4K">
+<style>
+@@include style.css
+@@include vendor/leaflet.css
+</style>
+</head>
+<body>
+<div id="topbar">
+<header>
+  <div class="brand">
+    <svg class="logo-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true">
+      <defs>
+        <linearGradient id="lg-bg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#0d3b8c"/><stop offset="1" stop-color="#12a4b8"/>
+        </linearGradient>
+        <linearGradient id="lg-wf" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff" stop-opacity=".55"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <rect width="64" height="64" rx="14" fill="url(#lg-bg)"/>
+      <rect x="17" y="40" width="3" height="16" rx="1.5" fill="url(#lg-wf)"/>
+      <rect x="31" y="40" width="3" height="16" rx="1.5" fill="url(#lg-wf)"/>
+      <rect x="44" y="40" width="3" height="16" rx="1.5" fill="url(#lg-wf)"/>
+      <path d="M6 38 L12 37 L15 38 L18.5 17 L22 38 L26 36.5 L29 38 L32.5 26 L36 38 L40 37 L42 38 L45.5 31 L49 38 L53 37 L58 38"
+            fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="18.5" cy="12" r="2.6" fill="#7ff3ff"/>
+    </svg>
+    <div><h1><span class="w1">Flex</span><span class="w2">Skim</span></h1>
+    <div class="tag">WSPR, FST4, FT8/FT4 and CW skimmer <span id="ver"></span><span id="station"></span></div></div>
+  </div>
+  <div class="pills">
+    <span class="pill click" id="pillRadio" data-s="Radio" data-go="status" title="Radio connection (click for Status)"><span class="dot" id="dotRadio"></span><span id="txtRadio">Radio</span></span>
+    <span class="pill click" id="pillAudio" data-s="Audio" data-go="status" title="Slices sending audio (click for Status)"><span class="dot" id="dotAudio"></span><span id="txtAudio">Audio</span></span>
+    <span class="pill click" id="pillNet" data-s="WSPRnet" data-go="wspr" title="WSPRnet uploads (click for WSPR)"><span class="dot" id="dotNet"></span><span id="txtNet">WSPRnet</span></span>
+    <span class="pill click hidden" id="pillPsk" data-s="PSK" data-go="settings/report"><span class="dot" id="dotPsk"></span><span id="txtPsk">PSKReporter</span></span>
+    <span class="pill click hidden" id="pillPlan" data-s="Plan" data-go="sched" title="Plan in use (click for Schedule)"><span class="dot ok"></span><span id="txtPlan">Plan</span></span>
+    <span class="pill click hidden" id="pillTn" data-s="Telnet" data-go="settings/report"><span class="dot" id="dotTn"></span><span id="txtTn">Telnet</span></span>
+    <span class="pill click hidden" id="pillTemp" data-s="Temp" data-go="status" title="Hottest temperature the radio reports (click for Status)"><span class="dot" id="dotTemp"></span><span id="txtTemp">Radio temp</span></span>
+  </div>
+  <div class="spacer"></div>
+  <div class="clock"><b id="utc">--:--:--</b> UTC<span id="nextWrap" title="Time until the next decodes of each mode running: WSPR every 2 minutes, FT8 every 15 s, FT4 every 7.5 s"></span></div>
+  <span id="viewOnly" class="pill hidden" title="Changes can only be made on the computer running FlexSkim (Settings > Advanced there)">View only</span>
+  <button id="btnRun" class="primary">Start</button>
+</header>
+<nav id="mainNav">
+  <button data-tab="console">Console</button>
+  <button data-tab="wspr" class="active">WSPR</button>
+  <button data-tab="cw">CW</button>
+  <button data-tab="ft8">FT8/FT4</button>
+  <button data-tab="aprs">APRS</button>
+  <button data-tab="spots">Spots</button>
+  <button data-tab="sched">Schedule</button>
+  <button data-tab="status">Status</button>
+  <button data-tab="settings">Settings</button>
+  <a class="navlink" href="/help" target="_blank" rel="noopener" title="Open the FlexSkim guide in a new tab">Help</a>
+</nav>
+</div>
+<main>
+  <p class="msg" id="runmsg">Loading…</p>
+
+  <div class="subnav" id="wsprSub">
+    <button data-sub="bands">Bands</button><button data-sub="decodes">Decodes</button>
+  </div>
+  <section id="tab-decodes">
+    <div class="toolbar">
+      <select id="fBand"><option value="">All bands</option></select>
+      <input id="fCall" placeholder="Call or grid" size="14">
+      <select id="fAge">
+        <option value="2">Last cycle</option>
+        <option value="15">Last 15 min</option>
+        <option value="60" selected>Last hour</option>
+        <option value="1440">Last 24 h</option>
+        <option value="0">Everything</option>
+      </select>
+      <label class="chk"><input type="checkbox" id="fUnique"> One line per station</label>
+      <span class="spacer"></span>
+      <span class="count" id="count"></span>
+      <a class="btn" href="/api/decodes.csv">Export CSV</a>
+      <button class="danger" id="btnClear">Clear</button>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr>
+          <th data-k="slot" class="tmH">UTC</th><th data-k="band">Band</th><th data-k="snr" class="num">SNR</th>
+          <th data-k="dt" class="num">DT</th><th data-k="freq" class="num">Freq MHz</th><th data-k="drift" class="num">Drift</th>
+          <th data-k="call">Call</th><th data-k="grid">Grid</th><th data-k="dbm" class="num">dBm</th><th data-k="km" class="num">km</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="tab-bands" class="hidden">
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section id="tab-cw" class="hidden">
+    <div class="toolbar">
+      <select id="cwBand"><option value="">All bands</option></select>
+      <input id="cwCall" placeholder="Call" size="12">
+      <label class="chk"><input type="checkbox" id="cwCq"> CQ only</label>
+      <span class="spacer"></span>
+      <span class="count" id="cwInfo"></span>
+    </div>
+    <div class="tablewrap" style="max-height: 46vh">
+      <table>
+        <thead><tr><th class="tmH">UTC</th><th>Band</th><th class="num">kHz</th><th>Call</th><th></th><th class="num">SNR</th><th class="num">WPM</th><th>Copy</th></tr></thead>
+        <tbody id="cwRows"><tr><td colspan="8" class="dim">No CW spots yet.</td></tr></tbody>
+      </table>
+    </div>
+    <h4 style="margin:18px 0 8px;color:var(--muted);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.6px">Signals being copied now</h4>
+    <div class="tablewrap" style="max-height: 40vh">
+      <table>
+        <thead><tr><th>Band</th><th class="num">kHz</th><th class="num">SNR</th><th class="num">WPM</th><th>Last call</th><th>Copy</th></tr></thead>
+        <tbody id="cwSigs"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="subnav hidden" id="ftSub">
+    <button data-sub="bands">Bands</button><button data-sub="decodes">Decodes</button>
+  </div>
+  <section id="tab-ftbands" class="hidden">
+    <div class="cards" id="ftCards"></div>
+  </section>
+  <section id="tab-ft8" class="hidden">
+    <div class="toolbar">
+      <select id="ftBand"><option value="">All bands</option></select>
+      <select id="ftMode"><option value="">All modes</option><option>FT8</option><option>FT4</option><option>FST4</option></select>
+      <input id="ftCall" placeholder="Call or text" size="14">
+      <label class="chk"><input type="checkbox" id="ftCq"> CQ only</label>
+      <span class="spacer"></span>
+      <span class="count" id="ftInfo"></span>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th class="tmH">UTC</th><th>Band</th><th>Mode</th><th class="num">SNR</th><th class="num">DT</th><th class="num">Freq MHz</th><th>Message</th><th class="num">km</th></tr></thead>
+        <tbody id="ftRows"><tr><td colspan="8" class="dim">No FT8/FT4 decodes yet.</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="tab-spots" class="hidden">
+    <div class="toolbar">
+      <select id="spBand"><option value="">All bands</option></select>
+      <select id="spMode"><option value="">All modes</option><option value="CW">CW</option><option value="DIG">Digital</option><option value="PH">Phone</option><option>FT8</option><option>FT4</option><option>WSPR</option></select>
+      <select id="spSrc"><option value="">Cluster and heard here</option><option value="here">Heard here only</option><option value="cluster">Cluster only</option></select>
+      <select id="spCont"><option value="">All continents</option><option>AF</option><option>AN</option><option>AS</option><option>EU</option><option>NA</option><option>OC</option><option>SA</option></select>
+      <select id="spNeed"><option value="">Everything</option><option value="needed" selected>Needed (all colours)</option><option value="newband">New one, band or mode</option><option value="new">New ones only</option></select>
+      <input id="spCall" placeholder="Call or country" size="14">
+      <select id="spAge"><option value="15">Last 15 min</option><option value="60" selected>Last hour</option><option value="180">Last 3 h</option></select>
+      <span class="spacer"></span>
+      <span class="count" id="spCount"></span>
+      <button type="button" id="alBtn" title="Choose which spots alert you">🔔 Alerts</button>
+      <button class="danger" id="spClear">Clear</button>
+    </div>
+    <div class="spotinfo" id="spInfo"></div>
+    <div class="alerts hidden" id="alBox">
+      <div class="ahead"><h3>Alert settings</h3><span class="sub" id="alSum">Alerts: off</span><span class="spacer" style="flex:1"></span><button type="button" id="alClose">Done</button></div>
+      <div class="arow"><span>Alert me for</span>
+        <label class="chk"><input type="checkbox" class="alNeed" value="new"> New one</label>
+        <label class="chk"><input type="checkbox" class="alNeed" value="band"> New band</label>
+        <label class="chk"><input type="checkbox" class="alNeed" value="mode"> New mode</label>
+        <label class="chk"><input type="checkbox" class="alNeed" value="slot"> New slot</label>
+        <label class="chk"><input type="checkbox" class="alNeed" value="unconf"> Unconfirmed</label></div>
+      <div class="arow"><span>Bands</span><span id="alBands"></span><span class="sub">(none ticked = all)</span></div>
+      <div class="arow"><span>Modes</span>
+        <label class="chk"><input type="checkbox" class="alMode" value="CW"> CW</label>
+        <label class="chk"><input type="checkbox" class="alMode" value="DIG"> Digital</label>
+        <label class="chk"><input type="checkbox" class="alMode" value="PH"> Phone</label><span class="sub">(none ticked = all)</span></div>
+      <div class="arow"><span>Only</span><label class="chk"><input type="checkbox" id="alHere"> stations FlexSkim heard here</label></div>
+      <div class="arow"><span>How</span>
+        <label class="chk"><input type="checkbox" id="alBeep" checked> Beep</label>
+        <label class="chk"><input type="checkbox" id="alPop"> Windows pop-up</label>
+        <button type="button" id="alTest">Test</button>
+        <span class="sub" id="alPopNote"></span></div>
+      <div class="sub">Alerts work on any FlexSkim page while it is open in a browser, and are kept per device. Each call is alerted once per band and mode, then not again for 30 minutes.</div>
+      <h4 style="margin:12px 0 6px;color:var(--muted);font-size:12.5px;text-transform:uppercase;letter-spacing:.6px">Recent alerts</h4>
+      <div class="tablewrap" style="max-height:30vh"><table><tbody id="alRecent"><tr><td class="dim">None yet.</td></tr></tbody></table></div>
+    </div>
+    <div class="alinline hidden" id="alInline">
+      <div class="ahead"><h3>Recent alerts</h3><span class="sub">last 30 minutes, newest first</span></div>
+      <div class="tablewrap" id="alInWrap"><table><tbody id="alInRows"></tbody></table></div>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th class="tmH">UTC</th><th class="num">kHz</th><th>Call</th><th>Country</th><th>Cont</th><th>Band</th><th>Mode</th><th>Needed</th><th>Heard here</th><th>Spotter</th><th>Comment</th></tr></thead>
+        <tbody id="spRows"><tr><td colspan="11" class="dim">No spots yet.</td></tr></tbody>
+      </table>
+    </div>
+    <p class="count" style="margin-top:8px"><span class="need nd-new">NEW ONE</span> country never worked · <span class="need nd-band">NEW BAND</span> / <span class="need nd-mode">NEW MODE</span> / <span class="need nd-slot">NEW SLOT</span> worked, but not on this band, in this mode, or this band and mode together · <span class="need nd-unconf">UNCONFIRMED</span> worked on this band and mode, not confirmed yet. Modes count as CW, Phone or Digital (as DXCC does).</p>
+  </section>
+
+  <section id="tab-aprs" class="hidden">
+    <div class="toolbar">
+      <span class="apstat" id="apStat">APRS</span>
+      <span class="spacer"></span>
+      <select id="apAge"><option value="3600">Last hour</option><option value="21600" selected>Last 6 hours</option><option value="86400">Last 24 hours</option><option value="0">Everything</option></select>
+      <label class="chk"><input type="checkbox" id="apDirect"> Heard direct only</label>
+      <label class="chk"><input type="checkbox" id="apTracks" checked> Tracks</label>
+      <label class="chk"><input type="checkbox" id="apDark" checked> Dark map</label>
+      <input id="apFind" placeholder="Call" size="10">
+    </div>
+    <div class="apoff hidden" id="apOff">APRS is off. Turn it on in <a href="#settings/aprs" data-go="settings/aprs">Settings &gt; APRS</a>: FlexSkim then opens an FM slice on 144.390 MHz (2 m receive is on the 6700's XVTR port) and decodes every packet it hears. HF APRS (30 m and others) is set there too.</div>
+    <div class="apwarn hidden" id="apDeaf"></div>
+    <div class="apfar hidden" id="apFar"></div>
+    <div class="apgrid">
+      <div class="apmap" id="apMap"></div>
+      <div class="apside">
+        <div class="ahead"><h3>Stations</h3><span class="sub" id="apCount"></span></div>
+        <div class="tablewrap apst"><table>
+          <thead><tr><th></th><th>Call</th><th class="num">km</th><th>Heard</th><th>On</th><th>Via</th></tr></thead>
+          <tbody id="apRows"><tr><td colspan="6" class="dim">No stations yet.</td></tr></tbody>
+        </table></div>
+      </div>
+    </div>
+    <div class="ahead" style="margin-top:10px"><h3>Packets</h3><span class="sub">newest first</span></div>
+    <div class="tablewrap appk"><table>
+      <thead><tr><th class="tmH">UTC</th><th>From</th><th>On</th><th>Heard</th><th title="Passed to APRS-IS by the iGate (✓), or why not">iGate</th><th>Packet</th></tr></thead>
+      <tbody id="apPk"><tr><td colspan="6" class="dim">No packets yet.</td></tr></tbody>
+    </table></div>
+    <p class="count" style="margin-top:8px"><span class="apdot d"></span> heard direct in the last 30 minutes · <span class="apdot v"></span> through a digipeater · <span class="apdot o"></span> not heard for 30 minutes. Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, drawn with <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>; the map tiles load from the internet.</p>
+  </section>
+
+  <section id="tab-console" class="hidden">
+    <div class="cx" id="cx">
+      <aside class="cxRail" id="cxRail" aria-label="Slices and IQ streams"></aside>
+      <div class="cxMid">
+        <div class="cxHead"><b id="cxName">Console</b><span class="cxF" id="cxFreq"></span><span class="cxTag" id="cxTag"></span><div class="cxChips" id="cxChips"></div></div>
+        <div class="cxPan">
+          <canvas id="cxSpec"></canvas>
+          <div class="cxWfWrap"><canvas id="cxWf"></canvas><canvas id="cxOv"></canvas><div class="cxEmpty" id="cxEmpty">Pick a slice or IQ stream on the left.</div></div>
+        </div>
+        <div class="cxCtl">
+          <label title="Sets the black level from the band noise"><input type="checkbox" id="cxAuto"> Auto level</label>
+          <label title="Right is brighter. Moving it turns Auto level off">Brightness <input type="range" id="cxBlack" min="60" max="160" step="1"></label>
+          <label>Contrast <input type="range" id="cxRange" min="15" max="90" step="1"></label>
+          <label title="Slow keeps about 3 minutes on screen">Speed <select id="cxSpeed"><option value="f">Fast</option><option value="n">Normal</option><option value="s">Slow</option></select></label>
+          <label>Colours <select id="cxPal"><option value="ocean">Ocean</option><option value="classic">Classic</option><option value="magma">Magma</option><option value="grey">Grey</option></select></label>
+          <label class="r" title="Remembered on this device"><input type="checkbox" id="cxStart"> Open FlexSkim on this page</label>
+        </div>
+        <div class="cxStats" id="cxStats"></div>
+      </div>
+      <aside class="cxRight">
+        <div class="cxRh"><b id="cxListT">Decodes</b><span id="cxListS"></span></div>
+        <div class="cxList"><table><thead id="cxTh"></thead><tbody id="cxRows"></tbody></table></div>
+        <div class="cxMeters" id="cxMeters"></div>
+      </aside>
+    </div>
+  </section>
+  <section id="tab-sched" class="hidden">
+    <div class="schedtop">
+      <button type="button" id="schedToggle" class="sw-btn" aria-pressed="false"><span class="sw"><i></i></span><span id="schedToggleTxt">Schedule off</span></button>
+      <div class="schedstat"><div id="schedStatus"></div><div class="sub" id="schedSub"></div></div>
+      <span class="spacer" style="flex:1"></span>
+      <span class="sub" id="schedSaved"></span>
+    </div>
+    <div class="card tlcard">
+      <div class="chead"><h4>Today</h4><span class="sub" id="tlNote"></span></div>
+      <div class="tl" id="tl"></div>
+      <div class="tlaxis" id="tlAxis"></div>
+      <div class="tllegend" id="tlLegend"></div>
+    </div>
+    <div class="schedcols">
+      <div class="card">
+        <div class="chead"><h4>Plans</h4><span class="spacer" style="flex:1"></span><button type="button" class="small" id="planNew">+ New plan</button></div>
+        <div class="sub chint">A plan is a set of bands, modes, antennas and CW skimmer bands. Making or changing a plan here never touches the radio; only "Run now" and the schedule do.</div>
+        <div id="planList"></div>
+      </div>
+      <div class="card">
+        <div class="chead"><h4>When to switch</h4><span class="spacer" style="flex:1"></span><button type="button" class="small" id="schedAdd">+ Add a change</button></div>
+        <div class="sub chint">Each line switches to a plan at a UTC time, or at sunrise or sunset at your grid. Switches happen just after an even minute, so WSPR loses one slot at most.</div>
+        <table class="res" id="schedTable"><tbody></tbody></table>
+        <div class="sub" id="schedInfo" style="margin-top:10px"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="modal hidden" id="planEd" role="dialog" aria-modal="true" aria-labelledby="peTitle">
+    <div class="dlg">
+      <div class="chead"><h3 id="peTitle">New plan</h3><span class="spacer" style="flex:1"></span><button type="button" class="small" id="peCopy" title="Fill in the bands, modes and CW bands FlexSkim is running now">Copy what's running now</button> <button type="button" class="small" id="peClear">Clear</button></div>
+      <div class="row"><label for="peName">Name</label><input id="peName" maxlength="23" placeholder="e.g. Day, Night, Grey line" style="max-width:260px"></div>
+      <h4 class="sect">Slices</h4>
+      <div class="sub">Tick WSPR, FT8 or FT4 on a band to skim it. Bands with two or more modes ticked share one IQ stream (<span class="iqtag">IQ</span>) when "IQ streams for busy bands" is on in Settings.</div>
+      <div class="bands" id="peGrid"></div>
+      <div class="row" style="margin-top:10px"><label for="peExtra">Other dial frequencies</label><input id="peExtra" placeholder="e.g. 5.364700"></div>
+      <h4 class="sect">CW skimmer</h4>
+      <div class="row"><label>Bands</label><div><div class="bands cwgrid" id="peCw"></div></div></div>
+      <div class="row"><label for="peIq">IQ stream width</label><select id="peIq"><option value="192000">192 kHz</option><option value="96000">96 kHz</option><option value="48000">48 kHz</option><option value="24000">24 kHz</option></select></div>
+      <p class="count" id="peCount"></p>
+      <div class="dlgfoot"><span class="sub" id="peMsg"></span><span class="spacer" style="flex:1"></span><button type="button" id="peCancel">Cancel</button><button type="button" class="primary" id="peSave">Save plan</button></div>
+    </div>
+  </div>
+
+  <section id="tab-status" class="hidden">
+    <div class="cards" id="statusCards"><div class="card">Loading...</div></div>
+    <details class="raw"><summary>Everything the radio reports (raw values)</summary><div class="cards" id="statusRaw"></div></details>
+  </section>
+
+  <section id="tab-settings" class="hidden">
+   <div class="setwrap">
+    <nav class="setnav" id="setNav" aria-label="Settings sections">
+      <button type="button" data-sec="radio">Radio<small>Address, SmartSDR</small></button>
+      <button type="button" data-sec="bands">Bands and slices<small>What FlexSkim skims</small></button>
+      <button type="button" data-sec="cw">CW skimmer<small>Wide IQ streams</small></button>
+      <button type="button" data-sec="report">Reporting<small>WSPRnet, PSKReporter, feeds</small></button>
+      <button type="button" data-sec="spots">Spots and log<small>DX clusters, ADIF, LoTW</small></button>
+      <button type="button" data-sec="aprs">APRS<small>2 m, HF, map, iGate</small></button>
+      <button type="button" data-sec="look">Appearance<small>Start page, times</small></button>
+      <button type="button" data-sec="adv">Advanced<small>WSPR decoding, DAX, logging</small></button>
+    </nav>
+    <form class="settings" id="form" autocomplete="off">
+      <fieldset data-sec="radio">
+        <legend>Radio</legend>
+        <div class="row"><label for="host">Radio IP address</label><input id="host" name="host" placeholder="192.168.1.50">
+          <div class="hint" id="found"></div></div>
+        <div class="row"><label for="stationIn">SmartSDR station</label><input id="stationIn" name="station" placeholder="VE6KDX">
+          <div class="hint">The station name SmartSDR shows. Empty = the first one found.</div></div>
+        <div class="row"><span></span><label class="chk"><input type="checkbox" id="standalone"> Run without SmartSDR (FlexSkim signs in as its own station, so the PC with SmartSDR can be off)</label></div>
+        <div class="row"><span></span><div class="hint">Needs "Let FlexSkim open slices" (Bands and slices). FlexSkim's panadapters then belong to the "FlexSkim" station, and the radio closes them if this computer goes away.</div></div>
+      </fieldset>
+
+      <fieldset data-sec="bands">
+        <legend>Bands and slices</legend>
+        <div class="plannote hidden" id="planNote"></div>
+        <div class="radio">
+          <label class="chk"><input type="radio" name="manage_slices" value="1" id="mManage"> Let FlexSkim open slices on the bands I pick</label>
+          <label class="chk"><input type="radio" name="manage_slices" value="0" id="mExisting"> Skim the slices I open in SmartSDR</label>
+        </div>
+        <div id="manageBox">
+          <p class="hint" style="margin:10px 0 0">Tick WSPR, FT8 or FT4 on a band to skim it, in any mix. Each ticked mode is a slice (20 m WSPR and 20 m FT8 = two slices) unless the band uses an IQ stream. On 2200 m and 630 m, FST4W and FST4 (with their period in seconds) decode from the same slice as WSPR.</p>
+          <label class="chk" style="margin-top:8px"><input type="checkbox" id="iq_auto"><span>IQ streams for busy bands: a band with two or more modes ticked uses one IQ stream instead of a slice per mode (marked <span class="iqtag">IQ</span>)</span></label>
+          <div class="hint">The stream is sized to just the ticked modes (20 m WSPR + FT8 fits in 48 kHz). Up to 4 IQ streams, shared with the CW skimmer.</div>
+          <p class="count" id="bandCount" style="margin:8px 0 8px"></p>
+          <div class="bands" id="bandGrid"></div>
+          <div class="row" style="margin-top:12px"><label for="wspr60">60m WSPR frequency</label><select id="wspr60"><option value="">Auto, by my grid</option><option value="5.2872">5.2872 MHz (Europe, Africa, Asia)</option><option value="5.3647">5.3647 MHz (North and South America)</option></select></div>
+          <div class="row"><span></span><div class="hint">60 m has no worldwide WSPR frequency. Stations in the Americas use 5.3647, the rest of the world 5.2872. Auto picks by the grid square under Reporting. In use: <b id="wspr60Now">–</b> MHz. For both, tick one and type the other under Other dial frequencies.</div></div>
+          <div class="row"><label for="extra">Other dial frequencies</label><input id="extra" placeholder="e.g. 5.287200"></div>
+          <div class="row"><label for="antenna">Antenna for those</label>
+            <select id="antenna" name="antenna"></select></div>
+          <div class="row"><span></span><label class="chk"><input type="checkbox" id="narrow_filter"> Narrow WSPR filter (1300-1700 Hz) on FlexSkim's WSPR slices</label></div>
+          <div class="row"><label for="slice_agc">AGC on FlexSkim's slices</label><select id="slice_agc"><option value="slow">Slow (recommended)</option><option value="off">Off (fixed gain)</option><option value="med">Medium</option><option value="fast">Fast</option><option value="radio">Leave as the radio has it</option></select></div>
+          <div class="row"><span></span><label class="chk"><input type="checkbox" id="dsp_off"> Turn the radio's noise tools (NR, NB, ANF and the like) off on FlexSkim's slices (recommended)</label></div>
+          <div class="row"><span></span><label class="chk"><input type="checkbox" id="wnb"> Wideband noise blanker (WNB) on FlexSkim's panadapters</label></div>
+          <div class="row"><label>Preamp per antenna</label><div id="rfgainBox" class="rfg"></div></div>
+          <div class="row"><span></span><div class="hint">These only change slices; IQ streams are taken before the radio's AGC and noise tools. The noise tools smear weak FT8 and WSPR tones, and the decoders do their own noise work, so leave them off unless you know better. A fast AGC lets one loud station push the weak ones down; "Off" holds the gain fixed, which many WSJT-X users prefer. WNB helps only with pulse noise such as power lines. The preamp is set per antenna, because the radio's receivers share it between every panadapter on that antenna: on 160-40 m the band noise is far above the radio's own, so 0 dB loses nothing; on 15-6 m +10 or +20 dB can help. "As is" leaves it to the radio. <span id="rfgNow"></span></div></div>
+          <div class="row"><span></span><label class="chk"><input type="checkbox" id="mute_slices"> Mute FlexSkim's slices on the radio's headphones and speaker (decoding is not affected)</label></div>
+          <div class="row"><label for="pan_zoom_khz">Panadapter zoom</label><select id="pan_zoom_khz"><option value="2">2 kHz (WSPR window fills the pan)</option><option value="3">3 kHz</option><option value="5">5 kHz</option><option value="10">10 kHz</option><option value="20">20 kHz</option><option value="0">Leave as SmartSDR has it</option></select></div>
+          <div class="row"><span></span><label class="chk"><input type="checkbox" id="light_display"> Slow panadapter and waterfall updates on FlexSkim's pans (lets the radio send all the audio with 8 slices)</label></div>
+          <div class="row"><label for="amp_mhz">Amplifier band data follows</label><select id="amp_mhz"></select></div>
+          <div class="row"><span></span><div class="hint">For an amplifier switched by the radio's USB cables set to "TX Slice": this band's slice becomes the TX slice, so the amp follows it. FlexSkim never transmits. "No TX slice" leaves the radio to report any band.</div></div>
+          <div class="row"><label for="stop_profile">When stopping, load profile</label>
+            <select id="stop_profile"></select></div>
+          <div class="row"><span></span><div class="hint">Puts SmartSDR back to a saved layout when FlexSkim stops (only when following SmartSDR). "My layout from before FlexSkim started" is saved as "FlexSkim saved layout" on each Start.</div></div>
+          <div class="row"><label for="keep_slice">When stopping, keep</label>
+            <select id="keep_slice"><option value="A">Slice A only (close all others)</option><option value="">All my own slices (close only FlexSkim's)</option></select></div>
+          <div class="row"><span></span><div class="hint">Each band opens on its own panadapter in DIGU when FlexSkim starts, and closes when it stops. <span id="sliceHint">The radio's slice count is read when FlexSkim connects.</span></div></div>
+        </div>
+        <div id="existingBox" class="hidden">
+          <div class="row"><label for="slices">Only these slices</label><input id="slices" name="slices" placeholder="e.g. ABC (empty = all)">
+            <div class="hint">Tune them to WSPR, FT8 or FT4 dial frequencies in DIGU or USB.</div></div>
+        </div>
+      </fieldset>
+
+      <fieldset data-sec="cw">
+        <legend>CW skimmer</legend>
+          <div class="row"><span></span><div class="hint" style="margin-top:0">Each band ticked here opens one wide DAX IQ stream (no extra slice) and decodes every CW signal in it. <b>This loads the radio:</b> with 8 slices running, IQ streams can make a 6700 drop audio, and WSPR slices then stop decoding. Up to 4 bands; none = off.</div></div>
+          <div class="row"><label>Bands to skim</label><div><input type="hidden" id="cw_bands"><div class="bands cwgrid" id="cwGrid"></div><div class="count" id="cwCount" style="margin-top:6px"></div><div class="count" id="cwWarn" style="margin-top:4px;color:var(--warn)"></div></div></div>
+          <div class="row"><label for="iq_rate">IQ stream width</label><select id="iq_rate"><option value="192000">192 kHz</option><option value="96000">96 kHz</option><option value="48000">48 kHz</option><option value="24000">24 kHz</option></select></div>
+          <div class="row"><span></span><div class="hint">96 kHz covers the CW segment of every band from 160 to 10 m. Use 192 kHz only with 4 slices or fewer.</div></div>
+          <div class="row"><span></span><label class="chk"><input type="checkbox" id="ftx"> Also decode FT8 and FT4 inside these streams (skipped where a slice already does)</label></div>
+          <div class="row"><span></span><label class="chk"><input type="checkbox" id="scp"> Check CW calls against the Super Check Partial list (downloaded weekly)</label></div>
+      </fieldset>
+
+      <fieldset data-sec="report">
+        <legend>Reporting</legend>
+        <div class="row"><label for="call">Your callsign</label><input id="call" name="call" placeholder="VE6KDX"></div>
+        <div class="row"><label for="grid">Your grid</label><input id="grid" name="grid" placeholder="DO34uv" maxlength="6"></div>
+        <div class="row"><span></span><label class="chk"><input type="checkbox" id="upload"> Upload WSPR decodes to WSPRnet</label></div>
+        <div class="row"><span></span><label class="chk"><input type="checkbox" id="psk"> Report CW, FT8 and FT4 spots to PSKReporter</label></div>
+        <div class="row"><label for="telnet_port">Telnet spot port</label><div class="inl"><label class="chk"><input type="checkbox" id="telnet_on"> On, port</label><input id="telnet_port" type="number" min="1" max="65535" placeholder="7300" style="width:110px"></div></div>
+        <div class="row"><span></span><div class="hint">CW Skimmer style "DX de" spots (CW, FT8, FT4) for RBN Aggregator, N1MM, Log4OM or a cluster node. In Aggregator, add this PC as a Skimmer on this port.</div></div>
+        <div class="row"><label for="wsjtx_udp">WSJT-X style UDP</label><div class="inl"><label class="chk"><input type="checkbox" id="wsjtx_on"> On, to</label><input id="wsjtx_udp" placeholder="127.0.0.1:2237" style="width:180px"></div></div>
+        <div class="row"><span></span><div class="hint">Every FT8/FT4 decode, as one WSJT-X per band and mode ("FlexSkim 20m FT8"), for RBN Aggregator, GridTracker or JTAlert. Don't run WSJT-X on the same port.</div></div>
+      </fieldset>
+
+      <fieldset data-sec="spots">
+        <legend>Spots and log</legend>
+        <div class="row"><label>DX clusters and RBN</label><div class="clgrid" id="clGrid">
+          <input class="clHost" placeholder="telnet.reversebeacon.net:7000"><input class="clHost" placeholder="telnet.reversebeacon.net:7001">
+          <input class="clHost" placeholder="dxc.ve7cc.net:23"><input class="clHost" placeholder="host:port"></div></div>
+        <div class="row"><span></span><div class="hint">Up to 4 at once, each as host:port (port 23 if left out). RBN: port 7000 for CW and RTTY, 7001 for FT8 and FT4. A spot sent by more than one shows once. Their spots go on the Spots tab.</div></div>
+        <div class="row"><label for="cluster_call">Log in as</label><input id="cluster_call" placeholder="your callsign" style="width:140px"></div>
+        <div class="row"><label for="cluster_pan">Cluster spots on panadapters</label><select id="cluster_pan"><option value="0">None</option><option value="1">Needed ones only</option><option value="2">All</option></select></div>
+        <div class="row"><span></span><label class="chk"><input type="checkbox" id="spot_color"> Colour panadapter spots: red new one, orange new band or mode, yellow unconfirmed</label></div>
+        <div class="row"><label for="adif_path">Your log (ADIF)</label><input id="adif_path" placeholder="C:\Users\you\Documents\N1MM Logger+\ExportFiles\all.adi"></div>
+        <div class="row"><span></span><div class="hint">Full path of an ADIF export of your whole log (N1MM Logger+: File > Export > Export ADIF to file). Read again whenever the file changes, so export over the same file to refresh it.</div></div>
+        <div class="row"><label for="lotw_path">LoTW confirmations</label><input id="lotw_path" placeholder="C:\Users\you\Documents\lotwreport.adi"></div>
+        <div class="row"><span></span><div class="hint">ADIF from LoTW (Your QSOs > Download Report). Leave empty if your log export already has QSL_RCVD or LOTW_QSL_RCVD filled in.</div></div>
+        <div class="row"><label for="n1mm_port">N1MM live contacts</label><div class="inl"><label class="chk"><input type="checkbox" id="n1mm_on"> On, UDP port</label><input id="n1mm_port" type="number" min="1" max="65535" placeholder="12060" style="width:110px"></div></div>
+        <div class="row"><span></span><div class="hint">In N1MM Logger+: Config > Configure Ports > Broadcast Data, tick Contacts and add this PC with this port (127.0.0.1:12060 on the same PC). New contacts count straight away.</div></div>
+      </fieldset>
+
+      <fieldset data-sec="aprs">
+        <legend>APRS (2 m and HF)</legend>
+        <div class="row"><span></span><label class="chk"><input type="checkbox" id="aprs"> Decode APRS on 2 m (opens one FM slice)</label></div>
+        <div class="row"><label for="aprs_mhz">Frequency</label><select id="aprs_mhz"><option value="144.390">144.390 MHz (North America)</option><option value="144.800">144.800 MHz (Europe, Africa, Russia)</option><option value="145.175">145.175 MHz (Australia)</option><option value="144.575">144.575 MHz (New Zealand)</option><option value="144.640">144.640 MHz (China)</option><option value="144.660">144.660 MHz (Japan)</option><option value="145.570">145.570 MHz (Brazil)</option><option value="144.930">144.930 MHz (Argentina)</option></select></div>
+        <div class="row"><label for="aprs_ant">Antenna</label><select id="aprs_ant"></select></div>
+        <div class="row"><span></span><div class="hint">On the FLEX-6700, 2 m is on the <b>XVTR</b> port (the radio refuses 2 m on ANT1/ANT2), so connect the 2 m antenna there. Other models need a 2 m transverter. FlexSkim only listens on this slice; it never transmits. The APRS slice takes one slice and one panadapter, and one of the radio's two receivers (SCUs) for its antenna, so the HF bands must then share the other antenna. If they already use two antennas, the APRS slice is left out (the Status page says so).</div></div>
+        <div class="row"><label for="aprs_hf">HF APRS</label><select id="aprs_hf"><option value="0">Off</option><option value="10.1476">30 m, 10.1476 MHz USB (busiest)</option><option value="14.0996">20 m, 14.0996 MHz USB</option><option value="7.0326">40 m, 7.0326 MHz USB</option></select></div>
+        <div class="row"><span></span><div class="hint">300 baud AFSK packets (tones 1600 and 1800 Hz above the USB dial), heard from much further away than 2 m. Decoded from that band's IQ stream if one is running, otherwise it opens one USB slice of its own (on the antenna of the other slices on that band, or the default antenna), taking one slice and one panadapter. HF stations go on the same map, marked with the band. Robust Packet (RPR) is a different, closed mode and is not decoded. Doesn't need the 2 m slice.</div></div>
+        <div class="row"><label for="position">Your position</label><input id="position" placeholder="blank = middle of your grid square" maxlength="44" style="width:300px"></div>
+        <div class="row"><span></span><div class="hint">Optional, for your pin on the APRS map, the distances, and the iGate's position. Decimal (<code>45.4215, -75.6972</code>) or degrees, minutes, seconds (<code>45 25 17 N 75 41 50 W</code>). Blank uses the middle of your grid square, which can be a couple of km off.</div></div>
+        <div class="row"><span></span><label class="chk"><input type="checkbox" id="igate"> Receive-only iGate: send the packets heard here to APRS-IS (they then show on aprs.fi)</label></div>
+        <div class="row"><label for="igate_call">iGate call</label><input id="igate_call" placeholder="call-10" maxlength="12" style="width:140px"></div>
+        <div class="row"><label for="igate_server">APRS-IS server</label><input id="igate_server" placeholder="rotate.aprs2.net:14580" style="width:240px"></div>
+        <div class="row"><span></span><label class="chk"><input type="checkbox" id="igate_beacon"> Show the iGate on the map: send its position (yours from above, or the middle of your grid square) every 30 minutes</label></div>
+        <div class="row"><label for="igate_comment">iGate comment</label><input id="igate_comment" maxlength="40" style="width:260px"></div>
+        <div class="row"><span></span><div class="hint">The usual SSID for an iGate is -10 (blank uses your call with -10). The passcode is worked out from the call. Packets that came from the internet, or that ask not to be gated (NOGATE, RFONLY), stay here. Nothing from the internet is ever sent on the air. iGate changes don't restart skimming.</div></div>
+      </fieldset>
+
+      <fieldset data-sec="look">
+        <legend>Appearance</legend>
+        <div class="row"><label for="startPage">Start page</label><select id="startPage" data-local="1"><option value="wspr">WSPR</option><option value="console">Console</option></select>
+          <div class="hint">The page FlexSkim opens on. Kept by each browser, so the PC and an iPad can differ. Doesn't need Save.</div></div>
+        <div class="row"><label for="timeZone">Times in lists</label><select id="timeZone" data-local="1"><option value="utc">UTC</option><option value="local">Local (this device's clock)</option></select>
+          <div class="hint">For every time in the WSPR, FT8/FT4, CW, Spots, APRS and Console lists. The clock in the header stays UTC. Kept by each browser. Doesn't need Save.</div></div>
+      </fieldset>
+      <fieldset data-sec="adv">
+        <legend>Advanced</legend>
+        <div class="row"><label for="first_dax">Lowest DAX channel</label><input id="first_dax" name="first_dax" type="number" min="1" max="8" style="width:90px"></div>
+        <div class="row"><label for="gain">DAX audio gain</label><input id="gain" name="gain" type="number" min="0" max="100" style="width:90px"></div>
+        <div class="row"><span></span><label class="chk"><input type="checkbox" id="autostart"> Start skimming when FlexSkim starts</label></div>
+        <div class="row"><span></span><label class="chk"><input type="checkbox" id="log_detail"> Detailed log (every radio status line and stream detail, for troubleshooting)</label></div>
+        <div class="row"><label>Support report</label><a class="btn" href="/api/report" download>Save support report</a></div>
+        <div class="row"><span></span><div class="hint">Saves one text file with FlexSkim's version, your radio's model and replies, the settings, what is running and the recent log. If something doesn't work on your radio, send this file. It has no passwords; log files are named but not included.</div></div>
+        <div class="row"><label for="wspr_deep">WSPR decoding</label><select id="wspr_deep"><option value="1">Deep (as WSJT-X Deep, most decodes)</option><option value="0">Normal (as WSJT-X Normal, a third of the CPU)</option></select></div>
+        <div class="row"><label for="wspr_threads">WSPR decoder threads</label><select id="wspr_threads"><option value="0">Auto</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></div>
+        <div class="row"><span></span><div class="hint">How many WSPR bands decode at the same time, each on its own CPU core. Auto uses one less than your PC's CPU threads (up to 8), so all bands finish within seconds of each other. Pick fewer if the PC has other heavy work. Restarts skimming.</div></div>
+        <div class="row"><span></span><div class="hint">FlexSkim uses WSJT-X's own WSPR decoder. Deep finds a few more weak signals and takes about 9 s of one CPU core per band per 2-minute slot; Normal about 3 s. Pick Normal on a slow PC with many WSPR bands. Takes effect at the next slot.</div></div>
+        <div class="row"><label for="save_wspr">Save slot audio</label><select id="save_wspr"><option value="">Off</option><option>2200m</option><option>630m</option><option>160m</option><option>80m</option><option>60m</option><option>40m</option><option>30m</option><option>20m</option><option>17m</option><option>15m</option><option>12m</option><option>10m</option><option>6m</option><option value="2m">2m (APRS slice)</option></select></div>
+        <div class="row"><span></span><div class="hint">For testing the decoder: every 2-minute WSPR slot on that band is saved as a WAV (about 2.8 MB each, WSJT-X can open them) in the wspr_slots folder next to the settings file. The newest 180 (6 hours, about 500 MB) are kept. <b>2m (APRS slice)</b> records the APRS slice instead, in 1-minute files (about 1.4 MB each) in wspr_slots/2m/APRS, keeping the last hour. Leave Off otherwise.</div></div>
+        <div class="row"><span></span><label class="chk"><input type="checkbox" id="remote_control"> Let other devices (phone, tablet, other PCs) change settings and start or stop</label></div>
+        <div class="row"><span></span><div class="hint">Unticked, other devices can still watch every page but can't change anything. This box can only be changed on the computer running FlexSkim.</div></div>
+        <div class="row"><label for="pwNew">Password for other devices</label><div class="pwrow"><input type="password" id="pwNew" autocomplete="new-password" placeholder="none"><button type="button" id="pwSet">Set</button><button type="button" id="pwClear" class="hidden">Remove</button><span class="sub" id="pwState"></span></div></div>
+        <div class="row"><span></span><div class="hint">Optional. With a password, other devices still watch freely, but the first time one of them changes something it asks for the password and then remembers it. The computer running FlexSkim never asks. View only (above) still wins. Only set or removed on the computer running FlexSkim; it takes effect at once, no Save needed. It keeps casual visitors on your network out; it is not encryption, so don't open FlexSkim to the internet.</div></div>
+      </fieldset>
+
+      <div class="savebar" id="saveBar"><button type="submit" class="primary" id="btnSave">Save and apply</button> <span id="saveMsg">No unsaved changes.</span></div>
+    </form>
+   </div>
+  </section>
+</main>
+<footer class="credit">FlexSkim <span id="verFoot"></span> · Designed and tested by VE6KDX. Code written by Claude (Anthropic) using Claude Code · GPL-3.0<span id="pwForgetWrap" class="hidden"> · <a href="#" id="pwForget">Forget password on this device</a></span></footer>
+<div class="modal hidden" id="pwDlg" role="dialog" aria-modal="true" aria-labelledby="pwTitle">
+  <form class="dlg pwdlg" id="pwForm">
+    <h3 id="pwTitle">Password</h3>
+    <div class="sub" id="pwWhy">Changes from this device need FlexSkim's password. It is remembered on this device.</div>
+    <input type="password" id="pwIn" autocomplete="current-password" placeholder="Password">
+    <div class="dlgfoot"><span class="sub" id="pwMsg"></span><span class="spacer" style="flex:1"></span><button type="button" id="pwCancel">Cancel</button><button type="submit" class="primary">OK</button></div>
+  </form>
+</div>
+<div class="toast" id="toast"></div>
+<div class="alertbar" id="alertBar"></div>
+
+<script>
+@@include vendor/leaflet.js
+</script>
+<script>
+@@include js/core.js
+@@include js/settings.js
+@@include js/schedule.js
+@@include js/status.js
+@@include js/cw_ft.js
+@@include js/spots.js
+@@include js/console.js
+@@include js/aprs.js
+@@include js/tabs.js
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+// Windows icon and version information for FlexSkim.exe (CMake fills in the @ values)
+#include <winver.h>
+1 ICON "@CMAKE_CURRENT_SOURCE_DIR@/packaging/windows/flexskim.ico"
+
+1 VERSIONINFO
+FILEVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+PRODUCTVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "FileDescription", "FlexSkim - WSPR skimmer for FlexRadio"
+      VALUE "ProductName", "FlexSkim"
+      VALUE "FileVersion", "@PROJECT_VERSION@"
+      VALUE "ProductVersion", "@PROJECT_VERSION@"
+      VALUE "OriginalFilename", "FlexSkim.exe"
+      VALUE "CompanyName", "VE6KDX"
+      VALUE "LegalCopyright", "Copyright VE6KDX. Designed and tested by VE6KDX. Code written by Claude (Anthropic) using Claude Code. GPL-3.0-or-later"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

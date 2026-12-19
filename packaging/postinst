@@ -1,0 +1,30 @@
+#!/bin/sh
+set -e
+if [ "$1" = "configure" ]; then
+    if ! getent passwd flexskim >/dev/null; then
+        adduser --system --group --home /var/lib/flexskim --no-create-home --quiet flexskim
+    fi
+    # 8 DAX streams are ~1500 UDP packets/s; give the socket room to ride out short stalls.
+    printf 'net.core.rmem_max=8388608\n' > /etc/sysctl.d/60-flexskim.conf
+    sysctl -q -w net.core.rmem_max=8388608 || true
+    mkdir -p /var/lib/flexskim
+    chown flexskim:flexskim /var/lib/flexskim
+    if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
+        ufw allow 8080/tcp >/dev/null || true
+    fi
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload || true
+        systemctl enable flexskim.service >/dev/null 2>&1 || true
+        systemctl restart flexskim.service || true
+    fi
+    IP=$(hostname -I 2>/dev/null | awk '{print $1}')
+    echo ""
+    if [ -d /run/systemd/system ]; then
+        echo "FlexSkim is installed and running. It starts by itself on every boot."
+    else
+        echo "FlexSkim is installed. Start it with: sudo -u flexskim HOME=/var/lib/flexskim flexskim"
+    fi
+    echo "Open http://${IP:-this-computer}:8080 in a browser on your network to set it up."
+    echo ""
+fi
+exit 0
