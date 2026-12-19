@@ -11,8 +11,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <ctype.h>
-#ifndef FLEXSKIM_VERSION
-#define FLEXSKIM_VERSION "dev"
+#ifndef OCTOSKIM_VERSION
+#define OCTOSKIM_VERSION "dev"
 #endif
 #include <stdio.h>
 #include <stdlib.h>
@@ -419,7 +419,7 @@ bool call_plausible(const char *call) {
 
 /// "Save WSPR slot audio": writes one WSPR slot's 12 kHz audio as a 16-bit mono WAV, named like WSJT-X does
 /// (YYMMDD_HHMM.wav), into <settings folder>/wspr_slots/<band>/, so the same slot can be decoded by WSJT-X's wsprd
-/// and FlexSkim side by side. Keeps the newest WSPR_SLOTS_KEEP files per band (about 2.8 MB each).
+/// and OctoSkim side by side. Keeps the newest WSPR_SLOTS_KEEP files per band (about 2.8 MB each).
 #define WSPR_SLOTS_KEEP 180
 /// One slot's audio as a WAV (WSJT-X naming) under wspr_slots/<band>[/<sub>]. sub: "" for WSPR, "FST4W-120" etc.
 /// Keeps the newest WSPR_SLOTS_KEEP for 2-minute slots; longer slots keep the same 6 hours (at least 12 files).

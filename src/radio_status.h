@@ -7,8 +7,8 @@
 ///   "sub meter all" -> status lines "meter 13.src=RAD#13.num=208#13.nam=+13.8A#13.unit=Volts#..." ("meter 21 removed")
 ///   values arrive on the client's UDP port as VITA extension packets, class 0x8002, payload = (uint16 id, int16 raw)*
 ///   scaling: dB/dBm/dBFS raw/128, Volts/Amps raw/256, degC/degF raw/64, others raw.
-#ifndef FLEXSKIM_RADIO_STATUS_H
-#define FLEXSKIM_RADIO_STATUS_H
+#ifndef OCTOSKIM_RADIO_STATUS_H
+#define OCTOSKIM_RADIO_STATUS_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -45,4 +45,4 @@ void rs_json(struct jbuf *j);
 /// Parses a meter number's scaled value for its unit (exposed for tests).
 double rs_scale(const char *unit, int16_t raw);
 
-#endif // FLEXSKIM_RADIO_STATUS_H
+#endif // OCTOSKIM_RADIO_STATUS_H

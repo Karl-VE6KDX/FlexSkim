@@ -6,8 +6,8 @@
 /// must never block. The consumer is the slot assembler thread. Each block carries the UTC timestamp of its first
 /// sample so the assembler can place samples at their exact position inside a UTC-aligned T/R slot, even if
 /// packets are dropped.
-#ifndef FLEXSKIM_RING_BUFFER_H
-#define FLEXSKIM_RING_BUFFER_H
+#ifndef OCTOSKIM_RING_BUFFER_H
+#define OCTOSKIM_RING_BUFFER_H
 
 #include <stdatomic.h>
 #include <stdbool.h>
@@ -49,4 +49,4 @@ void rb_consumer_release(struct ring_buffer *rb);
 
 size_t rb_used(struct ring_buffer *rb);
 
-#endif // FLEXSKIM_RING_BUFFER_H
+#endif // OCTOSKIM_RING_BUFFER_H

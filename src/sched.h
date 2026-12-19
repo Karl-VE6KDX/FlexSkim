@@ -2,8 +2,8 @@
 /// @file sched.h
 /// @brief Band-plan scheduler: which saved plan should be running now, by UTC time or sunrise/sunset at the
 /// station's grid square.
-#ifndef FLEXSKIM_SCHED_H
-#define FLEXSKIM_SCHED_H
+#ifndef OCTOSKIM_SCHED_H
+#define OCTOSKIM_SCHED_H
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -33,4 +33,4 @@ int grid_latlon(const char *g, double *lat, double *lon);
 /// Returns 0, or -1 when it can't be read or is out of range.
 int parse_latlon(const char *s, double *lat, double *lon);
 
-#endif // FLEXSKIM_SCHED_H
+#endif // OCTOSKIM_SCHED_H

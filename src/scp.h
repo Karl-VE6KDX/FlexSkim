@@ -2,10 +2,10 @@
 /// @file scp.h
 /// @brief Super Check Partial known-calls list (MASTER.SCP, www.supercheckpartial.com) for the CW skimmer.
 ///
-/// FlexSkim doesn't ship the list: it downloads MASTER.SCP to the settings folder on the user's PC, again when the copy
+/// OctoSkim doesn't ship the list: it downloads MASTER.SCP to the settings folder on the user's PC, again when the copy
 /// is older than 7 days, and reads it into a sorted table. A copy placed there by hand is used too.
-#ifndef FLEXSKIM_SCP_H
-#define FLEXSKIM_SCP_H
+#ifndef OCTOSKIM_SCP_H
+#define OCTOSKIM_SCP_H
 
 #include <stdbool.h>
 
@@ -22,4 +22,4 @@ bool scp_known(const char *call);
 /// "scp":{...}: on, calls, file date, last download result.
 void scp_json(struct jbuf *j);
 
-#endif // FLEXSKIM_SCP_H
+#endif // OCTOSKIM_SCP_H

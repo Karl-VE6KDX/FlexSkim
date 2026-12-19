@@ -32,7 +32,7 @@ function renderAmp(sel) {
   el.innerHTML = opts;
   el.value = sel > 0 ? (hit !== undefined ? hit : +sel).toFixed(6) : "0";
 }
-// Which ticked frequencies FlexSkim takes from an IQ stream and which get a slice (same rule as plan_iq_bands in
+// Which ticked frequencies OctoSkim takes from an IQ stream and which get a slice (same rule as plan_iq_bands in
 // main.c): a CW band takes every mode ticked on it; another band with 2+ modes ticked gets its own stream while
 // fewer than 4 streams are used; the rest are slices. Each slice and each stream needs a panadapter (the radio has as
 // many as slices: 2, 4 or 8), except a CW-only stream on a band that also has a slice, which shares that slice's.
@@ -97,9 +97,9 @@ function updateBandCount() {
 
 let profileList = "";
 function renderProfiles(sel) {
-  const names = profileList.split("^").map(x => x.trim()).filter(x => x && x !== "FlexSkim saved layout");
+  const names = profileList.split("^").map(x => x.trim()).filter(x => x && x !== "OctoSkim saved layout");
   if (sel && sel !== "*saved*" && !names.includes(sel)) names.push(sel);
-  $("stop_profile").innerHTML = `<option value="">Don't load a profile</option><option value="*saved*">My layout from before FlexSkim started</option>` +
+  $("stop_profile").innerHTML = `<option value="">Don't load a profile</option><option value="*saved*">My layout from before OctoSkim started</option>` +
     names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
   $("stop_profile").value = sel || "";
 }
@@ -216,7 +216,7 @@ async function loadConfig() {
   MAX_SLICES = MAX_PANS = cfg.max_slices || 8;
   $("sliceHint").textContent = cfg.radio_model
     ? `The ${cfg.radio_model} has ${MAX_SLICES} slices and ${MAX_SLICES} panadapters in total, including any you have open.`
-    : "The radio's slice count is read when FlexSkim first connects (8 until then).";
+    : "The radio's slice count is read when OctoSkim first connects (8 until then).";
   $("host").value = cfg.host; $("stationIn").value = cfg.station; $("slices").value = cfg.slices;
   $("call").value = cfg.call; $("grid").value = cfg.grid; $("upload").checked = cfg.upload;
   $("psk").checked = !!cfg.psk; $("telnet_on").checked = cfg.telnet_port > 0; $("telnet_port").value = cfg.telnet_port > 0 ? cfg.telnet_port : 7300;

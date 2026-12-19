@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /// @file outfeed.h
-/// @brief Sends FlexSkim's spots to other programs and services:
+/// @brief Sends OctoSkim's spots to other programs and services:
 ///  - PSKReporter (IPFIX over UDP to report.pskreporter.info:4739): CW, FT8 and FT4
 ///  - a CW Skimmer-style telnet spot port ("DX de VE6KDX-#: ..."), for RBN Aggregator, loggers and cluster nodes
 ///  - WSJT-X-style UDP messages (heartbeat, status, decode) for FT8/FT4, for RBN Aggregator's FT# tab and the like
-#ifndef FLEXSKIM_OUTFEED_H
-#define FLEXSKIM_OUTFEED_H
+#ifndef OCTOSKIM_OUTFEED_H
+#define OCTOSKIM_OUTFEED_H
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -21,7 +21,7 @@ struct outfeed_cfg {
 void outfeed_start(const struct outfeed_cfg *c);
 void outfeed_stop(void);
 
-/// A CW spot (already through FlexSkim's spot rules).
+/// A CW spot (already through OctoSkim's spot rules).
 void outfeed_cw(const char *band, double freq_mhz, const char *call, int snr_db, int wpm, bool cq, int64_t t);
 /// Every FT8/FT4 decode (WSJT-X UDP gets them all; PSKReporter de-duplicates per call/band/mode).
 void outfeed_ftx_decode(const char *band, const char *mode, int64_t slot, double freq_mhz, int audio_hz, int snr_db,
@@ -43,4 +43,4 @@ void outfeed_stats(struct outfeed_stats *st);
 /// One-line state for the Status page / log, e.g. "PSKReporter: 42 sent; telnet: 1 client; WSJT-X UDP: 127.0.0.1:2237".
 void outfeed_describe(char *out, int len);
 
-#endif // FLEXSKIM_OUTFEED_H
+#endif // OCTOSKIM_OUTFEED_H

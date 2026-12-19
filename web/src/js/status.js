@@ -87,7 +87,7 @@ async function pollStatus() {
   const levels = {};
   for (const m of meters) if (m.src === "SLC" && m.nam === "LEVEL" && m.value !== undefined) levels[m.num] = m.value;
   const audio = st.audio || [];
-  const audioCard = `<div class="card scard" style="grid-column: 1 / -1"><h4>FlexSkim's slices</h4>${audio.length ? `<div class="tscroll"><table><thead><tr><th>Slice</th><th>Band</th><th>Mode</th><th>Dial MHz</th><th>Antenna</th><th>DAX</th><th title="Everything the radio hears in the 1300-1700 Hz filter (mostly the band noise), in dBm and S-units: S9 = -73 dBm, 6 dB per S-unit">Level in filter (noise)</th><th>Audio last minute</th><th>Lost on the way</th></tr></thead><tbody>${audio.map(a => {
+  const audioCard = `<div class="card scard" style="grid-column: 1 / -1"><h4>OctoSkim's slices</h4>${audio.length ? `<div class="tscroll"><table><thead><tr><th>Slice</th><th>Band</th><th>Mode</th><th>Dial MHz</th><th>Antenna</th><th>DAX</th><th title="Everything the radio hears in the 1300-1700 Hz filter (mostly the band noise), in dBm and S-units: S9 = -73 dBm, 6 dB per S-unit">Level in filter (noise)</th><th>Audio last minute</th><th>Lost on the way</th></tr></thead><tbody>${audio.map(a => {
     const lvl = levels[a.slice];
     const pct = a.per_min >= 0 ? a.per_min / a.expected_per_min * 100 : null;
     return `<tr><td><b>${a.src ? esc(a.src) : esc(a.letter)}</b></td><td>${esc(bandOf(a.dial_mhz))}</td><td>${esc(a.mode || modeOfFreq(a.dial_mhz))}</td><td>${a.dial_mhz.toFixed(4)}</td><td>${esc((a.ant || "–").replace("_", " "))}${a.tx ? ' <span class="sub" title="This slice is the transmit slice">TX</span>' : ""}</td><td>${a.dax || "–"}</td>
@@ -111,7 +111,7 @@ async function pollStatus() {
   const memPct = memUsed;
   const fsMemPct = h.proc_mem_mb != null && h.mem_total_mb ? h.proc_mem_mb / h.mem_total_mb * 100 : null;
   const res = `<table class="res"><colgroup><col style="width:22%"><col style="width:39%"><col style="width:39%"></colgroup>
-    <thead><tr><th></th><th>Whole PC</th><th>FlexSkim</th></tr></thead><tbody>
+    <thead><tr><th></th><th>Whole PC</th><th>OctoSkim</th></tr></thead><tbody>
     <tr><td class="lbl">CPU</td>
       <td>${h.cpu_pct != null ? pctBar(h.cpu_pct) + `<span class="num">${(+h.cpu_pct).toFixed(1)} %</span>` : h.load1 != null ? `<span class="num">load ${h.load1}</span>` : "–"}</td>
       <td>${h.proc_cpu_pct != null ? pctBar(h.proc_cpu_pct) + `<span class="num">${(+h.proc_cpu_pct).toFixed(1)} %</span>` : "–"}</td></tr>
@@ -121,20 +121,20 @@ async function pollStatus() {
     </tbody></table>`;
   const pcCard = `<div class="card scard"><h4>This PC</h4>${kvList([
     ["Computer", esc(h.hostname || "")],
-    ["FlexSkim", "v" + esc(st.version)],
+    ["OctoSkim", "v" + esc(st.version)],
     ["Up for", dur(h.uptime)],
     ["CPU temp", h.cpu_temp_c != null ? `${h.cpu_temp_c.toFixed(0)}°C` : ""],
   ])}${res}</div>`;
   const timeCard = `<div class="card scard"><h4>Time</h4>${kvList([
     ["Clock check", clockCheck],
-    ["Radio clock", st.radio_clock_offset_s == null ? (st.audio && st.audio.length ? "not used (audio timed by this PC)" : "") : Math.abs(st.radio_clock_offset_s) < 0.2 ? "agrees with this PC" : Math.abs(st.radio_clock_offset_s) > 86400 ? `not set (${(Math.abs(st.radio_clock_offset_s) / 86400).toFixed(0)} days off)<div class="sub">Harmless: FlexSkim times the audio by this PC's clock and the radio's packet counter</div>` : `${Math.abs(st.radio_clock_offset_s).toFixed(2)} s ${st.radio_clock_offset_s > 0 ? "behind" : "ahead of"} this PC<div class="sub">Time of day from this PC; the radio's timestamps only space the audio</div>`],
+    ["Radio clock", st.radio_clock_offset_s == null ? (st.audio && st.audio.length ? "not used (audio timed by this PC)" : "") : Math.abs(st.radio_clock_offset_s) < 0.2 ? "agrees with this PC" : Math.abs(st.radio_clock_offset_s) > 86400 ? `not set (${(Math.abs(st.radio_clock_offset_s) / 86400).toFixed(0)} days off)<div class="sub">Harmless: OctoSkim times the audio by this PC's clock and the radio's packet counter</div>` : `${Math.abs(st.radio_clock_offset_s).toFixed(2)} s ${st.radio_clock_offset_s > 0 ? "behind" : "ahead of"} this PC<div class="sub">Time of day from this PC; the radio's timestamps only space the audio</div>`],
     ["PC clock", h.clock_synced == null ? "" : h.clock_synced ? `synced (±${h.clock_error_ms} ms)` : `<span style="color:var(--bad)">NOT synced: WSPR needs the clock within 1 s</span>`],
     ["Dropped by PC", h.udp_rcvbuf_errors >= 0 ? `${h.udp_rcvbuf_errors} UDP packets since boot` : ""],
   ])}<h4 style="margin-top:14px">Spot feeds</h4>${kvList((st.feeds || "").split("; ").filter(Boolean).map(x => { const i = x.indexOf(": "); return [esc(x.slice(0, i)), esc(x.slice(i + 2))]; }))}</div>`;
   // CW skimmer: DAX IQ streams.
   const iq = st.iq || [], rec = st.iq_rec || { state: "idle" };
   const recBusy = rec.state === "recording" || rec.state === "saving";
-  const iqCard = iq.length ? `<div class="card scard" style="grid-column: 1 / -1"><h4>IQ streams</h4><div class="tscroll"><table><thead><tr><th>Band</th><th title="What FlexSkim decodes from this stream">Modes</th><th>Centre MHz</th><th>IQ ch</th><th>Width</th><th title="IQ samples per second arriving, against the rate asked for">IQ arriving</th><th>Packets/s</th><th title="Packets missing according to the radio's packet counter">Lost / min</th><th title="Average power of the whole stream, dB below full scale">Level</th><th></th></tr></thead><tbody>${iq.map((q, i) => {
+  const iqCard = iq.length ? `<div class="card scard" style="grid-column: 1 / -1"><h4>IQ streams</h4><div class="tscroll"><table><thead><tr><th>Band</th><th title="What OctoSkim decodes from this stream">Modes</th><th>Centre MHz</th><th>IQ ch</th><th>Width</th><th title="IQ samples per second arriving, against the rate asked for">IQ arriving</th><th>Packets/s</th><th title="Packets missing according to the radio's packet counter">Lost / min</th><th title="Average power of the whole stream, dB below full scale">Level</th><th></th></tr></thead><tbody>${iq.map((q, i) => {
     const rate = q.rate_class || q.rate_set;
     const pct = q.rate_measured >= 0 && rate ? q.rate_measured / rate * 100 : null;
     const col = pct == null ? "inherit" : pct >= 99 ? "var(--ok)" : pct >= 90 ? "var(--warn)" : "var(--bad)";
@@ -163,7 +163,7 @@ async function pollDiscovery() {
   let r;
   try { r = await (await fetch("/api/discovery")).json(); } catch (e) { return; }
   const el = $("found");
-  if (!dirty && !$("host").value.trim() && r.radios.length === 1) await loadConfig(); // FlexSkim may have filled it in
+  if (!dirty && !$("host").value.trim() && r.radios.length === 1) await loadConfig(); // OctoSkim may have filled it in
   const cur = $("host").value.trim();
   if (r.radios.length) {
     el.innerHTML = "Found on your network:" + r.radios.map(x => {
@@ -174,7 +174,7 @@ async function pollDiscovery() {
     }).join("");
     el.querySelectorAll("button[data-ip]").forEach(b => b.addEventListener("click", () => { $("host").value = b.dataset.ip; markDirty(); pollDiscovery(); }));
   } else {
-    el.textContent = r.listening ? "Looking for radios on your network..." : "Radios on your network are listed here while FlexSkim is stopped.";
+    el.textContent = r.listening ? "Looking for radios on your network..." : "Radios on your network are listed here while OctoSkim is stopped.";
   }
 }
 

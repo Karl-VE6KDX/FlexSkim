@@ -5,8 +5,8 @@
 /// Input: [batch, 1, T, 3] float, normalised spectrogram strips (see cw.c). Output: [batch, (T-1)/2+1, 42] logits
 /// (41 characters + blank). ONNX Runtime is found next to the program (onnxruntime.dll / libonnxruntime.so.1) or on
 /// the system; without it CW decoding is off and cw_model_error() says why.
-#ifndef FLEXSKIM_CW_MODEL_H
-#define FLEXSKIM_CW_MODEL_H
+#ifndef OCTOSKIM_CW_MODEL_H
+#define OCTOSKIM_CW_MODEL_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -29,4 +29,4 @@ const char *cw_model_ort_version(void);
 int cw_model_run(const float *in, int batch, int T, float *out);
 static inline int cw_model_out_len(int T) { return (T - 1) / 2 + 1; }
 
-#endif // FLEXSKIM_CW_MODEL_H
+#endif // OCTOSKIM_CW_MODEL_H

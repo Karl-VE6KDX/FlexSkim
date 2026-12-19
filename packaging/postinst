@@ -1,28 +1,42 @@
 #!/bin/sh
 set -e
 if [ "$1" = "configure" ]; then
-    if ! getent passwd flexskim >/dev/null; then
-        adduser --system --group --home /var/lib/flexskim --no-create-home --quiet flexskim
+    if ! getent passwd octoskim >/dev/null; then
+        adduser --system --group --home /var/lib/octoskim --no-create-home --quiet octoskim
     fi
     # 8 DAX streams are ~1500 UDP packets/s; give the socket room to ride out short stalls.
-    printf 'net.core.rmem_max=8388608\n' > /etc/sysctl.d/60-flexskim.conf
+    printf 'net.core.rmem_max=8388608\n' > /etc/sysctl.d/60-octoskim.conf
     sysctl -q -w net.core.rmem_max=8388608 || true
-    mkdir -p /var/lib/flexskim
-    chown flexskim:flexskim /var/lib/flexskim
+    mkdir -p /var/lib/octoskim
+    chown octoskim:octoskim /var/lib/octoskim
+    # OctoSkim was called FlexSkim up to 0.31.0: stop the old service and bring its settings across (once).
+    if [ -d /run/systemd/system ] && systemctl list-unit-files flexskim.service >/dev/null 2>&1; then
+        systemctl stop flexskim.service >/dev/null 2>&1 || true
+        systemctl disable flexskim.service >/dev/null 2>&1 || true
+    fi
+    OLDC=/var/lib/flexskim/.config/flexskim
+    NEWC=/var/lib/octoskim/.config/octoskim
+    if [ -f "$OLDC/flexskim.conf" ] && [ ! -f "$NEWC/octoskim.conf" ]; then
+        mkdir -p "$NEWC"
+        find "$OLDC" -maxdepth 1 -type f -exec cp -p {} "$NEWC/" \;
+        mv "$NEWC/flexskim.conf" "$NEWC/octoskim.conf"
+        chown -R octoskim:octoskim /var/lib/octoskim/.config
+        echo "Settings copied from FlexSkim (the old name of OctoSkim)."
+    fi
     if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
         ufw allow 8080/tcp >/dev/null || true
     fi
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload || true
-        systemctl enable flexskim.service >/dev/null 2>&1 || true
-        systemctl restart flexskim.service || true
+        systemctl enable octoskim.service >/dev/null 2>&1 || true
+        systemctl restart octoskim.service || true
     fi
     IP=$(hostname -I 2>/dev/null | awk '{print $1}')
     echo ""
     if [ -d /run/systemd/system ]; then
-        echo "FlexSkim is installed and running. It starts by itself on every boot."
+        echo "OctoSkim is installed and running. It starts by itself on every boot."
     else
-        echo "FlexSkim is installed. Start it with: sudo -u flexskim HOME=/var/lib/flexskim flexskim"
+        echo "OctoSkim is installed. Start it with: sudo -u octoskim HOME=/var/lib/octoskim octoskim"
     fi
     echo "Open http://${IP:-this-computer}:8080 in a browser on your network to set it up."
     echo ""

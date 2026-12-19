@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /// @file httpd.h
 /// @brief Minimal HTTP/1.0 server for the web GUI. One thread, one request per connection, LAN use only.
-#ifndef FLEXSKIM_HTTPD_H
-#define FLEXSKIM_HTTPD_H
+#ifndef OCTOSKIM_HTTPD_H
+#define OCTOSKIM_HTTPD_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -14,7 +14,7 @@ struct http_request {
     const char *body;   ///< NUL-terminated, may be empty
     size_t body_len;
     bool local;         ///< From this computer (loopback, or its own address)
-    char token[72];     ///< X-FlexSkim-Token header (optional password, 0.28.0), "" if none
+    char token[72];     ///< X-OctoSkim-Token header (optional password, 0.28.0), "" if none
 };
 
 struct http_response {
@@ -34,4 +34,4 @@ void httpd_stop(void);
 /// Finds key in a query string or form body ("a=1&b=2"), URL-decodes it into out. Returns 0 if found.
 int http_param(const char *qs, const char *key, char *out, size_t len);
 
-#endif // FLEXSKIM_HTTPD_H
+#endif // OCTOSKIM_HTTPD_H

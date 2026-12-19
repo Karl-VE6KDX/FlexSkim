@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /// @file json.h
-/// @brief Tiny JSON writer into a fixed buffer (enough for FlexSkim's API).
-#ifndef FLEXSKIM_JSON_H
-#define FLEXSKIM_JSON_H
+/// @brief Tiny JSON writer into a fixed buffer (enough for OctoSkim's API).
+#ifndef OCTOSKIM_JSON_H
+#define OCTOSKIM_JSON_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -28,4 +28,4 @@ void jbuf_item_end(struct jbuf *j);                 ///< }
 /// Returns length written, or -1 if the buffer overflowed.
 int jbuf_done(struct jbuf *j);
 
-#endif // FLEXSKIM_JSON_H
+#endif // OCTOSKIM_JSON_H

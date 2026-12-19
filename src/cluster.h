@@ -2,8 +2,8 @@
 /// @file cluster.h
 /// @brief DX cluster client (telnet, DX Spider / AR-Cluster / CC Cluster): logs in with the operator's call and reads
 /// "DX de" lines into the spot list.
-#ifndef FLEXSKIM_CLUSTER_H
-#define FLEXSKIM_CLUSTER_H
+#ifndef OCTOSKIM_CLUSTER_H
+#define OCTOSKIM_CLUSTER_H
 
 #include <stdint.h>
 

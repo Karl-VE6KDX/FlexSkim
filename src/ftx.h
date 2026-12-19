@@ -3,8 +3,8 @@
 // Each IQ band that covers an FT8 or FT4 dial frequency gets one channel per mode: the 3 kHz above the dial is mixed
 // down and decimated to 12 kHz USB audio, cut into 15 s (FT8) or 7.5 s (FT4) slots by the PC clock, and decoded at
 // the end of each slot on the band's own thread.
-#ifndef FLEXSKIM_FTX_H
-#define FLEXSKIM_FTX_H
+#ifndef OCTOSKIM_FTX_H
+#define OCTOSKIM_FTX_H
 
 #include <stdbool.h>
 #include <stddef.h>

@@ -2,8 +2,8 @@
 /// @file resample.h
 /// @brief Mono float -> mono 12 kHz, integer-factor FIR decimator (windowed-sinc low-pass, M = in_rate / 12000).
 /// DAX reduced-bandwidth audio arrives at 24 kHz, so M = 2.
-#ifndef FLEXSKIM_RESAMPLE_H
-#define FLEXSKIM_RESAMPLE_H
+#ifndef OCTOSKIM_RESAMPLE_H
+#define OCTOSKIM_RESAMPLE_H
 
 #include <stddef.h>
 
@@ -28,4 +28,4 @@ int decimator_init(struct decimator *d, int in_rate);
 /// @return number of 12 kHz samples written
 size_t decimator_process(struct decimator *d, const float *in, size_t n, float *out);
 
-#endif // FLEXSKIM_RESAMPLE_H
+#endif // OCTOSKIM_RESAMPLE_H

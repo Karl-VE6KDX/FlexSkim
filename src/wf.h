@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /// @file wf.h
-/// @brief Live spectrum and waterfall lines for the Console page (0.23.0). FlexSkim computes them from the audio or
+/// @brief Live spectrum and waterfall lines for the Console page (0.23.0). OctoSkim computes them from the audio or
 /// IQ it already receives, for the one slice or IQ stream a browser is looking at; the radio's own panadapters are not
 /// used (big, fast pans made the 6700 drop DAX audio, 0.6.3).
-#ifndef FLEXSKIM_WF_H
-#define FLEXSKIM_WF_H
+#ifndef OCTOSKIM_WF_H
+#define OCTOSKIM_WF_H
 
 #include <stddef.h>
 #include <stdint.h>

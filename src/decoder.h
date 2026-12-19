@@ -5,8 +5,8 @@
 /// WSPR: src/decoder_wspr.c, using WSJT-X's wsprd in third_party/wsprd (needs libfftw3f).
 /// src/decoder_stub.c is used instead when FFTW is missing. FST4/FST4W are not integrated yet (WSJT-X's
 /// implementation is Fortran).
-#ifndef FLEXSKIM_DECODER_H
-#define FLEXSKIM_DECODER_H
+#ifndef OCTOSKIM_DECODER_H
+#define OCTOSKIM_DECODER_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -30,4 +30,4 @@ int decoder_run(enum wspr_mode mode, const float *audio, size_t n, struct decode
 /// WSPR depth (0 = WSJT-X Normal, 1 = Deep) and the folder for wsprd's hashtable.txt (NULL = keep).
 void decoder_wspr_config(int deep, const char *dir);
 
-#endif // FLEXSKIM_DECODER_H
+#endif // OCTOSKIM_DECODER_H

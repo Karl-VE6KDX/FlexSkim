@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /// @file logring.h
-/// @brief Keeps the last part of FlexSkim's log (stdout + stderr) in memory for the support report, while still
+/// @brief Keeps the last part of OctoSkim's log (stdout + stderr) in memory for the support report, while still
 /// writing it to the console as before.
-#ifndef FLEXSKIM_LOGRING_H
-#define FLEXSKIM_LOGRING_H
+#ifndef OCTOSKIM_LOGRING_H
+#define OCTOSKIM_LOGRING_H
 #include <stddef.h>
 
 /// Routes stdout and stderr through a pipe: a thread copies everything to the original console and into a 512 KB

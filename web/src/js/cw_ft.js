@@ -91,7 +91,7 @@ function renderFtCards() {
         ${st.far ? `<span>Furthest</span><span>${Math.round(st.far.km).toLocaleString()} km${who(st.far)}</span>` : ""}`;
   };
   const link = `<a href="#ft8" onclick="ftSub='decodes';showFtSub(true);return false">Decodes</a>`;
-  // Activity bars, 2 minutes each over the last hour, FT8 and FT4 stacked in two shades (kept by FlexSkim).
+  // Activity bars, 2 minutes each over the last hour, FT8 and FT4 stacked in two shades (kept by OctoSkim).
   const hist = (band, mode) => (d.hist || []).filter(h => h.band === band && (!mode || h.mode === mode));
   const spark = hs => {
     const n = 30, f8 = hs.find(h => h.mode === "FT8") || hs.find(h => h.mode === "FST4"), f4 = hs.find(h => h.mode === "FT4");

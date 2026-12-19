@@ -386,8 +386,8 @@ int iq_record(int i, int seconds, char *err, size_t errlen) {
 #else
     gmtime_r(&rec.started, &tm);
 #endif
-    snprintf(rec.path, sizeof(rec.path), "%s%cFlexSkim-IQ-%sm-%.3fMHz-%dk-%04d%02d%02d-%02d%02d%02dZ.wav", rec_dir,
-             FLEXSKIM_PATH_SEP, s->band, s->centre_mhz, rate / 1000, tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday,
+    snprintf(rec.path, sizeof(rec.path), "%s%cOctoSkim-IQ-%sm-%.3fMHz-%dk-%04d%02d%02d-%02d%02d%02dZ.wav", rec_dir,
+             OCTOSKIM_PATH_SEP, s->band, s->centre_mhz, rate / 1000, tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday,
              tm.tm_hour, tm.tm_min, tm.tm_sec);
     rec.err[0] = '\0';
     atomic_store(&rec.n, 0);

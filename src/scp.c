@@ -83,7 +83,7 @@ static int download(void) {
     }
     int rc = -1;
 #ifdef _WIN32
-    HINTERNET inet = InternetOpenA("FlexSkim/" FLEXSKIM_VERSION, INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
+    HINTERNET inet = InternetOpenA("OctoSkim/" OCTOSKIM_VERSION, INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
     HINTERNET h = inet ? InternetOpenUrlA(inet, SCP_URL, NULL, 0,
                                           INTERNET_FLAG_NO_CACHE_WRITE | INTERNET_FLAG_RELOAD | INTERNET_FLAG_NO_UI, 0)
                        : NULL;
@@ -106,7 +106,7 @@ static int download(void) {
         curl_easy_setopt(c, CURLOPT_WRITEDATA, f);
         curl_easy_setopt(c, CURLOPT_TIMEOUT, 60L);
         curl_easy_setopt(c, CURLOPT_FOLLOWLOCATION, 1L);
-        curl_easy_setopt(c, CURLOPT_USERAGENT, "FlexSkim/" FLEXSKIM_VERSION);
+        curl_easy_setopt(c, CURLOPT_USERAGENT, "OctoSkim/" OCTOSKIM_VERSION);
         const CURLcode r = curl_easy_perform(c);
         long code = 0;
         curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &code);

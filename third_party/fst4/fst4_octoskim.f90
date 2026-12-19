@@ -1,7 +1,7 @@
 ! SPDX-License-Identifier: GPL-3.0-or-later
-! FlexSkim: C entry point to WSJT-X's FST4/FST4W decoder (lib/fst4_decode.f90, unchanged).
+! OctoSkim: C entry point to WSJT-X's FST4/FST4W decoder (lib/fst4_decode.f90, unchanged).
 ! Not reentrant (the decoder keeps state in SAVEd variables and packjt77's callsign hash table): callers serialise.
-module fst4_flexskim
+module fst4_octoskim
   use, intrinsic :: iso_c_binding
   use fst4_decode
   implicit none
@@ -74,4 +74,4 @@ contains
     enddo
     msg(38)=c_null_char
   end subroutine fs_fst4_result
-end module fst4_flexskim
+end module fst4_octoskim

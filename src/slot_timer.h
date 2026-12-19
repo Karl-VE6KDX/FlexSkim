@@ -8,8 +8,8 @@
 ///
 /// A slot starts when (epoch_seconds % period == 0). Samples are written at the index implied by their timestamp, so
 /// dropped packets become zero-filled gaps instead of shifting the rest of the slot.
-#ifndef FLEXSKIM_SLOT_TIMER_H
-#define FLEXSKIM_SLOT_TIMER_H
+#ifndef OCTOSKIM_SLOT_TIMER_H
+#define OCTOSKIM_SLOT_TIMER_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -66,4 +66,4 @@ void slot_assembler_free(struct slot_assembler *sa);
 /// Feed a block of 12 kHz mono samples whose first sample is at t0_sec + t0_frac.
 void slot_assembler_feed(struct slot_assembler *sa, int64_t t0_sec, double t0_frac, const float *s, size_t n);
 
-#endif // FLEXSKIM_SLOT_TIMER_H
+#endif // OCTOSKIM_SLOT_TIMER_H

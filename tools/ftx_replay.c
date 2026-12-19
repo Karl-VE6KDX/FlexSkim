@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /// @file ftx_replay.c
-/// @brief Runs an IQ recording from FlexSkim's "Record 60 s" (float WAV, I left, Q right) through the FT8/FT4
+/// @brief Runs an IQ recording from OctoSkim's "Record 60 s" (float WAV, I left, Q right) through the FT8/FT4
 /// decoder. Usage: ftx_replay <file.wav> <band> <centre MHz> <UTC start, e.g. 2026-12-12T21:47:22> [offset s]
 #include <stdint.h>
 #include <stdio.h>

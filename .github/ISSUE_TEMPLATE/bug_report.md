@@ -5,10 +5,10 @@ labels: bug
 ---
 
 **What happened**
-What you did, what you expected, and what FlexSkim did instead.
+What you did, what you expected, and what OctoSkim did instead.
 
 **Your setup**
-- FlexSkim version (top left of the web page):
+- OctoSkim version (top left of the web page):
 - Radio model and SmartSDR version:
 - Windows or Linux (which one):
 - Running with SmartSDR open, or "Run without SmartSDR":

@@ -65,7 +65,7 @@ async function setPassword(pw) {
 $("pwSet").addEventListener("click", () => { const v = $("pwNew").value; if (!v) { toast("Type a password first."); return; } setPassword(v); });
 $("pwClear").addEventListener("click", () => { if (confirm("Remove the password? Other devices can then change things without one (unless View only is on).")) setPassword(""); });
 $("pwForget").addEventListener("click", e => { e.preventDefault(); localStorage.removeItem("fsToken"); toast("Password forgotten on this device."); checkControl(); });
-// View only: other devices are refused changes unless the user allows it on the PC running FlexSkim.
+// View only: other devices are refused changes unless the user allows it on the PC running OctoSkim.
 async function checkControl() {
   let w;
   try { w = await (await fetch("/api/whoami", { headers: authHeader() })).json(); canControl = w.can_control; isLocal = w.local; } catch (e) { return; }
@@ -78,7 +78,7 @@ async function checkControl() {
   if (pwOn && !w.authed) localStorage.removeItem("fsToken"); // password changed since this device logged in
   $("pwNew").disabled = $("pwSet").disabled = $("pwClear").disabled = !isLocal;
   $("pwClear").classList.toggle("hidden", !pwOn);
-  $("pwState").textContent = !isLocal ? "Set on the computer running FlexSkim." : pwOn ? "A password is set." : "No password: any device on your network can change things (unless View only).";
+  $("pwState").textContent = !isLocal ? "Set on the computer running OctoSkim." : pwOn ? "A password is set." : "No password: any device on your network can change things (unless View only).";
   $("pwForgetWrap").classList.toggle("hidden", isLocal || !localStorage.getItem("fsToken"));
   // View only: no Settings tab at all (it would look editable). Leave it if it was open.
   const st = document.querySelector('#mainNav button[data-tab="settings"]');

@@ -11,8 +11,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <ctype.h>
-#ifndef FLEXSKIM_VERSION
-#define FLEXSKIM_VERSION "dev"
+#ifndef OCTOSKIM_VERSION
+#define OCTOSKIM_VERSION "dev"
 #endif
 #include <stdio.h>
 #include <stdlib.h>
@@ -287,12 +287,12 @@ static void *ping_thread(void *arg) {
 }
 
 #define SAVED_LAYOUT_KEY "*saved*"
-#define SAVED_LAYOUT "FlexSkim saved layout"
+#define SAVED_LAYOUT "OctoSkim saved layout"
 
 /// On Stop/exit: load the SmartSDR global profile chosen in Settings, so the radio goes back to that layout.
 static void restore_profile(void) {
     const char *p = g.run_cfg.stop_profile;
-    if (!p[0] || g.run_cfg.standalone) return; // FlexSkim's own station disappears on exit, so nothing to restore
+    if (!p[0] || g.run_cfg.standalone) return; // OctoSkim's own station disappears on exit, so nothing to restore
     if (!strcmp(p, SAVED_LAYOUT_KEY)) {
         if (!g.saved_layout) return;
         p = SAVED_LAYOUT;
@@ -312,7 +312,7 @@ static void restore_profile(void) {
 static void tune_slice(int idx, double mhz, const char *why);
 static double zoom_bw_mhz(double khz) { return (khz < 4.0 ? 4.0 : khz) / 1000.0; }
 
-/// The radio's noise tools and AGC on one of FlexSkim's slices (0.28.1). Band memory can bring back NR, NB or a notch
+/// The radio's noise tools and AGC on one of OctoSkim's slices (0.28.1). Band memory can bring back NR, NB or a notch
 /// from someone's SSB listening; they smear weak FT8/WSPR tones, and the decoders do their own noise work. The
 /// licensed ones (anft, nrf, rnnoise, speex_nr) are refused on radios without them, which is harmless.
 static int slice_dsp_settings(int idx) {
@@ -403,7 +403,7 @@ long long udp_rcvbuf_errors(void) {
     return out;
 }
 
-/// Closes open slices (and the panadapters they were on) so all receivers are free for FlexSkim's bands.
+/// Closes open slices (and the panadapters they were on) so all receivers are free for OctoSkim's bands.
 /// keep: slice letter to leave open ('\0' = none). station_only: only the followed station's slices.
 static void clear_radio(char keep, bool station_only, const bool *only) {
     uint32_t code;
@@ -445,12 +445,12 @@ static void clear_radio(char keep, bool station_only, const bool *only) {
 }
 
 /// Opens a panadapter centred on the WSPR window above `dial_mhz`. Returns its stream id, or 0 if the radio refused.
-/// FlexSkim's slices only listen. If one becomes the transmit slice (the radio picks one when a station opens its first
+/// OctoSkim's slices only listen. If one becomes the transmit slice (the radio picks one when a station opens its first
 /// slice), the radio's USB/accessory band data follows that slice's band and can switch an amplifier or antenna
 /// switch (VE6KDX's amp went to 160 m, 2026-12-12). Take TX off it; in follow mode the operator's own slice keeps TX.
 static void no_tx(int idx) { flex_api_send(&g.api, "slice set %d tx=0", idx); }
 
-// IQ-only panadapters FlexSkim opened are listed in iq_pans.txt next to the settings (0.28.2). If FlexSkim is killed
+// IQ-only panadapters OctoSkim opened are listed in iq_pans.txt next to the settings (0.28.2). If OctoSkim is killed
 // (the installer updating it, a crash, Task Manager) they stay open: following SmartSDR they then show up as SmartSDR's
 // own empty pans and take the room the next start needs for its IQ streams (VE6KDX 18-Dec: "radio refused 4").
 static void iq_pans_note(uint32_t pan) {
@@ -487,8 +487,8 @@ static void close_orphan_iq_pans(void) {
         pthread_mutex_unlock(&g.disc_lock);
         if (!alive || has_slice) continue; // gone already, or someone has a slice on it now: not ours to close
         const int rc = flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "display pan r 0x%08X", ids[i]);
-        fprintf(stderr, rc == 0 && code == 0 ? "[pans] closed IQ panadapter 0x%08X left open by FlexSkim's last run\n"
-                                             : "[pans] could not close IQ panadapter 0x%08X left open by FlexSkim's last run\n", ids[i]);
+        fprintf(stderr, rc == 0 && code == 0 ? "[pans] closed IQ panadapter 0x%08X left open by OctoSkim's last run\n"
+                                             : "[pans] could not close IQ panadapter 0x%08X left open by OctoSkim's last run\n", ids[i]);
     }
 }
 
@@ -743,7 +743,7 @@ static void *iq_udp_main(void *arg) {
             for (int k = 0; k < nseen && !seen; ++k) seen = seen_ids[k] == p.stream_id;
             if (!seen && nseen < 16) {
                 seen_ids[nseen++] = p.stream_id;
-                if (g.verbose) fprintf(stderr, "[iq] packets on stream 0x%08X (class 0x%04X, %zd bytes) on the IQ port that FlexSkim "
+                if (g.verbose) fprintf(stderr, "[iq] packets on stream 0x%08X (class 0x%04X, %zd bytes) on the IQ port that OctoSkim "
                                 "didn't ask for\n", p.stream_id, p.packet_class, len);
             }
         }
@@ -775,7 +775,7 @@ static void iq_api_status(uint32_t from, int ntok, char **tok, void *user) {
 /// The radio sends DAX IQ only to a client bound to a station (as SmartSDR's DAX program is), not to the GUI client
 /// itself (VE6KDX's 6700, 0.14.2: every command accepted, no IQ). SparkGap's flex_iq.py does the same: a second
 /// connection, "client bind client_id=<station>", "client udpport", then the stream. In "follow SmartSDR" mode
-/// FlexSkim's own connection is already bound, but a separate one keeps the IQ apart there too.
+/// OctoSkim's own connection is already bound, but a separate one keeps the IQ apart there too.
 static struct flex_api *open_iq_connection(void) {
     const char *uuid = g.run_cfg.standalone ? g.run_cfg.gui_client_id : g.gui_uuid;
     if (!uuid[0]) {
@@ -790,7 +790,7 @@ static struct flex_api *open_iq_connection(void) {
     g.iq_api_open = true;
     uint32_t code = 0;
     char msg[256] = "";
-    int rc = flex_api_call(&g.iq_api, &code, msg, sizeof(msg), 3000, "client program FlexSkim-IQ");
+    int rc = flex_api_call(&g.iq_api, &code, msg, sizeof(msg), 3000, "client program OctoSkim-IQ");
     rc = flex_api_call(&g.iq_api, &code, msg, sizeof(msg), 3000, "client bind client_id=%s", uuid);
     fprintf(stderr, "[iq] second connection (handle 0x%08X): client bind %s -> %s0x%08X %s\n", g.iq_api.handle, uuid,
             rc ? "no response, " : "", rc ? 0 : code, msg);
@@ -1066,9 +1066,9 @@ static void teardown(void) {
     if (final) restore_profile();
 }
 
-/// Tunes one of FlexSkim's slices and checks the radio's answer. Unlocks it first: a slice locked in SmartSDR (or
+/// Tunes one of OctoSkim's slices and checks the radio's answer. Unlocks it first: a slice locked in SmartSDR (or
 /// restored locked by the radio's band memory) ignores tune commands. VE6KDX's 10 m slice stayed at 28.0755 MHz
-/// (13-Dec) after FlexSkim tuned it to 28.074.
+/// (13-Dec) after OctoSkim tuned it to 28.074.
 static void tune_slice(int idx, double mhz, const char *why) {
     flex_api_send(&g.api, "slice unlock %d", idx);
     uint32_t code = 0;
@@ -1079,8 +1079,8 @@ static void tune_slice(int idx, double mhz, const char *why) {
                 why ? " " : "", why ? why : "", rc ? "no response, " : "", rc ? 0 : code, rc ? "" : msg);
 }
 
-/// Puts FlexSkim's own slices back on their frequency and in DIGU when the radio reports otherwise. 15 s apart for the
-/// first two tries, then at most once a minute per slice, and only 5 times per session, so FlexSkim never fights someone who moves the slice on purpose.
+/// Puts OctoSkim's own slices back on their frequency and in DIGU when the radio reports otherwise. 15 s apart for the
+/// first two tries, then at most once a minute per slice, and only 5 times per session, so OctoSkim never fights someone who moves the slice on purpose.
 static void fix_moved_slices(void) {
     const int64_t now = (int64_t) time(NULL);
     for (int idx = 0; idx < 16; ++idx) {
@@ -1110,7 +1110,7 @@ static void fix_moved_slices(void) {
         if (!bad_f && !bad_m && !bad_a) continue;
         if (g.nfixes[idx] >= 5) {
             if (g.nfixes[idx]++ == 5)
-                fprintf(stderr, "[slice %c] the radio keeps moving this slice (now %.6f MHz %s); FlexSkim stops putting it "
+                fprintf(stderr, "[slice %c] the radio keeps moving this slice (now %.6f MHz %s); OctoSkim stops putting it "
                         "back. Spots use the frequency the radio reports.\n", L, have / 1e6, mode);
             continue;
         }
@@ -1128,7 +1128,7 @@ static void fix_moved_slices(void) {
     }
 }
 
-/// Preamp (rfgain) per antenna from Settings, on FlexSkim's own panadapters (0.28.1). The radio sets the gain per
+/// Preamp (rfgain) per antenna from Settings, on OctoSkim's own panadapters (0.28.1). The radio sets the gain per
 /// receiver (SCU), so every pan on that antenna shares it. Checked every few seconds; 3 tries per pan per session.
 static void fix_pan_gain(void) {
     const uint32_t mine[3] = {g.api.handle, g.iq_api_open ? g.iq_api.handle : 0, g.gui_handle};
@@ -1283,13 +1283,13 @@ bool run_session(void) {
     learn_radio_status();
 
     if (cfg->standalone) {
-        // Sign in as FlexSkim's own station, like SmartSDR or Maestro does. No Windows PC needed.
+        // Sign in as OctoSkim's own station, like SmartSDR or Maestro does. No Windows PC needed.
         if (!cfg->manage_slices) {
-            state_set_run(RS_ERROR, "\"Run without SmartSDR\" needs \"Let FlexSkim open slices\". Change it in Settings.");
+            state_set_run(RS_ERROR, "\"Run without SmartSDR\" needs \"Let OctoSkim open slices\". Change it in Settings.");
             goto out;
         }
         // After two refusals with the saved station ID, ask for a fresh one (VE6KDX 13-Dec: the radio stopped answering
-        // "client gui <id>" after an old FlexSkim was killed while signed in).
+        // "client gui <id>" after an old OctoSkim was killed while signed in).
         static int gui_fails;
         const bool use_id = cfg->gui_client_id[0] && gui_fails < 2;
         int grc = use_id ? flex_api_call(&g.api, &code, msg, sizeof(msg), 10000, "client gui %s", cfg->gui_client_id)
@@ -1303,7 +1303,7 @@ bool run_session(void) {
             // Usually passing: another SmartSDR (local or SmartLink) holds the radio, or the radio is still
             // dropping our old connection. Keep trying instead of stopping (VE6KDX, 13-Dec: it stopped for good).
             state_set_run(RS_RECONNECTING,
-                          "The radio would not accept FlexSkim as its own station (%s0x%08X %s). Is another SmartSDR "
+                          "The radio would not accept OctoSkim as its own station (%s0x%08X %s). Is another SmartSDR "
                           "connected? Retrying every %d s.",
                           grc ? "no response, " : "", grc ? 0 : code, grc ? "" : msg, RECONNECT_S);
             retry = true;
@@ -1320,33 +1320,33 @@ bool run_session(void) {
             }
             pthread_mutex_unlock(&g.cfg_lock);
         }
-        flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "client program FlexSkim");
-        flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "client station FlexSkim");
-        // With keep-alive on, the radio drops FlexSkim (and closes its panadapters) 15 s after this PC goes away.
+        flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "client program OctoSkim");
+        flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "client station OctoSkim");
+        // With keep-alive on, the radio drops OctoSkim (and closes its panadapters) 15 s after this PC goes away.
         if (flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "keepalive enable") == 0 && code == 0) {
             atomic_store(&g.pinging, true);
             g.ping_started = pthread_create(&g.ping_thr, NULL, ping_thread, NULL) == 0;
         }
         pthread_mutex_lock(&g.disc_lock);
         g.gui_handle = g.api.handle;
-        snprintf(g.gui_station, sizeof(g.gui_station), "FlexSkim");
+        snprintf(g.gui_station, sizeof(g.gui_station), "OctoSkim");
         pthread_mutex_unlock(&g.disc_lock);
-        fprintf(stderr, "[setup] signed in as station \"FlexSkim\" (handle 0x%08X), SmartSDR not needed\n",
+        fprintf(stderr, "[setup] signed in as station \"OctoSkim\" (handle 0x%08X), SmartSDR not needed\n",
                 g.gui_handle);
-        state_set_radio(g.api.version, "FlexSkim (own station)");
+        state_set_radio(g.api.version, "OctoSkim (own station)");
         if (flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "client set send_reduced_bw_dax=true") != 0 || code)
         fprintf(stderr, "[setup] radio refused reduced-bandwidth DAX (0x%08X %s): audio comes as full-rate float\n", code, msg);
         flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "sub slice all");
         flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "sub pan all");
         sleep_ms(1000);
-        // Only on FlexSkim's first start: close every slice on the radio (VE6KDX's rule). On a restart (Save, a plan
-        // switch, a reconnect) close only what FlexSkim itself had open, so a SmartSDR slice opened meanwhile stays.
+        // Only on OctoSkim's first start: close every slice on the radio (VE6KDX's rule). On a restart (Save, a plan
+        // switch, a reconnect) close only what OctoSkim itself had open, so a SmartSDR slice opened meanwhile stays.
         static bool cleared_once;
         if (!cleared_once) clear_radio('\0', false, NULL);
         else clear_radio('\0', false, g.prev_created);
-        // The radio restores the station's last layout when FlexSkim signs in, including panadapters FlexSkim had open
+        // The radio restores the station's last layout when OctoSkim signs in, including panadapters OctoSkim had open
         // for IQ streams (VE6KDX 14-Dec: 4 such pans came back after a power cycle and left no room for 2 of his IQ
-        // bands). FlexSkim has opened nothing yet on this connection, so every panadapter of its own station goes.
+        // bands). OctoSkim has opened nothing yet on this connection, so every panadapter of its own station goes.
         {
             uint32_t mine[32];
             int nm = 0;
@@ -1354,7 +1354,7 @@ bool run_session(void) {
             for (int k = 0; k < 32; ++k)
                 if (g.radio_pans[k].alive && g.radio_pans[k].handle == g.api.handle) mine[nm++] = g.radio_pans[k].id;
             pthread_mutex_unlock(&g.disc_lock);
-            if (nm) fprintf(stderr, "[pans] closing %d panadapter(s) the radio restored from FlexSkim's last session\n", nm);
+            if (nm) fprintf(stderr, "[pans] closing %d panadapter(s) the radio restored from OctoSkim's last session\n", nm);
             for (int k = 0; k < nm; ++k) {
                 const int rc = flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "display pan r 0x%08X", mine[k]);
                 if (rc == 0 && code == 0) fprintf(stderr, "[pans] closed panadapter 0x%08X\n", mine[k]);
@@ -1505,7 +1505,7 @@ slices_ready:
             if (c->aprs) c->no_wspr = true; // no WSPR slots (header countdown, WSPR counts)
 #ifdef HAVE_CW
             if (!c->aprs) {
-                // Mode from the frequency in the settings (what FlexSkim tuned), not the radio's first report, which
+                // Mode from the frequency in the settings (what OctoSkim tuned), not the radio's first report, which
                 // can still be the slice's old frequency.
                 const int64_t want = atomic_load(&g.want_hz[idx]);
                 c->ftx_mode = ftx_mode_for_dial((want > 0 ? want : si->dial_hz) / 1e6, fband, sizeof(fband));
@@ -1611,7 +1611,7 @@ slices_ready:
         atomic_store(&g.nch, n);
         if (n == 0 && niqp == 0) {
             state_set_run(RS_ERROR,
-                          "No slices to skim on station \"%s\". Open slices in SmartSDR, or let FlexSkim open them.",
+                          "No slices to skim on station \"%s\". Open slices in SmartSDR, or let OctoSkim open them.",
                           g.gui_station);
             goto out;
         }
@@ -1678,9 +1678,9 @@ slices_ready:
         }
         session_ok = true;
         // Amplifier band data: a CAT/BCD cable set to "TX Slice" reports the TX slice's frequency, and a band-switched
-        // amp (a band-switched amplifier) picks its band and antenna from it. FlexSkim's slices are opened with tx=0; without a
+        // amp (a band-switched amplifier) picks its band and antenna from it. OctoSkim's slices are opened with tx=0; without a
         // TX slice the radio reports some other slice (VE6KDX's amp went to 6 m). If the user picked a band, make that
-        // slice the TX slice. FlexSkim never transmits.
+        // slice the TX slice. OctoSkim never transmits.
         if (g.run_cfg.amp_mhz > 0) {
             int best = -1;
             int64_t best_d = 0;
@@ -1711,7 +1711,7 @@ slices_ready:
                 pthread_mutex_lock(&g.disc_lock);
                 const uint32_t pan = g.ch[i].slice_idx >= 0 && !g.ch[i].aprs ? g.slices[g.ch[i].slice_idx].pan : 0;
                 pthread_mutex_unlock(&g.disc_lock);
-                // Centre on the frequency FlexSkim tuned, not on what the radio reports: right after start-up the radio
+                // Centre on the frequency OctoSkim tuned, not on what the radio reports: right after start-up the radio
                 // can still report the slice's old frequency (VE6KDX's 10 m slice, 13-Dec: 28.0755 from the previous
                 // run), and a panadapter centred there drags the slice back to it.
                 const int64_t want = g.ch[i].slice_idx >= 0 ? atomic_load(&g.want_hz[g.ch[i].slice_idx]) : 0;

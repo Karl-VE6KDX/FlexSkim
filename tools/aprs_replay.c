@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /// @file aprs_replay.c
-/// @brief Runs a WAV (FlexSkim's "Save slot audio: 2m" recordings, or any 12/24/48 kHz WAV, 16-bit or float, mono or
+/// @brief Runs a WAV (OctoSkim's "Save slot audio: 2m" recordings, or any 12/24/48 kHz WAV, 16-bit or float, mono or
 /// stereo = left) through the APRS decoder and prints the frame counts and packets.
 /// Usage: aprs_replay [--hf] <file.wav> [more.wav ...]   (--hf: HF APRS 300 baud, tones 1600/1800 Hz)
 #include <stdint.h>

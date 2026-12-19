@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /// FST4 and FST4W decoding (2200 m and 630 m): WSJT-X 3.0.1's own decoder (third_party/fst4, Fortran).
-#ifndef FLEXSKIM_DECODER_FST4_H
-#define FLEXSKIM_DECODER_FST4_H
+#ifndef OCTOSKIM_DECODER_FST4_H
+#define OCTOSKIM_DECODER_FST4_H
 
 #include <stdbool.h>
 #include <stddef.h>

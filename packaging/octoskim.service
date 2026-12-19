@@ -1,0 +1,20 @@
+[Unit]
+Description=OctoSkim WSPR skimmer for FlexRadio (web page on port 8080)
+Wants=network-online.target time-sync.target
+After=network-online.target time-sync.target
+
+[Service]
+User=octoskim
+Group=octoskim
+# Settings: /var/lib/octoskim/.config/octoskim/octoskim.conf (edit them on the web page)
+Environment=HOME=/var/lib/octoskim
+WorkingDirectory=/var/lib/octoskim
+ExecStart=/usr/bin/octoskim
+Restart=on-failure
+RestartSec=10
+# Give OctoSkim time to close its slices and panadapters on stop
+TimeoutStopSec=20
+KillSignal=SIGINT
+
+[Install]
+WantedBy=multi-user.target

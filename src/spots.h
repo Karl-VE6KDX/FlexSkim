@@ -2,8 +2,8 @@
 /// @file spots.h
 /// @brief Formats SmartSDR "spot add" commands (wiki page TCPIP-spot, needs SmartSDR v2.3+).
 /// Spaces inside a field are sent as byte 0x7F, per the wiki.
-#ifndef FLEXSKIM_SPOTS_H
-#define FLEXSKIM_SPOTS_H
+#ifndef OCTOSKIM_SPOTS_H
+#define OCTOSKIM_SPOTS_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -25,4 +25,4 @@ struct spot {
 /// Writes the command body ("spot add ...", without "C<seq>|"). snprintf return semantics.
 int spot_format_add(char *out, size_t outlen, const struct spot *sp);
 
-#endif // FLEXSKIM_SPOTS_H
+#endif // OCTOSKIM_SPOTS_H

@@ -6,8 +6,8 @@
 /// class 0xFFFF). The payload is text: "model=FLEX-6700 serial=... nickname=... callsign=... ip=192.168.1.50
 /// port=4992 version=... status=Available inuse_host=..." (spaces inside values sent as 0x7F). This is how SmartSDR
 /// lists radios. The port is shared (SO_REUSEADDR), so SmartSDR on the same PC still hears them too.
-#ifndef FLEXSKIM_DISCOVERY_H
-#define FLEXSKIM_DISCOVERY_H
+#ifndef OCTOSKIM_DISCOVERY_H
+#define OCTOSKIM_DISCOVERY_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -15,7 +15,7 @@
 
 #include "json.h"
 
-/// Starts listening in the background (no-op if already listening). FlexSkim listens only while it is stopped, so
+/// Starts listening in the background (no-op if already listening). OctoSkim listens only while it is stopped, so
 /// it never holds port 4992 while SmartSDR, DAX or CAT on the same PC may need it.
 void discovery_start(void);
 /// Stops listening (no-op if not listening). Radios already heard are kept.
@@ -33,4 +33,4 @@ void discovery_json(struct jbuf *j);
 /// true.
 bool discovery_single(char *ip, size_t ip_len, char *desc, size_t desc_len);
 
-#endif // FLEXSKIM_DISCOVERY_H
+#endif // OCTOSKIM_DISCOVERY_H

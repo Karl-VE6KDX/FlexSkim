@@ -76,10 +76,10 @@ function renderSchedTop() {
   b.disabled = !canControl || !manage;
   $("schedToggleTxt").textContent = on && manage ? "Schedule on" : "Schedule off";
   let st, sub = "";
-  if (!manage) { st = "The schedule needs FlexSkim to open its own slices"; sub = `Settings > Bands and slices: "Let FlexSkim open slices on the bands I pick".`; }
+  if (!manage) { st = "The schedule needs OctoSkim to open its own slices"; sub = `Settings > Bands and slices: "Let OctoSkim open slices on the bands I pick".`; }
   else if (!plans.length) { st = "No plans yet"; sub = "Make a plan or two, add when to switch between them, then turn the schedule on."; }
   else if (!on) {
-    st = "Off: FlexSkim keeps the bands it has" + (cfg.sched_plan && planMatchesCfg(plans.find(p => p.name === cfg.sched_plan) || { freqs: [] }) ? ` (plan ${cfg.sched_plan})` : "");
+    st = "Off: OctoSkim keeps the bands it has" + (cfg.sched_plan && planMatchesCfg(plans.find(p => p.name === cfg.sched_plan) || { freqs: [] }) ? ` (plan ${cfg.sched_plan})` : "");
     sub = schedText() ? "Turn it on to switch plans automatically." : `Add a change under "When to switch", then turn it on.`;
   } else {
     st = sc.due && sc.due !== sc.plan ? `Switching to ${sc.due} at the next even minute` : `Running plan ${sc.plan || sc.due || "?"}`;
@@ -174,7 +174,7 @@ function renderPlanList() {
 
 async function runPlan(i) {
   const p = plans[i], on = !!(cfg && cfg.sched_on);
-  let q = `Run plan "${p.name}" now?\n\nFlexSkim re-opens its slices on this plan's bands, so decoding pauses for a few seconds.`;
+  let q = `Run plan "${p.name}" now?\n\nOctoSkim re-opens its slices on this plan's bands, so decoding pauses for a few seconds.`;
   if (on) q += `\n\nThe schedule will be turned off, or it would switch back at the next even minute. Turn it on again when you want it.`;
   if (dirty) q += `\n\nUnsaved changes on the Settings page will be dropped.`;
   if (!confirm(q)) return;
@@ -238,7 +238,7 @@ $("schedToggle").addEventListener("click", async () => {
   cfg.sched_on = on;
   renderSchedAll();
   if (!(await saveSched())) { cfg.sched_on = !on; renderSchedAll(); return; }
-  toast(on ? "Schedule on: FlexSkim switches plans by itself" : "Schedule off: FlexSkim keeps the bands it has");
+  toast(on ? "Schedule on: OctoSkim switches plans by itself" : "Schedule off: OctoSkim keeps the bands it has");
 });
 
 /// The note at the top of Settings > Bands and slices when a plan put the bands there.
@@ -450,7 +450,7 @@ async function saveSettings() {
   const freqs = freqsFromForm();
   const aprsOn = $("aprs").checked;
   if (manage && !freqs.length && !cwPicked().length && !aprsOn && !(+$("aprs_hf").value)) { showSec("bands"); $("saveMsg").textContent = "Pick at least one band, or a CW skimmer band."; return false; }
-  if ($("standalone").checked && !manage) { showSec("bands"); $("saveMsg").textContent = "Run without SmartSDR needs \"Let FlexSkim open slices\"."; return false; }
+  if ($("standalone").checked && !manage) { showSec("bands"); $("saveMsg").textContent = "Run without SmartSDR needs \"Let OctoSkim open slices\"."; return false; }
   if (manage && !antCheck().ok) { $("saveMsg").textContent = `The ${radioName()} can listen on ${antCheck().scus} antenna(s) at once (${antCheck().used.join(", ")}). ` + (aprsOn ? `APRS needs ${$("aprs_ant").value} for itself, so put the HF bands on one antenna, or turn APRS off.` : "Use fewer different antennas."); return false; }
   if (manage) {
     // Slices and IQ streams each need a panadapter; bands in an IQ stream take no slice (0.20.0).
