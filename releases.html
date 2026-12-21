@@ -34,7 +34,19 @@
 <b>Octo<span>Skim</span></b></a><nav><a href="index.html">Home</a><a href="download.html">Download</a><a href="guide.html">User Guide</a><a href="releases.html" class=on>Release Notes</a><a href="support.html">Support</a><a href="about.html">About</a></nav></div></header>
 <main class="wrap">
 <h1>Release notes</h1><p class="lead">What changed in each version. Downloads are on
-<a href="https://github.com/Karl-VE6KDX/OctoSkim/releases">GitHub Releases</a>.</p><div class="rel"><h2>0.32.0 (2026-12-19): FlexSkim is now OctoSkim</h2>
+<a href="https://github.com/Karl-VE6KDX/OctoSkim/releases">GitHub Releases</a>.</p><div class="rel"><h2>0.33.0 (2026-12-21): Antenna Genius</h2>
+<ul><li>
+<b>Antenna Genius control</b> (Settings &gt; Radio, off by default). OctoSkim sets the band of each 4O3A Antenna Genius port it uses to the bands it skims. One band on a radio input: the Antenna Genius picks its own antenna for it. Several bands on one input: OctoSkim picks the antenna whose RX bands cover the most of them, skipping antennas the other port is using. It never changes the TX antenna and leaves a port alone while it transmits.
+</li><li>
+Which port belongs to which radio input comes from the Antenna Genius&#x27;s own Flex binding (SO2R: port A = ANT1, port B = ANT2). A 6400/8400 uses only its own port; two radios on one Antenna Genius each run their own OctoSkim and each takes only its own port. For an Antenna Genius without Flex binding, pick ANT1/ANT2 per port in Settings.
+</li><li>
+A port goes back to the band source it had (usually following the radio) when a SmartSDR slice uses the same input, when OctoSkim stops or closes, or when the setting is turned off. After a crash it is handed back on the next start.
+</li><li>
+The Antenna Genius is found on the network by itself, or you can type its address. Status page: an Antenna Genius card with each port&#x27;s band, antennas and why.
+</li><li>
+Settings &gt; Bands: the panadapter count now names every IQ stream, including CW-only ones (&quot;20 m CW&quot;), and says to untick a mode or a CW skimmer band when it&#x27;s over the radio&#x27;s limit.
+</li></ul>
+<h2>0.32.0 (2026-12-19): FlexSkim is now OctoSkim</h2>
 <ul><li>
 <b>New name: OctoSkim</b>, with a new logo: an octopus with eight arms, one for each slice or mode it listens to. FlexRadio asks developers not to use &quot;Flex&quot; in product names, so the program was renamed before more people start using it. Nothing else changes in how it works.
 </li><li>
@@ -930,7 +942,7 @@ WSPRnet upload; one log line per decode; fix for decodes with an unresolved (has
 Headless SmartSDR API client: DAX audio from every slice of one station, wsprd decoder, spots on the panadapter.
 </li></ul></div>
 </main>
-<footer><div class="wrap">OctoSkim 0.32.0 · Designed and tested by VE6KDX. Code written by Claude (Anthropic) using Claude Code · Free software under the
+<footer><div class="wrap">OctoSkim 0.33.0 · Designed and tested by VE6KDX. Code written by Claude (Anthropic) using Claude Code · Free software under the
 <a href="https://github.com/Karl-VE6KDX/OctoSkim/blob/main/LICENSE">GNU GPL v3</a> · <a href="https://github.com/Karl-VE6KDX/OctoSkim">Source on GitHub</a><br>
 OctoSkim is not affiliated with or endorsed by FlexRadio. FlexRadio, SmartSDR and FLEX-6000/8000 are trademarks of their owners.</div></footer>
 </body></html>
