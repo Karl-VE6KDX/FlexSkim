@@ -75,11 +75,11 @@ function updateBandCount() {
   const mix = MODES.filter(m => byMode[m]).map(m => `${byMode[m]} ${m}`).concat(lfNames).join(", ");
   const n = pl.slices.length;
   let t = `${n} slice${n === 1 ? "" : "s"}${mix ? ` (${mix})` : ""}`;
-  const dig = pl.iq.filter(p => p.modes.length);
-  if (pl.iq.length) t += ` + ${pl.iq.length} IQ stream${pl.iq.length === 1 ? "" : "s"}` + (dig.length ? ` (${dig.map(p => `${p.band} m ${p.modes.join("+")}${p.cw ? "+CW" : ""}`).join(", ")})` : "");
+  // name every IQ stream, CW-only ones too: they come from the CW skimmer section (8600M tester, 21-Dec)
+  if (pl.iq.length) t += ` + ${pl.iq.length} IQ stream${pl.iq.length === 1 ? "" : "s"} (${pl.iq.map(p => `${p.band} m ${[...p.modes, p.cw ? "CW" : ""].filter(Boolean).join("+")}`).join(", ")})`;
   t += ` = ${pl.pans} of ${MAX_PANS} panadapters` + (cfg && cfg.radio_model ? ` (${cfg.radio_model})` : "");
   const over = n > MAX_SLICES || pl.pans > MAX_PANS;
-  if (over) t += `. Too many: the radio has ${MAX_PANS} panadapters (one per slice, one per IQ stream); the last bands won't open.`;
+  if (over) t += `. Too many: the radio has ${MAX_PANS} panadapters (one per slice, one per IQ stream); the last bands won't open. Untick a mode here${pl.iq.some(p => p.cw) ? " or a band under CW skimmer" : ""}.`;
   $("bandCount").textContent = t;
   const ac = antCheck();
   if (ac.used.length) $("bandCount").textContent += ` · Antennas: ${ac.used.join(", ")} (${ac.used.length} of ${ac.scus} receiver${ac.scus === 1 ? "" : "s"})`;
@@ -247,6 +247,8 @@ async function loadConfig() {
     $("igate_server").value = cfg.igate_server || "rotate.aprs2.net:14580"; $("igate_beacon").checked = cfg.igate_beacon !== false;
     $("igate_comment").value = cfg.igate_comment || "";
     $("position").value = cfg.position || "";
+    $("ag").checked = !!cfg.ag; $("ag_host").value = cfg.ag_host || "";
+    { const m = cfg.ag_map || ""; $("agA").value = (m.match(/A=(ANT\d)/) || [])[1] || ""; $("agB").value = (m.match(/B=(ANT\d)/) || [])[1] || ""; }
   }
   (cfg.manage_slices ? $("mManage") : $("mExisting")).checked = true;
   $("antenna").innerHTML = antOptions(cfg.antenna);

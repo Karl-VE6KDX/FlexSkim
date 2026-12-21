@@ -357,6 +357,19 @@ int config_set(struct config *c, const char *key, const char *v) {
             if (!isalnum((unsigned char) *q) && *q != '.' && *q != ':' && *q != '-') return -1;
         return snprintf(c->igate_server, sizeof(c->igate_server), "%s", v), 0;
     }
+    if (!strcmp(key, "ag")) return c->ag = parse_bool(v), 0;
+    if (!strcmp(key, "ag_host")) {
+        if (strlen(v) >= sizeof(c->ag_host)) return -1;
+        for (const char *q = v; *q; ++q)
+            if (!isalnum((unsigned char) *q) && *q != '.' && *q != ':' && *q != '-') return -1;
+        return snprintf(c->ag_host, sizeof(c->ag_host), "%s", v), 0;
+    }
+    if (!strcmp(key, "ag_map")) {
+        if (strlen(v) >= sizeof(c->ag_map)) return -1;
+        for (const char *q = v; *q; ++q)
+            if (!isalnum((unsigned char) *q) && *q != '=' && *q != ',') return -1;
+        return snprintf(c->ag_map, sizeof(c->ag_map), "%s", v), 0;
+    }
     if (!strcmp(key, "position")) {
         double la, lo;
         if (strlen(v) >= sizeof(c->position) || (v[0] && parse_latlon(v, &la, &lo) != 0)) return -1;
@@ -634,6 +647,7 @@ int config_save(const struct config *c, const char *path) {
     fprintf(f, "aprs=%d\naprs_mhz=%.4f\naprs_ant=%s\nigate=%d\nigate_call=%s\nigate_server=%s\nigate_beacon=%d\nigate_comment=%s\nposition=%s\n",
             c->aprs, c->aprs_mhz, c->aprs_ant, c->igate, c->igate_call, c->igate_server, c->igate_beacon, c->igate_comment,
             c->position);
+    fprintf(f, "ag=%d\nag_host=%s\nag_map=%s\n", c->ag, c->ag_host, c->ag_map);
     fprintf(f, "wspr_deep=%d\nwspr60=%s\nlf630=%s\nlf2200=%s\n", c->wspr_deep, c->wspr60, c->lf630, c->lf2200);
     fprintf(f, "ftx=%d\n", c->ftx);
     fprintf(f, "psk=%d\ntelnet_port=%d\nwsjtx_udp=%s\n", c->psk, c->telnet_port, c->wsjtx_udp);
@@ -698,6 +712,9 @@ int config_to_json(const struct config *c, char *out, size_t len) {
     jbuf_kv_bool(&j, "igate_beacon", c->igate_beacon);
     jbuf_kv_str(&j, "igate_comment", c->igate_comment);
     jbuf_kv_str(&j, "position", c->position);
+    jbuf_kv_bool(&j, "ag", c->ag);
+    jbuf_kv_str(&j, "ag_host", c->ag_host);
+    jbuf_kv_str(&j, "ag_map", c->ag_map);
     jbuf_kv_bool(&j, "scp", c->scp);
     jbuf_kv_str(&j, "adif_path", c->adif_path);
     jbuf_kv_str(&j, "lotw_path", c->lotw_path);

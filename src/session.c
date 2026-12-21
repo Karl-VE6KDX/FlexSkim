@@ -40,6 +40,7 @@
 #include "platform.h"
 #include "radio_status.h"
 #include "discovery.h"
+#include "ag.h"
 #include "resample.h"
 #include "wf.h"
 #include "logring.h"
@@ -221,6 +222,48 @@ static bool info_value(const char *reply, const char *key, char *out, size_t len
     return false;
 }
 
+char g_radio_serial[48];
+
+/// What OctoSkim uses on each radio antenna input, for the Antenna Genius (AG thread, every couple of seconds).
+int ag_usage(struct ag_input *in, int max, char *serial, size_t serial_len) {
+    if (!atomic_load(&g.running)) return -1;
+    int n = 0;
+    pthread_mutex_lock(&g.disc_lock);
+    snprintf(serial, serial_len, "%s", g_radio_serial);
+    for (int pass = 0; pass < 2; ++pass)
+        for (int k = 0; k < (pass ? iq_count() : 16); ++k) {
+            const char *ant = NULL;
+            double mhz = 0;
+            bool ours = true;
+            if (!pass) {
+                const struct slice_info *s = &g.slices[k];
+                if (!s->seen || !s->in_use || !s->rxant[0]) continue;
+                ant = s->rxant, mhz = (double) s->dial_hz / 1e6;
+                ours = g.created[k] || atomic_load(&g.want_hz[k]) != 0;
+            } else {
+                const struct iq_stream *st = iq_get(k);
+                if (!st || !st->pan) continue;
+                for (int p = 0; p < 32; ++p)
+                    if (g.radio_pans[p].alive && g.radio_pans[p].id == st->pan && g.radio_pans[p].ant[0]) ant = g.radio_pans[p].ant;
+                mhz = st->centre_mhz;
+            }
+            if (!ant) continue;
+            int i = 0;
+            while (i < n && strcmp(in[i].input, ant)) i++;
+            if (i == n) {
+                if (n == max) continue;
+                memset(&in[n], 0, sizeof(in[n]));
+                snprintf(in[n].input, sizeof(in[n].input), "%s", ant);
+                n++;
+            }
+            if (!ours) in[i].foreign = true;
+            else if (in[i].n < AG_MAX_FREQS && mhz > 0) in[i].mhz[in[i].n++] = mhz;
+        }
+    pthread_mutex_unlock(&g.disc_lock);
+    if (!serial[0]) discovery_serial(g.run_cfg.host, serial, serial_len);
+    return n;
+}
+
 /// Asks the radio for its model and slice count, keeps them in the settings, and logs them.
 static void learn_radio_model(void) {
     uint32_t code = 0;
@@ -229,6 +272,15 @@ static void learn_radio_model(void) {
     rs_set_group("info", msg, ',');
     char model[24] = "", nslice[8] = "";
     info_value(msg, "model", model, sizeof(model));
+    { // its serial number: the Antenna Genius binds its ports to it (0.33.0)
+        char ser[48] = "";
+        if (!info_value(msg, "chassis_serial", ser, sizeof(ser))) info_value(msg, "serial", ser, sizeof(ser));
+        if (ser[0]) {
+            pthread_mutex_lock(&g.disc_lock);
+            snprintf(g_radio_serial, sizeof(g_radio_serial), "%s", ser);
+            pthread_mutex_unlock(&g.disc_lock);
+        }
+    }
     if (!info_value(msg, "slice", nslice, sizeof(nslice))) info_value(msg, "slices", nslice, sizeof(nslice));
     int n = atoi(nslice);
     if (n <= 0 || n > 8) n = slices_for_model(model);

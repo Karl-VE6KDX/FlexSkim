@@ -151,7 +151,7 @@ async function pollStatus() {
     `<span style="color:var(--bad)">Recording failed: ${esc(rec.error)}</span>`}</div></div>` : "";
   // Four short columns (VE6KDX, 16-Dec): Radio | health + this PC | GPS + time and feeds | spots and log.
   const col = (...c) => `<div class="scol">${c.join("")}</div>`;
-  $("statusCards").innerHTML = radioCard + col(healthCard, pcCard) + col(gpsCard, timeCard) + spotsCard() + audioCard + iqCard;
+  $("statusCards").innerHTML = radioCard + col(healthCard, pcCard) + col(gpsCard, timeCard) + col(spotsCard(), agCard(st.ag)) + audioCard + iqCard;
   const groups = Object.entries(r).filter(([k, v]) => v && typeof v === "object" && !Array.isArray(v));
   const brk = k => String(k).replace(/([_.])/g, "$1\u200b"); // lets long names wrap at _ and .
   $("statusRaw").innerHTML = groups.map(([g, o]) => `<div class="card scard raw"><h4>${esc(g)}</h4>${kvList(Object.entries(o).map(([k, v]) => [brk(k), esc(v)]))}</div>`).join("")
@@ -179,3 +179,22 @@ async function pollDiscovery() {
 }
 
 
+
+/// Antenna Genius (0.33.0): one row per AG port, what OctoSkim set on it or why it left it alone.
+function agSrc(s) {
+  return ({FLEX: "follows the radio", AUTO: "follows its own band data", BCD: "follows BCD band data", P2P: "follows P2P band data", MANUAL: "manual"})[s] || s || "–";
+}
+
+function agCard(ag) {
+  if (!ag || !ag.on) return "";
+  const ok = /^connected/.test(ag.state || "");
+  const ports = (ag.ports || []).map(p => {
+    const now = [p.band && p.band !== "?" && p.band !== "None" ? p.band : "", p.rxant ? "RX " + p.rxant : "", p.txant && p.txant !== p.rxant ? "TX " + p.txant : ""].filter(Boolean).join(" · ");
+    const who = p.ours ? `<span style="color:var(--ok)">OctoSkim (${esc(p.input)})</span>` : `<span class="sub" style="margin:0">${esc(agSrc(p.source))}${p.bound ? " · bound to " + esc(p.bound) : ""}</span>`;
+    return [`Port ${esc(p.port)}`, `${who}${now ? `<div class="sub" style="margin:2px 0 0">${esc(now)}${p.tx ? " · <b>TX</b>" : ""}</div>` : ""}${p.why ? `<div class="sub" style="margin:2px 0 0">${esc(p.why)}</div>` : ""}`];
+  });
+  return `<div class="card scard"><h4>Antenna Genius</h4>${kvList([
+    ["Link", `<span class="dot ${ok ? "ok" : "warn"}" style="display:inline-block;margin-right:6px"></span>${esc(ag.state || "")}${ag.version ? `<div class="sub" style="margin:2px 0 0">firmware ${esc(ag.version)}</div>` : ""}`],
+    ...ports,
+  ])}</div>`;
+}

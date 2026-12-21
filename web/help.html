@@ -55,7 +55,7 @@
 <body>
 <header>
   <h1><span>Octo</span><span class="w2">Skim</span> Help</h1>
-  <span class="sub">Multi-slice WSPR skimmer for FlexRadio · version 0.32.0</span>
+  <span class="sub">Multi-slice WSPR skimmer for FlexRadio · version 0.33.0</span>
   <a class="back" href="/">Back to OctoSkim</a>
 </header>
 <div class="wrap">
@@ -108,10 +108,10 @@ and can upload them to <b>WSPRnet</b>. It replaces running one copy of WSJT-X pe
 
 <h2 id="install">2. Installing and first start</h2>
 <h3 id="install-win">Windows</h3>
-<p><b>With the installer (recommended):</b> run <code>OctoSkim-0.32.0-setup.exe</code>. It installs OctoSkim into <code>Program Files\OctoSkim</code>, adds it to the Start menu (and the desktop if you like), lets it through Windows Firewall on private networks, and can start OctoSkim each time you sign in. To update, run the next version's installer: it closes OctoSkim, replaces it and keeps your settings. Uninstall it from Windows Settings &gt; Apps like any program (your settings stay in <code>%APPDATA%\OctoSkim</code>).</p>
+<p><b>With the installer (recommended):</b> run <code>OctoSkim-0.33.0-setup.exe</code>. It installs OctoSkim into <code>Program Files\OctoSkim</code>, adds it to the Start menu (and the desktop if you like), lets it through Windows Firewall on private networks, and can start OctoSkim each time you sign in. To update, run the next version's installer: it closes OctoSkim, replaces it and keeps your settings. Uninstall it from Windows Settings &gt; Apps like any program (your settings stay in <code>%APPDATA%\OctoSkim</code>).</p>
 <p><b>Without the installer</b>, from the zip:</p>
 <ol class="steps">
-  <li>Unzip <code>OctoSkim-0.32.0-windows.zip</code> to a folder of your choice, for example <code>C:\OctoSkim</code>. Keep <code>OctoSkim.exe</code> and <code>libfftw3f-3.dll</code> together.</li>
+  <li>Unzip <code>OctoSkim-0.33.0-windows.zip</code> to a folder of your choice, for example <code>C:\OctoSkim</code>. Keep <code>OctoSkim.exe</code> and <code>libfftw3f-3.dll</code> together.</li>
   <li>Double-click <code>OctoSkim.exe</code>. A black console window opens (that is OctoSkim's log), and your web browser opens <code>http://localhost:8080/</code>.</li>
   <li>The first time, Windows may say <i>"Windows protected your PC"</i> because OctoSkim isn't signed. Click <b>More info</b>, then <b>Run anyway</b>.</li>
   <li>Windows Firewall may ask whether OctoSkim may use the network. Allow <b>Private networks</b>. OctoSkim needs this to hear the radio's audio and to serve the web page to other devices.</li>
@@ -121,7 +121,7 @@ and can upload them to <b>WSPRnet</b>. It replaces running one copy of WSJT-X pe
 <p>To stop OctoSkim, press <b>Stop</b> on the web page, or close the console window. Closing the window first tidies up the radio: it closes OctoSkim's slices and panadapters.</p>
 
 <h3 id="install-linux">Linux (for example Linux Mint or Raspberry Pi OS)</h3>
-<pre>tar xzf octoskim-0.32.0.tar.gz
+<pre>tar xzf octoskim-0.33.0.tar.gz
 cd octoskim
 sh install.sh</pre>
 <p><code>install.sh</code> installs the build tools it needs, builds OctoSkim, and installs it as a service that starts at boot. The web page is at <code>http://&lt;this-PC's-IP&gt;:8080/</code>.</p>
@@ -325,6 +325,8 @@ sh install.sh</pre>
   <li><b>Radio clock</b>: how far the radio's clock is from the PC's. OctoSkim times the audio by the PC clock, so this is information only. "not used" means the radio's time stamps couldn't be used, which is fine.</li>
   <li><b>PC clock</b> (Linux): whether the PC's clock is synchronised. <b>Dropped by PC</b> (Linux): audio packets the PC itself dropped since it started; should stay at or near 0.</li>
 </ul>
+<h3>Antenna Genius</h3>
+<p>Shown when Antenna Genius control is on: the link, and for each port who is in charge (OctoSkim, or the band source it follows), its band, RX and TX antennas, and why. See <a href="#ag">Antenna Genius</a>.</p>
 <h3>OctoSkim's slices</h3>
 <div class="tscroll"><table>
   <tr><th>Column</th><th>Meaning</th></tr>
@@ -347,6 +349,9 @@ sh install.sh</pre>
   <tr><td>Radio IP address</td><td>The radio's address, for example 192.168.1.50. Radios found on the network are listed underneath while OctoSkim is stopped.</td></tr>
   <tr><td>SmartSDR station</td><td>When following SmartSDR: the station name SmartSDR shows (usually the PC's name). Leave empty to follow the first one found.</td></tr>
   <tr><td>Run without SmartSDR</td><td>OctoSkim signs in to the radio as its own station called "OctoSkim", so SmartSDR and its PC can be off. When OctoSkim first starts it closes every slice on the radio; later restarts (Save, a plan switch, a reconnect) close only OctoSkim's own, so a slice you open in SmartSDR meanwhile stays. Its panadapters are kept tiny and slow, since nobody looks at them. See <a href="#modes">section 10</a>.</td></tr>
+  <tr><td>Antenna Genius</td><td>Lets OctoSkim choose antennas on a 4O3A Antenna Genius for the bands it skims. See <a href="#ag">Antenna Genius</a> in section 12.</td></tr>
+  <tr><td>Antenna Genius address</td><td>Leave empty and OctoSkim finds the Antenna Genius on the network. Otherwise type its address, for example 192.168.1.60.</td></tr>
+  <tr><td>Ports not bound to a radio</td><td>Only for an Antenna Genius whose ports aren't bound to a Flex radio in its own app: which radio input (ANT1 or ANT2) feeds port A and port B.</td></tr>
 </table></div>
 
 <h3 id="set-slices">Bands and slices</h3>
@@ -450,6 +455,11 @@ sh install.sh</pre>
 <p>The TX slice is chosen by band, whatever antenna the slice listens on. With both amplifier inputs on "TX Slice", both follow the same band.</p>
 <h3>Antennas</h3>
 <p>Separate receive antennas (for example loops on RX A and RX B) keep skimming independent of the amplifier's antenna switching. Each receiver (SCU) can only listen on one antenna at a time; OctoSkim checks this when you save.</p>
+<h3 id="ag">Antenna Genius (4O3A)</h3>
+<p>Tick <b>Antenna Genius</b> under Settings &gt; Radio and OctoSkim sets the band of each Antenna Genius port it uses to the band it skims there. With one band on a radio input, the Antenna Genius picks its own antenna for that band, as it does for SmartSDR. When the slices on one input are on several bands, OctoSkim picks the antenna whose receive bands cover the most of them (in the Antenna Genius app, tick an antenna's RX boxes for every band it hears well). OctoSkim never changes the TX antenna and leaves a port alone while it transmits.</p>
+<p><b>Which port is which</b> comes from the Antenna Genius app (Settings &gt; Flex): each port is bound to a radio and one of its inputs. In SO2R on a 6700 or 6600/8600, port A is ANT1 and port B is ANT2. A 6400 or 8400 has one receiver, so only its own port is used. Two radios on one Antenna Genius (for example two 6400s): run one OctoSkim for each radio; each uses only the port bound to its own radio, and the Antenna Genius never gives the same antenna to both.</p>
+<p><b>Giving the port back:</b> when a SmartSDR slice also uses that input, when OctoSkim stops or closes, or when you untick the setting, the port goes back to the band source it had before (usually following the radio). If the PC crashes, OctoSkim does this the next time it starts. The Status page has an Antenna Genius card that shows each port, its band and antennas, and why OctoSkim did what it did.</p>
+<p>The Antenna Genius must be on the same network: OctoSkim doesn't use its remote (password) connection.</p>
 <h3>DAX channels</h3>
 <p>OctoSkim gives each slice the DAX channel of its letter (A = DAX 1 ... H = DAX 8). If you change a channel in SmartSDR, OctoSkim puts it back. You don't need the Windows DAX program for OctoSkim.</p>
 <h3>Clock</h3>
@@ -480,10 +490,10 @@ sh install.sh</pre>
 </ul>
 
 <h2 id="about">15. About</h2>
-<p><b>OctoSkim 0.32.0</b>. Designed and tested by VE6KDX. Code written by Claude (Anthropic) using Claude Code. Licensed under the GPL-3.0.</p>
+<p><b>OctoSkim 0.33.0</b>. Designed and tested by VE6KDX. Code written by Claude (Anthropic) using Claude Code. Licensed under the GPL-3.0.</p>
 <p>The WSPR decoder is <i>wsprd</i> from WSJT-X 2.7.0 (identical in 3.0.1) by Joe Taylor K1JT, Steven Franke K9AN and the WSJT Development Group (GPL-3.0), with its Fortran OSD decoder translated to C. Uses the FFTW library. FT8/FT4 decoding uses ft8_lib by Kārlis Goba (MIT licence). The CW decoder uses the DeepCW Morse model by e04 (MIT licence) run with Microsoft ONNX Runtime (MIT licence). Known calls: Super Check Partial (supercheckpartial.com), downloaded by OctoSkim on your PC. FlexRadio, SmartSDR and DAX are trademarks of FlexRadio Systems. WSPRnet is run by its volunteers at wsprnet.org.</p>
 <p>The screenshots in this guide were taken with a test radio, so some values differ from a real station.</p>
-<footer>OctoSkim 0.32.0 · Designed and tested by VE6KDX. Code written by Claude (Anthropic) using Claude Code · GPL-3.0</footer>
+<footer>OctoSkim 0.33.0 · Designed and tested by VE6KDX. Code written by Claude (Anthropic) using Claude Code · GPL-3.0</footer>
 </main>
 </div>
 <script>if (location.protocol === "file:") document.querySelector("header a.back").style.display = "none";</script>

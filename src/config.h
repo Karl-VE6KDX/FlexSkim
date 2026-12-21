@@ -103,6 +103,9 @@ struct config {
     char igate_server[64]; ///< APRS-IS server host:port
     bool igate_beacon;     ///< send the iGate's own position (from the grid) every 30 minutes
     char igate_comment[48];///< comment on that position
+    bool ag;               ///< Antenna Genius: pick its antennas for OctoSkim's bands (0.33.0)
+    char ag_host[128];     ///< its address ("" = find it on the LAN)
+    char ag_map[64];       ///< ports without a Flex binding in the AG: "A=ANT1,B=ANT2" ("" = bound ports only)
     char position[48];     ///< exact station position (lat, lon) for the APRS map and iGate; "" = middle of the grid square
 };
 

@@ -49,6 +49,7 @@
 #include "spots.h"
 #include "spotlist.h"
 #include "cluster.h"
+#include "ag.h"
 #include "dxcc.h"
 #include "dxlog.h"
 #include <dirent.h>
@@ -338,6 +339,7 @@ void dx_start(const struct config *c) {
     d.n1mm_port = c->n1mm_port;
     dxlog_start(g_dir, &d);
     cluster_start(c->cluster, c->cluster_call[0] ? c->cluster_call : c->call, on_cluster_spot);
+    ag_start(c->ag, c->ag_host, c->ag_map, g_dir, ag_usage);
 }
 
 void apply_settings(const struct config *newcfg) {
@@ -397,6 +399,10 @@ void apply_settings(const struct config *newcfg) {
     memset(a.igate_server, 0, sizeof(a.igate_server)), memset(b.igate_server, 0, sizeof(b.igate_server));
     memset(a.igate_comment, 0, sizeof(a.igate_comment)), memset(b.igate_comment, 0, sizeof(b.igate_comment));
     memset(a.position, 0, sizeof(a.position)), memset(b.position, 0, sizeof(b.position));
+    // the Antenna Genius runs on its own too
+    a.ag = b.ag = false;
+    memset(a.ag_host, 0, sizeof(a.ag_host)), memset(b.ag_host, 0, sizeof(b.ag_host));
+    memset(a.ag_map, 0, sizeof(a.ag_map)), memset(b.ag_map, 0, sizeof(b.ag_map));
     if (!memcmp(&a, &b, sizeof(a))) return; // nothing that the radio session uses changed
     atomic_store(&g.restart, true);
 }
@@ -620,6 +626,7 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
         jbuf_init(&j, buf, cap);
         jbuf_raw(&j, "{");
         jbuf_kv_str(&j, "version", OCTOSKIM_VERSION);
+        ag_json(&j);
         if (n_active_streams() > 0) jbuf_kv_num(&j, "radio_clock_offset_s", atomic_load(&g.radio_clock_off_us) / 1e6, 3);
         {
             int worst = -1, mins = 0;
@@ -837,7 +844,7 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
     if (post && !strcmp(req->path, "/api/config")) {
         static const char *keys[] = {"host",   "station",       "slices", "first_dax", "gain",
                                      "decoders", "wspr_threads", "call",        "grid",   "upload",    "manage_slices",
-                                     "freqs",  "antenna",       "autostart", "keep_slice", "standalone", "ants", "stop_profile", "narrow_filter", "mute_slices", "slice_agc", "dsp_off", "wnb", "rfgain", "light_display", "pan_zoom_khz", "amp_mhz", "remote_control", "cw_bands", "iq_rate", "iq_auto", "scp", "ftx", "psk", "telnet_port", "wsjtx_udp", "plan1", "plan2", "plan3", "plan4", "plan5", "plan6", "plan7", "plan8", "sched_on", "sched", "sched_plan", "adif_path", "lotw_path", "n1mm_port", "cluster", "cluster_call", "cluster_pan", "spot_color", "log_detail", "save_wspr", "wspr_deep", "wspr60", "lf630", "lf2200", "aprs", "aprs_mhz", "aprs_ant", "aprs_hf", "igate", "igate_call", "igate_server", "igate_beacon", "igate_comment", "position"};
+                                     "freqs",  "antenna",       "autostart", "keep_slice", "standalone", "ants", "stop_profile", "narrow_filter", "mute_slices", "slice_agc", "dsp_off", "wnb", "rfgain", "light_display", "pan_zoom_khz", "amp_mhz", "remote_control", "cw_bands", "iq_rate", "iq_auto", "scp", "ftx", "psk", "telnet_port", "wsjtx_udp", "plan1", "plan2", "plan3", "plan4", "plan5", "plan6", "plan7", "plan8", "sched_on", "sched", "sched_plan", "adif_path", "lotw_path", "n1mm_port", "cluster", "cluster_call", "cluster_pan", "spot_color", "log_detail", "save_wspr", "wspr_deep", "wspr60", "lf630", "lf2200", "aprs", "aprs_mhz", "aprs_ant", "aprs_hf", "igate", "igate_call", "igate_server", "igate_beacon", "igate_comment", "position", "ag", "ag_host", "ag_map"};
         pthread_mutex_lock(&g.cfg_lock);
         struct config c = g.cfg;
         pthread_mutex_unlock(&g.cfg_lock);

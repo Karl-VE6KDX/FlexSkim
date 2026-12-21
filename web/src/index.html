@@ -336,6 +336,11 @@
           <div class="hint">The station name SmartSDR shows. Empty = the first one found.</div></div>
         <div class="row"><span></span><label class="chk"><input type="checkbox" id="standalone"> Run without SmartSDR (OctoSkim signs in as its own station, so the PC with SmartSDR can be off)</label></div>
         <div class="row"><span></span><div class="hint">Needs "Let OctoSkim open slices" (Bands and slices). OctoSkim's panadapters then belong to the "OctoSkim" station, and the radio closes them if this computer goes away.</div></div>
+        <div class="row" style="margin-top:14px"><span></span><label class="chk"><input type="checkbox" id="ag"> Antenna Genius: pick its antennas for the bands OctoSkim skims</label></div>
+        <div class="row"><label for="ag_host">Antenna Genius address</label><input id="ag_host" placeholder="found on the network" style="width:180px"></div>
+        <div class="row"><label>Ports not bound to a radio</label><div>Port A <select id="agA"><option value="">leave alone</option><option>ANT1</option><option>ANT2</option></select>
+          &nbsp; Port B <select id="agB"><option value="">leave alone</option><option>ANT1</option><option>ANT2</option></select></div></div>
+        <div class="row"><span></span><div class="hint">In the AG app's Flex settings each AG port is bound to a radio and one of its inputs (SO2R on a 6700 or 8600: port A = ANT1, port B = ANT2). OctoSkim uses the ports bound to this radio: it sets the band of its slices on that input, or, when they span several bands, an antenna that receives all of them. It never changes the TX antenna and leaves a port alone while it transmits. When a SmartSDR slice uses the same input, or OctoSkim stops, the port goes back to following the radio. Two radios on one AG: run an OctoSkim for each, each takes its own port. The ports setting is only for an AG without Flex binding.</div></div>
       </fieldset>
 
       <fieldset data-sec="bands">

@@ -4,6 +4,13 @@ The version is set once, in `CMakeLists.txt` (`project(octoskim VERSION x.y.z ..
 web page header, in WSPRnet's User-Agent (`OctoSkim-x.y.z`; the spot list's Version column gets `OctoSkim` + the middle number, e.g. `OctoSkim32`) and in the .deb package name. `octoskim --version` prints it.
 Bump the last number for fixes and the middle one for new features.
 
+## 0.33.0 (2026-12-21): Antenna Genius
+- **Antenna Genius control** (Settings > Radio, off by default). OctoSkim sets the band of each 4O3A Antenna Genius port it uses to the bands it skims. One band on a radio input: the Antenna Genius picks its own antenna for it. Several bands on one input: OctoSkim picks the antenna whose RX bands cover the most of them, skipping antennas the other port is using. It never changes the TX antenna and leaves a port alone while it transmits.
+- Which port belongs to which radio input comes from the Antenna Genius's own Flex binding (SO2R: port A = ANT1, port B = ANT2). A 6400/8400 uses only its own port; two radios on one Antenna Genius each run their own OctoSkim and each takes only its own port. For an Antenna Genius without Flex binding, pick ANT1/ANT2 per port in Settings.
+- A port goes back to the band source it had (usually following the radio) when a SmartSDR slice uses the same input, when OctoSkim stops or closes, or when the setting is turned off. After a crash it is handed back on the next start.
+- The Antenna Genius is found on the network by itself, or you can type its address. Status page: an Antenna Genius card with each port's band, antennas and why.
+- Settings > Bands: the panadapter count now names every IQ stream, including CW-only ones ("20 m CW"), and says to untick a mode or a CW skimmer band when it's over the radio's limit.
+
 ## 0.32.0 (2026-12-19): FlexSkim is now OctoSkim
 - **New name: OctoSkim**, with a new logo: an octopus with eight arms, one for each slice or mode it listens to. FlexRadio asks developers not to use "Flex" in product names, so the program was renamed before more people start using it. Nothing else changes in how it works.
 - **Your settings come with you.** On its first start OctoSkim copies the files in the old FlexSkim settings folder (`%APPDATA%\FlexSkim` on Windows, `~/.config/flexskim` on Linux) into its own folder (`%APPDATA%\OctoSkim`, `~/.config/octoskim`). The old folder is left as it was. Saved slot audio (sub-folders) is not copied.

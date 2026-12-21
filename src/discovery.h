@@ -33,4 +33,7 @@ void discovery_json(struct jbuf *j);
 /// true.
 bool discovery_single(char *ip, size_t ip_len, char *desc, size_t desc_len);
 
+/// Serial number of the radio at ip (heard earlier). Returns true if known.
+bool discovery_serial(const char *ip, char *out, size_t len);
+
 #endif // OCTOSKIM_DISCOVERY_H

@@ -175,3 +175,15 @@ bool discovery_single(char *ip, size_t ip_len, char *desc, size_t desc_len) {
     pthread_mutex_unlock(&lock);
     return found == 1;
 }
+
+bool discovery_serial(const char *ip, char *out, size_t len) {
+    bool ok = false;
+    pthread_mutex_lock(&lock);
+    for (int i = 0; i < MAX_RADIOS && !ok; ++i)
+        if (radios[i].serial[0] && ip && ip[0] && !strcmp(radios[i].ip, ip)) {
+            snprintf(out, len, "%s", radios[i].serial);
+            ok = true;
+        }
+    pthread_mutex_unlock(&lock);
+    return ok;
+}

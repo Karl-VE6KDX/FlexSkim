@@ -474,7 +474,8 @@ async function saveSettings() {
     lf630: lfToken("630m"), lf2200: lfToken("2200m"),
     aprs: aprsOn ? 1 : 0, aprs_mhz: $("aprs_mhz").value, aprs_hf: $("aprs_hf").value, aprs_ant: $("aprs_ant").value, igate: $("igate").checked ? 1 : 0,
     igate_call: $("igate_call").value.trim().toUpperCase(), igate_server: $("igate_server").value.trim() || "rotate.aprs2.net:14580",
-    igate_beacon: $("igate_beacon").checked ? 1 : 0, igate_comment: $("igate_comment").value.trim(), position: $("position").value.trim()
+    igate_beacon: $("igate_beacon").checked ? 1 : 0, igate_comment: $("igate_comment").value.trim(), position: $("position").value.trim(),
+    ag: $("ag").checked ? 1 : 0, ag_host: $("ag_host").value.trim(), ag_map: [["A", $("agA").value], ["B", $("agB").value]].filter(([, v]) => v).map(([p, v]) => p + "=" + v).join(",")
   });
   const r = await post("/api/config", p.toString());
   $("saveMsg").textContent = r.ok ? (r.warning || "Saved. Reconnecting with the new settings…") : (r.error || "Could not save");

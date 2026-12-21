@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /// Unit tests for the parts that don't need a radio: ring buffer, slot alignment, decimator, spot formatting.
 #undef NDEBUG // these are checks, keep them in Release builds
+#include "ag.h"
 #include <assert.h>
 #include <math.h>
 #include <stdint.h>
@@ -150,7 +151,31 @@ static void test_vita(void) {
     puts("vita49 ok");
 }
 
+static void test_ag(void) {
+    // Antenna Genius picker: bands 4=40m 6=20m 7=17m 8=15m, masks are bit per band id.
+    const struct ag_band b[] = {{4, "40m", 7.0, 7.3}, {6, "20m", 14.0, 14.35}, {7, "17m", 18.068, 18.168},
+                                {8, "15m", 21.0, 21.45}};
+    const struct ag_ant a[] = {{1, "Tribander", (1u << 6) | (1u << 8), 0},
+                               {2, "40m Yagi", 1u << 4, 0},
+                               {3, "Multi V", (1u << 6) | (1u << 7) | (1u << 8), 0}};
+    int band, ant;
+    char why[160];
+    const double one[] = {14.074};
+    assert(ag_pick(b, 4, a, 3, one, 1, 0, &band, &ant, why, sizeof(why)) && band == 6 && ant == 0); // AG picks
+    const double three[] = {14.074, 18.1, 21.074};
+    assert(ag_pick(b, 4, a, 3, three, 3, 0, &band, &ant, why, sizeof(why)) && band == 6 && ant == 3);
+    // Multi V busy on the other port: Tribander covers 2 of the 3
+    assert(ag_pick(b, 4, a, 3, three, 3, 1u << 3, &band, &ant, why, sizeof(why)) && ant == 1);
+    const double mixed[] = {7.05, 14.074};
+    assert(ag_pick(b, 4, a, 3, mixed, 2, 0, &band, &ant, why, sizeof(why)) && ant != 0);
+    assert(!strcmp(ag_field("port 1 auto=0 source=MANUAL band=6", "source"), "MANUAL"));
+    assert(!strcmp(ag_field("port 1 auto=0 source=MANUAL band=6", "band"), "6"));
+    assert(ag_field("port 1 auto=0", "rxant") == NULL);
+    puts("antenna genius ok");
+}
+
 int main(void) {
+    test_ag();
     test_vita();
     test_ring();
     test_slots();
