@@ -404,3 +404,21 @@
   .appop { font-size: 13px; line-height: 1.45; } .appop a { margin-left: 6px; }
   .leaflet-container { font: inherit; }
   @media (max-width: 900px) { .apgrid { grid-template-columns: 1fr; } .apmap { height: 55vh; } }
+
+/* Settings > Antenna Genius */
+.aglive { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 4px; }
+.aglive .agh { margin: 14px 0 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.aglink { font-size: 13px; display: flex; align-items: center; gap: 8px; }
+.aglink .dot { display: inline-block; }
+.agports { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.agport { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.agpn { font-weight: 600; margin-bottom: 6px; }
+.agours { color: var(--ok); font-weight: 600; }
+table.agt { border-collapse: collapse; font-size: 12.5px; width: 100%; }
+table.agt th, table.agt td { padding: 3px 4px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
+table.agt th:nth-child(2), table.agt td:nth-child(2), table.agt td:last-child, table.agt th:last-child { text-align: left; }
+table.agt th { color: var(--muted); font-weight: 500; }
+table.agt th.agsk { color: var(--accent); font-weight: 700; }
+table.agt td.agc { color: var(--text); background: rgba(80, 160, 255, .10); font-size: 10.5px; line-height: 1.15; }
+table.agt tr.agon td { box-shadow: inset 0 1px 0 var(--ok), inset 0 -1px 0 var(--ok); }
+table.agt tr.agon td:nth-child(2) { color: var(--ok); font-weight: 600; }

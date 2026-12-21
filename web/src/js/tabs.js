@@ -100,7 +100,7 @@ async function checkControl() {
   setInterval(() => { if (!$("tab-spots").classList.contains("hidden")) pollSpots(); }, 5000);
   setInterval(pollAlerts, 10000); pollAlerts();
   setInterval(() => { if (!$("tab-ft8").classList.contains("hidden") || !$("tab-ftbands").classList.contains("hidden")) pollFt(); }, 3000);
-  setInterval(() => { if (!$("tab-settings").classList.contains("hidden")) pollDiscovery(); }, 3000);
+  setInterval(() => { if (!$("tab-settings").classList.contains("hidden")) { pollDiscovery(); pollAgLive(); } }, 3000);
   setInterval(() => { if (!$("tab-decodes").classList.contains("hidden")) renderTable(); }, 30000);
   cxLoop();
 })();

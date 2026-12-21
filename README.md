@@ -49,15 +49,15 @@ were only tested against a simulated radio, so reports are welcome (Settings > A
 
 ## Install
 
-**Windows:** run `OctoSkim-<version>-setup.exe`. It installs into `Program Files\OctoSkim`, adds Start menu and
+**Windows:** from the [latest release](https://github.com/Karl-VE6KDX/OctoSkim/releases), unzip `OctoSkim-<version>-setup.zip` and run the `OctoSkim-<version>-setup.exe` inside. It installs into `Program Files\OctoSkim`, adds Start menu and
 desktop shortcuts, allows OctoSkim through Windows Firewall on private networks, and can start it at sign-in. Updates
 install the same way and keep your settings (`%APPDATA%\OctoSkim`). Or unzip `OctoSkim-<version>-windows.zip` into one
 fixed folder and double-click `OctoSkim.exe`. The web page opens at `http://localhost:8080`.
 
-**Linux** (Mint, Ubuntu, Debian, Raspberry Pi OS): unpack the source and run the installer.
+**Linux** (Mint, Ubuntu, Debian, Raspberry Pi OS): download **Source code (tar.gz)** from the release, unpack it and run the installer.
 
 ```sh
-tar xzf octoskim-<version>.tar.gz && cd octoskim && sh install.sh
+tar xzf OctoSkim-<version>.tar.gz && cd OctoSkim-<version> && sh install.sh
 ```
 
 It installs the build tools (gcc, gfortran, cmake, FFTW, libcurl), builds a `.deb` and installs it as a service that
