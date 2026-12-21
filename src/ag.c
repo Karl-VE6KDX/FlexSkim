@@ -395,6 +395,10 @@ static void evaluate(int fd) {
         if (ant) snprintf(cmd + k, sizeof(cmd) - (size_t) k, " rxant=%d", ant);
         send_cmd(fd, cmd);
         P->last_set = now;
+        // count it as done now, so the other port doesn't ask for the same antenna before the AG's status arrives
+        P->autom = 0, P->band = band;
+        snprintf(P->source, sizeof(P->source), "MANUAL");
+        if (ant) P->rxant = ant;
         fprintf(stderr, "[ag] port %c (%s): %s\n", 'A' + i, input, why);
     }
     pthread_mutex_unlock(&lock);

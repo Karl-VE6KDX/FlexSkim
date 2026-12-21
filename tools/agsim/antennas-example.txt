@@ -1,0 +1,12 @@
+# Antennas for the Antenna Genius simulator: one per line, up to 16.
+# name, RX bands, TX bands   (bands separated by spaces; leave TX empty for a receive-only antenna)
+# Bands: 2200m 630m 160m 80m 60m 40m 30m 20m 17m 15m 12m 10m 6m
+# Change these to match your own antennas, then drag this file onto agsim.exe (or run: agsim antennas.txt).
+Tribander, 20m 15m 10m, 20m 15m 10m
+40m Yagi, 40m, 40m
+Multiband Vertical, 40m 30m 20m 17m 15m 12m 10m, 40m 30m 20m 17m 15m 12m 10m
+80m Dipole, 80m 60m, 80m 60m
+Beverage, 160m 80m,
+160m Vertical, 160m 2200m 630m, 160m
+30m Dipole, 30m, 30m
+6m Yagi, 6m, 6m
