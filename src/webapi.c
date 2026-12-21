@@ -552,7 +552,7 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
                 if (*q == '"' || *q == '\\' || (unsigned char) *q < 0x20) *q = '?';
             snprintf(temp_json, sizeof(temp_json), "\"radio_temp\":{\"c\":%.1f,\"name\":\"%s\"}", temp_c, temp_name);
         }
-        char extra[2600];
+        char extra[3400];
         snprintf(extra, sizeof(extra),
                  "%s,\"version\":\"" OCTOSKIM_VERSION "\",\"profiles\":\"%s\",\"want_run\":%s,\"radio_model\":\"%s\",\"max_slices\":%d,"
                  "\"upload\":{\"enabled\":%s,\"available\":%s,\"sent\":%lu,\"failed\":%lu,\"queued\":%d}",
@@ -596,6 +596,32 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
                 const size_t l = strlen(extra);
                 snprintf(extra + l, sizeof(extra) - l, ",\"preamp\":{%s},\"preamp_range\":[%d,%d,%d]", atomic_load(&g.running) ? pg : "",
                          g.rfg_lo, g.rfg_hi, g.rfg_step > 0 ? g.rfg_step : 0);
+            }
+            { // the operator's own slices that OctoSkim leaves alone (0.34.1), for Status and the Console rail
+                char ys[700] = "";
+                const int nch = atomic_load(&g.nch);
+                pthread_mutex_lock(&g.disc_lock);
+                if (atomic_load(&g.running) && !g.run_cfg.standalone)
+                    for (int k = 0; k < 16; ++k) {
+                        const struct slice_info *si = &g.slices[k];
+                        if (!si->seen || !si->in_use || g.created[k] || !si->letter || k == g.aprs_idx) continue;
+                        if (g.gui_handle && si->client_handle && si->client_handle != g.gui_handle) continue;
+                        bool ours = false;
+                        for (int i = 0; i < nch && !ours; ++i) ours = g.ch[i].slice_idx == k;
+                        if (ours) continue;
+                        char md[16], an[16];
+                        snprintf(md, sizeof(md), "%s", si->mode);
+                        snprintf(an, sizeof(an), "%s", si->rxant);
+                        for (char *q = md; *q; ++q) if (*q == '"' || *q == '\\' || (unsigned char) *q < 0x20) *q = '?';
+                        for (char *q = an; *q; ++q) if (*q == '"' || *q == '\\' || (unsigned char) *q < 0x20) *q = '?';
+                        const size_t l = strlen(ys);
+                        snprintf(ys + l, sizeof(ys) - l, "%s{\"letter\":\"%c\",\"mhz\":%.6f,\"mode\":\"%s\",\"ant\":\"%s\",\"dax\":%d,\"tx\":%s,\"kept\":%s}",
+                                 l ? "," : "", si->letter, si->dial_hz / 1e6, md, an, si->dax, si->tx ? "true" : "false",
+                                 g.run_cfg.manage_slices && strchr(g.run_cfg.keep_slice, si->letter) ? "true" : "false");
+                    }
+                pthread_mutex_unlock(&g.disc_lock);
+                const size_t l = strlen(extra);
+                snprintf(extra + l, sizeof(extra) - l, ",\"yours\":[%s],\"keep_slice\":\"%s\"", ys, g.run_cfg.keep_slice);
             }
             const size_t el = strlen(extra);
             snprintf(extra + el, sizeof(extra) - el,

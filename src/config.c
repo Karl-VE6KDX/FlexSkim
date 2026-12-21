@@ -430,11 +430,21 @@ int config_set(struct config *c, const char *key, const char *v) {
             if (!isxdigit((unsigned char) *q) && *q != '-') return -1;
         return copy_str(c->gui_client_id, sizeof(c->gui_client_id), v);
     }
-    if (!strcmp(key, "keep_slice")) {
-        if (!v[0] || !strcasecmp(v, "none")) return c->keep_slice[0] = '\0', 0;
-        const char l = (char) toupper((unsigned char) v[0]);
-        if (v[1] || l < 'A' || l > 'H') return -1;
-        c->keep_slice[0] = l, c->keep_slice[1] = '\0';
+    if (!strcmp(key, "keep_slice")) { // letters of the slices kept for the operator, e.g. "AB" ("" / "none" = none)
+        char out[sizeof(c->keep_slice)] = "";
+        size_t n = 0;
+        if (strcasecmp(v, "none") != 0)
+            for (const char *q = v; *q; ++q) {
+                if (*q == ',' || *q == ' ') continue;
+                const char l = (char) toupper((unsigned char) *q);
+                if (l < 'A' || l > 'H') return -1;
+                if (!strchr(out, l) && n + 1 < sizeof(out)) out[n++] = l, out[n] = '\0';
+            }
+        // keep them in A..H order
+        size_t m = 0;
+        for (char l = 'A'; l <= 'H'; ++l)
+            if (strchr(out, l)) c->keep_slice[m++] = l;
+        c->keep_slice[m] = '\0';
         return 0;
     }
     if (!strncmp(key, "plan", 4) && isdigit((unsigned char) key[4]) && !key[5]) {

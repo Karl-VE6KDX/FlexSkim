@@ -122,6 +122,60 @@ static void mark_dax_taken(int ch, int slice_idx) {
     if (ch >= 1 && ch <= 8) dax_owner[ch] = slice_idx;
 }
 
+/// WSPR dial frequencies (MHz), all regions. 2200 m and 630 m are taken whole (WSPR, FST4W and FST4 move about).
+static const double wspr_dials[] = {1.8366, 3.5686, 5.2872, 5.3647, 7.0386, 10.1387, 14.0956,
+                                    18.1046, 21.0946, 24.9246, 28.1246, 50.293, 70.091, 144.489};
+
+/// "I tune the slices, OctoSkim listens": does OctoSkim decode this slice of the followed station? Only slices in
+/// DIGU or USB on a WSPR, FT8, FT4 or FST4 frequency, unless the operator listed letters under "Only these slices".
+/// Anything else (an SSB, CW or monitoring slice) is the operator's and left alone (0.34.1). Call with disc_lock held.
+static bool follow_wants(const struct slice_info *si, const struct config *cfg) {
+    if (!si->seen || !si->in_use || si->client_handle != g.gui_handle) return false;
+    if (cfg->slices[0]) return si->letter && strchr(cfg->slices, si->letter);
+    if (si->mode[0] && strcmp(si->mode, "DIGU") != 0 && strcmp(si->mode, "USB") != 0) return false;
+    const double mhz = si->dial_hz / 1e6;
+    if ((mhz >= 0.1357 && mhz <= 0.1378) || (mhz >= 0.472 && mhz <= 0.479)) return true;
+    for (size_t i = 0; i < sizeof(wspr_dials) / sizeof(wspr_dials[0]); ++i)
+        if (fabs(mhz - wspr_dials[i]) < 0.0005) return true;
+#ifdef HAVE_CW
+    if (ftx_mode_for_dial(mhz, NULL, 0)) return true;
+#endif
+    return false;
+}
+
+/// Following SmartSDR: has the set of slices OctoSkim should decode changed (opened, closed, retuned)?
+static bool follow_set_changed(const struct config *cfg) {
+    bool want[16] = {false}, have[16] = {false};
+    const int n = atomic_load(&g.nch);
+    for (int i = 0; i < n; ++i)
+        if (g.ch[i].slice_idx >= 0 && g.ch[i].slice_idx < 16) have[g.ch[i].slice_idx] = true;
+    pthread_mutex_lock(&g.disc_lock);
+    for (int k = 0; k < 16; ++k) want[k] = follow_wants(&g.slices[k], cfg);
+    bool moved_mode = false; // a slice retuned from one mode's frequency to another's (FT8 -> WSPR)
+#ifdef HAVE_CW
+    for (int i = 0; i < n && !moved_mode; ++i) {
+        const int k = g.ch[i].slice_idx;
+        if (k < 0 || k >= 16 || g.ch[i].aprs || !want[k]) continue;
+        moved_mode = ftx_mode_for_dial(g.slices[k].dial_hz / 1e6, NULL, 0) != g.ch[i].ftx_mode;
+    }
+#endif
+    pthread_mutex_unlock(&g.disc_lock);
+    return moved_mode || memcmp(want, have, sizeof(want)) != 0;
+}
+
+/// True when one of the slices kept for the operator uses DAX channel `ch` (never taken from them).
+static bool dax_held_by_kept(int ch) {
+    if (!g.run_cfg.manage_slices || g.run_cfg.standalone || !g.run_cfg.keep_slice[0]) return false;
+    bool held = false;
+    pthread_mutex_lock(&g.disc_lock);
+    for (int k = 0; k < 16 && !held; ++k) {
+        const struct slice_info *si = &g.slices[k];
+        held = si->seen && si->in_use && !g.created[k] && si->letter && strchr(g.run_cfg.keep_slice, si->letter) && si->dax == ch;
+    }
+    pthread_mutex_unlock(&g.disc_lock);
+    return held;
+}
+
 static int setup_channel(struct channel *c) {
     uint32_t code;
     char msg[256];
@@ -137,13 +191,23 @@ static int setup_channel(struct channel *c) {
         int holder = -1;
         for (int k = 0; k < 16; ++k)
             if (k != c->slice_idx && g.slices[k].seen && g.slices[k].in_use && g.slices[k].dax == want) holder = k;
+        // Never take it from a slice kept for the operator: their own DAX app may be listening on it.
+        const char hl = holder >= 0 ? g.slices[holder].letter : 0;
+        const bool holder_kept = holder >= 0 && !g.created[holder] && hl && strchr(g.run_cfg.keep_slice, hl) &&
+                                 g.run_cfg.manage_slices && !g.run_cfg.standalone;
         pthread_mutex_unlock(&g.disc_lock);
-        if (holder >= 0) {
+        if (holder_kept) {
+            fprintf(stderr, "[slice %c] DAX %d belongs to your slice %c, using another channel\n", c->letter, want, hl);
+            mark_dax_taken(want, holder);
+            if (c->dax_ch > 0 && dax_channel_taken(c->dax_ch, c->slice_idx)) c->dax_ch = 0;
+        } else if (holder >= 0) {
             flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "slice set %d dax=0", holder);
             fprintf(stderr, "[slice %c] took DAX %d from slice %d\n", c->letter, want, holder);
         }
-        const int rc = flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "slice set %d dax=%d", c->slice_idx, want);
-        if (rc == 0 && code == 0) {
+        const int rc = holder_kept ? -1 : flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "slice set %d dax=%d", c->slice_idx, want);
+        if (holder_kept) {
+            // keep the channel it has unless that one is taken too; otherwise pick a free one below
+        } else if (rc == 0 && code == 0) {
             c->dax_ch = want;
             just_set = true;
             mark_dax_taken(want, c->slice_idx);
@@ -160,7 +224,7 @@ static int setup_channel(struct channel *c) {
     if (c->dax_ch <= 0) {
         // Try free DAX channels (1..8) from first_dax on, skipping ones other slices already hold.
         for (int ch = g.run_cfg.first_dax; ch <= 8 && c->dax_ch <= 0; ++ch) {
-            if (dax_channel_taken(ch, c->slice_idx)) continue;
+            if (dax_channel_taken(ch, c->slice_idx) || dax_held_by_kept(ch)) continue;
             const int rc = flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "slice set %d dax=%d", c->slice_idx, ch);
             if (rc == 0 && code == 0) {
                 c->dax_ch = ch;
@@ -457,19 +521,20 @@ long long udp_rcvbuf_errors(void) {
 
 /// Closes open slices (and the panadapters they were on) so all receivers are free for OctoSkim's bands.
 /// keep: slice letter to leave open ('\0' = none). station_only: only the followed station's slices.
-static void clear_radio(char keep, bool station_only, const bool *only) {
+static void clear_radio(const char *keep, bool station_only, const bool *only) {
     uint32_t code;
     char msg[256];
-    int idxs[16], n = 0, np = 0;
-    uint32_t opans[16], keep_pan = 0;
+    int idxs[16], n = 0, np = 0, nkp = 0;
+    uint32_t opans[16], keep_pans[16];
+    if (!keep) keep = "";
     pthread_mutex_lock(&g.disc_lock);
     for (int k = 0; k < 16; ++k) {
         const struct slice_info *si = &g.slices[k];
         if (!si->seen || !si->in_use) continue;
         if (station_only && si->client_handle != g.gui_handle) continue;
         if (only && (!only[k] || !si->client_handle || si->client_handle != g.prev_handle)) continue;
-        if (keep && si->letter == keep) {
-            keep_pan = si->pan;
+        if (si->letter && strchr(keep, si->letter)) {
+            if (si->pan) keep_pans[nkp++] = si->pan;
             continue;
         }
         idxs[n++] = k;
@@ -479,7 +544,7 @@ static void clear_radio(char keep, bool station_only, const bool *only) {
     }
     pthread_mutex_unlock(&g.disc_lock);
     if (!n) return;
-    if (keep) fprintf(stderr, "[slices] closing %d slice(s) already open to free receivers (keeping slice %c)\n", n, keep);
+    if (keep[0]) fprintf(stderr, "[slices] closing %d slice(s) already open to free receivers (keeping your slice%s %s)\n", n, keep[1] ? "s" : "", keep);
     else fprintf(stderr, "[slices] closing %d slice(s) already open to free receivers\n", n);
     for (int k = 0; k < n; ++k) {
         const int rc = flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "slice remove %d", idxs[k]);
@@ -488,7 +553,9 @@ static void clear_radio(char keep, bool station_only, const bool *only) {
                     rc ? 0 : code, rc ? "" : msg);
     }
     for (int k = 0; k < np; ++k) {
-        if (opans[k] == keep_pan) continue;
+        bool kept = false;
+        for (int q = 0; q < nkp && !kept; ++q) kept = opans[k] == keep_pans[q];
+        if (kept) continue;
         const int rc = flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "display pan r 0x%08X", opans[k]);
         if (rc == 0 && code == 0) fprintf(stderr, "[pans] closed panadapter 0x%08X\n", opans[k]);
         else fprintf(stderr, "[pans] radio would not close panadapter 0x%08X (0x%08X %s)\n", opans[k], rc ? 0 : code, rc ? "" : msg);
@@ -1070,22 +1137,23 @@ static void teardown(void) {
         }
     // On Stop or exit (not on a settings restart), "close all but slice A": also close the station's other slices.
     const bool final = atomic_load(&g.quit) || !atomic_load(&g.want_run);
-    const char keep = (final && g.run_cfg.manage_slices && !g.run_cfg.standalone) ? g.run_cfg.keep_slice[0] : '\0';
+    const char *keep = (final && g.run_cfg.manage_slices && !g.run_cfg.standalone) ? g.run_cfg.keep_slice : "";
     bool remove[16] = {false};
-    uint32_t keep_pan = 0;
+    uint32_t keep_pans[16];
+    int nkp = 0;
     uint32_t other_pans[16];
     int nother = 0;
     pthread_mutex_lock(&g.disc_lock);
     for (int idx = 0; idx < 16; ++idx) {
         const struct slice_info *si = &g.slices[idx];
         const bool live = si->seen && si->in_use;
-        if (keep && live && si->letter == keep) {
-            keep_pan = si->pan;
+        if (keep[0] && live && si->letter && strchr(keep, si->letter) && !g.created[idx]) {
+            if (si->pan) keep_pans[nkp++] = si->pan;
             if (g.muted[idx]) flex_api_send(&g.api, "slice set %d audio_mute=0", idx); // the operator's slice again
             continue;
         }
         if (g.created[idx]) remove[idx] = true;
-        else if (keep && live && si->client_handle == g.gui_handle) {
+        else if (keep[0] && live && si->client_handle == g.gui_handle) {
             remove[idx] = true;
             if (si->pan) other_pans[nother++] = si->pan;
         }
@@ -1105,7 +1173,8 @@ static void teardown(void) {
     for (int i = 0; i < g.npans; ++i) pans[np++] = g.pans[i];
     for (int i = 0; i < nother; ++i) pans[np++] = other_pans[i];
     for (int i = 0; i < np; ++i) {
-        bool dup = pans[i] == keep_pan;
+        bool dup = false;
+        for (int q = 0; q < nkp && !dup; ++q) dup = pans[i] == keep_pans[q];
         for (int k = 0; k < i && !dup; ++k) dup = pans[k] == pans[i];
         if (dup) continue;
         uint32_t code = 0;
@@ -1337,7 +1406,7 @@ bool run_session(void) {
     if (cfg->standalone) {
         // Sign in as OctoSkim's own station, like SmartSDR or Maestro does. No Windows PC needed.
         if (!cfg->manage_slices) {
-            state_set_run(RS_ERROR, "\"Run without SmartSDR\" needs \"Let OctoSkim open slices\". Change it in Settings.");
+            state_set_run(RS_ERROR, "Settings > Radio: choose how OctoSkim uses the radio again (this mix of settings is not one of the three).");
             goto out;
         }
         // After two refusals with the saved station ID, ask for a fresh one (VE6KDX 13-Dec: the radio stopped answering
@@ -1394,8 +1463,8 @@ bool run_session(void) {
         // Only on OctoSkim's first start: close every slice on the radio (VE6KDX's rule). On a restart (Save, a plan
         // switch, a reconnect) close only what OctoSkim itself had open, so a SmartSDR slice opened meanwhile stays.
         static bool cleared_once;
-        if (!cleared_once) clear_radio('\0', false, NULL);
-        else clear_radio('\0', false, g.prev_created);
+        if (!cleared_once) clear_radio("", false, NULL);
+        else clear_radio("", false, g.prev_created);
         // The radio restores the station's last layout when OctoSkim signs in, including panadapters OctoSkim had open
         // for IQ streams (VE6KDX 14-Dec: 4 such pans came back after a power cycle and left no room for 2 of his IQ
         // bands). OctoSkim has opened nothing yet on this connection, so every panadapter of its own station goes.
@@ -1446,18 +1515,25 @@ bool run_session(void) {
         fprintf(stderr, g.saved_layout ? "[profile] saved your layout as \"%s\"\n"
                                        : "[profile] could not save your layout as \"%s\"\n", SAVED_LAYOUT);
     }
-    if (cfg->manage_slices) clear_radio(cfg->keep_slice[0], true, NULL);
+    if (cfg->manage_slices) clear_radio(cfg->keep_slice, true, NULL);
 
 slices_ready:
     close_orphan_iq_pans();
     plan_iq_bands();
     left_out[0] = 0;
+    // Slices kept for the operator ("Share the radio with me") keep their receivers and panadapters: plan around them.
+    const int nkeep = (cfg->manage_slices && !cfg->standalone) ? (int) strlen(cfg->keep_slice) : 0;
+    int budget = g.run_cfg.max_slices - nkeep;
+    if (budget < 1) budget = 1;
+    if (nkeep && g.run_cfg.max_slices > 0)
+        fprintf(stderr, "[slices] %d of %d receivers kept for you (slice%s %s); OctoSkim plans with %d\n", nkeep,
+                g.run_cfg.max_slices, nkeep > 1 ? "s" : "", cfg->keep_slice, budget);
     // Every slice and every IQ stream needs a panadapter, and the radio has as many panadapters as slices (2 on a
     // 6400/8400/AU-510, 4 on a 6600/8600/AU-520, 8 on a 6700). Slices come first; IQ streams get what is left.
     if (cfg->manage_slices && g.run_cfg.max_slices > 0) {
         const int want_sl = cfg->nfreqs + (cfg->aprs ? 1 : 0); // the APRS slice takes a slice and a panadapter too
-        const int slices = want_sl < g.run_cfg.max_slices ? want_sl : g.run_cfg.max_slices;
-        int room = g.run_cfg.max_slices - slices;
+        const int slices = want_sl < budget ? want_sl : budget;
+        int room = budget - slices;
         // A CW-only stream rides on the panadapter of a slice in the same band (setup_iq), so it needs no new one.
         int shared = 0;
         for (int k = 0; k < niqp; ++k) {
@@ -1476,9 +1552,9 @@ slices_ready:
                                        p->cw ? " CW" : "", p->w ? " WSPR" : "", p->f8 ? " FT8" : "", p->f4 ? " FT4" : "");
                 if (o >= sizeof(left_out)) break;
             }
-            fprintf(stderr, "[iq] the %s has %d panadapters (one per slice, one per IQ stream): %d slice(s) leave room "
+            fprintf(stderr, "[iq] the %s has %d panadapters free for OctoSkim (one per slice, one per IQ stream): %d slice(s) leave room "
                             "for %d IQ stream(s); left out: %s\n",
-                    g.run_cfg.radio_model[0] ? g.run_cfg.radio_model : "radio", g.run_cfg.max_slices, slices,
+                    g.run_cfg.radio_model[0] ? g.run_cfg.radio_model : "radio", budget, slices,
                     room < 0 ? 0 : room, left_out);
             niqp = room < 0 ? 0 : room;
         }
@@ -1496,11 +1572,11 @@ slices_ready:
             goto out;
         }
         uint32_t refused = 0;
-        const int hf_max = g.run_cfg.max_slices - (cfg->aprs && g.run_cfg.max_slices > 1 ? 1 : 0); // one kept for APRS
+        const int hf_max = budget - (cfg->aprs && budget > 1 ? 1 : 0); // one kept for APRS
         if (g.run_cfg.nfreqs > hf_max) {
-            fprintf(stderr, "[slices] the %s has %d slices%s; skimming the first %d of %d bands\n",
-                    g.run_cfg.radio_model[0] ? g.run_cfg.radio_model : "radio", g.run_cfg.max_slices,
-                    hf_max < g.run_cfg.max_slices ? " (one is for APRS)" : "", hf_max, g.run_cfg.nfreqs);
+            fprintf(stderr, "[slices] the %s has %d slices free for OctoSkim%s; skimming the first %d of %d bands\n",
+                    g.run_cfg.radio_model[0] ? g.run_cfg.radio_model : "radio", budget,
+                    hf_max < budget ? " (one is for APRS)" : "", hf_max, g.run_cfg.nfreqs);
             size_t o = strlen(left_out);
             for (int i = hf_max; i < g.run_cfg.nfreqs && o + 12 < sizeof(left_out); ++i)
                 o += (size_t) snprintf(left_out + o, sizeof(left_out) - o, "%s%.4f", o ? ", " : "", g.run_cfg.freqs[i]);
@@ -1538,8 +1614,7 @@ slices_ready:
             if (cfg->manage_slices) {
                 if (!g.created[idx]) continue;
             } else {
-                if (!si->seen || !si->in_use || si->client_handle != g.gui_handle) continue;
-                if (cfg->slices[0] && !strchr(cfg->slices, si->letter)) continue;
+                if (!follow_wants(si, cfg)) continue;
             }
             struct channel *c = &g.ch[n];
             memset(c, 0, sizeof(*c));
@@ -1673,7 +1748,7 @@ slices_ready:
                 goto out;
             }
             state_set_run(RS_ERROR,
-                          "No slices to skim on station \"%s\". Open slices in SmartSDR, or let OctoSkim open them.",
+                          "No slices to skim on station \"%s\". Open slices in SmartSDR, or choose another way under Settings > Radio.",
                           g.gui_station);
             goto out;
         }
@@ -1701,9 +1776,12 @@ slices_ready:
             int nsl = 0;
             for (int i = 0; i < n; ++i) nsl += g.ch[i].slice_idx >= 0;
             char lo[260] = "";
+            const int nk = (g.run_cfg.manage_slices && !g.run_cfg.standalone) ? (int) strlen(g.run_cfg.keep_slice) : 0;
+            char kp[48] = "";
+            if (nk) snprintf(kp, sizeof(kp), ", %s kept for you", g.run_cfg.keep_slice);
             if (left_out[0])
-                snprintf(lo, sizeof(lo), ". Left out, no room on the %s (%d slices/panadapters): %s",
-                         g.run_cfg.radio_model[0] ? g.run_cfg.radio_model : "radio", g.run_cfg.max_slices, left_out);
+                snprintf(lo, sizeof(lo), ". Left out, no room on the %s (%d slices/panadapters%s): %s",
+                         g.run_cfg.radio_model[0] ? g.run_cfg.radio_model : "radio", g.run_cfg.max_slices, kp, left_out);
             if (niqp)
                 state_set_run(RS_RUNNING, "Skimming %d slice%s and %d IQ stream%s%s", nsl, nsl == 1 ? "" : "s", niqp,
                               niqp == 1 ? "" : "s", lo);
@@ -1802,6 +1880,11 @@ slices_ready:
         sleep_ms(250);
         fix_moved_slices();
         if (tick % 20 == 10) fix_pan_gain();
+        if (!cfg->manage_slices && tick % 60 == 59 && follow_set_changed(cfg)) {
+            // The operator opened, closed or retuned a slice: set up again with the new set (0.34.1)
+            fprintf(stderr, "[slices] your slices changed in SmartSDR: setting up again\n");
+            atomic_store(&g.restart, true);
+        }
         if (tick % 240 == 239) { // once a minute: is all the audio arriving?
             const int n = atomic_load(&g.nch);
             uint64_t pk = 0;

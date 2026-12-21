@@ -335,8 +335,17 @@
           <div class="hint" id="found"></div></div>
         <div class="row"><label for="stationIn">SmartSDR station</label><input id="stationIn" name="station" placeholder="VE6KDX">
           <div class="hint">The station name SmartSDR shows. Empty = the first one found.</div></div>
-        <div class="row"><span></span><label class="chk"><input type="checkbox" id="standalone"> Run without SmartSDR (OctoSkim signs in as its own station, so the PC with SmartSDR can be off)</label></div>
-        <div class="row"><span></span><div class="hint">Needs "Let OctoSkim open slices" (Bands and slices). OctoSkim's panadapters then belong to the "OctoSkim" station, and the radio closes them if this computer goes away.</div></div>
+        <div class="row"><label style="align-self:flex-start;padding-top:2px">How OctoSkim uses the radio</label>
+          <div class="usemode">
+            <label class="chk"><input type="radio" name="usemode" value="own" id="uOwn"><span><b>OctoSkim runs the radio</b>
+              <span class="hint">SmartSDR can be off. OctoSkim signs in as its own station, opens a slice for each band you tick under Bands and slices, and closes them on Stop. The first Start closes every slice already open on the radio, so don't use the radio for anything else meanwhile.</span></span></label>
+            <label class="chk"><input type="radio" name="usemode" value="share" id="uShare"><span><b>Share the radio with me</b>
+              <span class="hint">You keep using SmartSDR. OctoSkim opens slices on the bands you tick, next to the slices you keep below for talking, listening or a digital program. OctoSkim never closes, retunes or takes the DAX channel of a kept slice, and leaves its receiver and panadapter free. Start and Stop close your other slices to make room.</span></span></label>
+            <div class="keeprow" id="keepRow"><span>Keep these slices for me:</span><span id="keepBox"></span><span class="hint" id="keepNote"></span></div>
+            <label class="chk"><input type="radio" name="usemode" value="listen" id="uListen"><span><b>I tune the slices, OctoSkim listens</b>
+              <span class="hint">You open and tune every slice in SmartSDR. OctoSkim decodes the ones in DIGU or USB on a WSPR, FT8 or FT4 frequency (it sets their DAX audio channel), leaves SSB, CW and other slices alone, and opens or closes nothing. Open, close or retune a slice and it follows within 15 seconds.</span></span></label>
+          </div></div>
+        <input type="checkbox" id="standalone" class="hidden" tabindex="-1" aria-hidden="true">
       </fieldset>
 
       <fieldset data-sec="ag">
@@ -352,10 +361,10 @@
       <fieldset data-sec="bands">
         <legend>Bands and slices</legend>
         <div class="plannote hidden" id="planNote"></div>
-        <div class="radio">
-          <label class="chk"><input type="radio" name="manage_slices" value="1" id="mManage"> Let OctoSkim open slices on the bands I pick</label>
-          <label class="chk"><input type="radio" name="manage_slices" value="0" id="mExisting"> Skim the slices I open in SmartSDR</label>
+        <div class="radio hidden">
+          <input type="radio" name="manage_slices" value="1" id="mManage"><input type="radio" name="manage_slices" value="0" id="mExisting">
         </div>
+        <p class="hint" id="useNote" style="margin:0 0 6px"></p>
         <div id="manageBox">
           <p class="hint" style="margin:10px 0 0">Tick WSPR, FT8 or FT4 on a band to skim it, in any mix. Each ticked mode is a slice (20 m WSPR and 20 m FT8 = two slices) unless the band uses an IQ stream. On 2200 m and 630 m, FST4W and FST4 (with their period in seconds) decode from the same slice as WSPR.</p>
           <label class="chk" style="margin-top:8px"><input type="checkbox" id="iq_auto"><span>IQ streams for busy bands: a band with two or more modes ticked uses one IQ stream instead of a slice per mode (marked <span class="iqtag">IQ</span>)</span></label>
@@ -381,8 +390,6 @@
           <div class="row"><label for="stop_profile">When stopping, load profile</label>
             <select id="stop_profile"></select></div>
           <div class="row"><span></span><div class="hint">Puts SmartSDR back to a saved layout when OctoSkim stops (only when following SmartSDR). "My layout from before OctoSkim started" is saved as "OctoSkim saved layout" on each Start.</div></div>
-          <div class="row"><label for="keep_slice">When stopping, keep</label>
-            <select id="keep_slice"><option value="A">Slice A only (close all others)</option><option value="">All my own slices (close only OctoSkim's)</option></select></div>
           <div class="row"><span></span><div class="hint">Each band opens on its own panadapter in DIGU when OctoSkim starts, and closes when it stops. <span id="sliceHint">The radio's slice count is read when OctoSkim connects.</span></div></div>
         </div>
         <div id="existingBox" class="hidden">

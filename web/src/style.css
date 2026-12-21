@@ -149,6 +149,18 @@
   .savebar.dirty #btnSave { animation: savepulse 1.6s ease-in-out infinite; }
   @keyframes savepulse { 50% { box-shadow: 0 0 0 6px rgba(80,160,255,.25); } }
   .radio { display: flex; gap: 18px; flex-wrap: wrap; }
+  .usemode { display: flex; flex-direction: column; gap: 10px; max-width: 640px; }
+  .usemode label.chk > span { display: flex; flex-direction: column; gap: 2px; }
+  .usemode label.chk .hint { margin: 0; }
+  .keeprow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -4px 0 2px 26px; }
+  .keeprow.hidden { display: none; }
+  #keepBox { display: inline-flex; gap: 4px; }
+  #keepBox label { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 26px; border: 1px solid var(--line, #3a4a5c); border-radius: 6px; cursor: pointer; font-weight: 600; user-select: none; }
+  #keepBox input { position: absolute; opacity: 0; pointer-events: none; }
+  #keepBox label:has(input:checked) { background: var(--accent, #2a9d8f); border-color: var(--accent, #2a9d8f); color: #fff; }
+  #keepBox label:focus-within { outline: 2px solid var(--accent, #2a9d8f); outline-offset: 1px; }
+  .yourSl { opacity: .55; cursor: default; }
+  .yourSl .cxFl { background: transparent !important; border: 1px dashed currentColor; }
   fieldset { min-width: 0; }
   .tscroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .cards > .card { min-width: 0; }

@@ -253,6 +253,13 @@ function cxRenderRail() {
         `<span class="cxR2"><span>${esc(q.modes || "starting")}</span><span>${q.rate_set / 1000} kHz</span></span></span></button>`;
     });
   }
+  const ys = (state && state.yours) || [];
+  if (ys.length) {
+    h += '<div class="cxRl" style="margin-top:6px">YOURS</div>';
+    for (const y of ys)
+      h += `<div class="cxSl yourSl" title="${y.kept ? "Kept for you" : "Your slice"}: OctoSkim leaves it alone"><span class="cxFl">${esc(y.letter)}</span><span class="cxSi"><span class="cxR1"><b>${esc(bandOf(+y.mhz) || "")}</b><span class="f">${(+y.mhz).toFixed(4)}</span><span class="cxMd">${esc(y.mode)}</span></span>` +
+        `<span class="cxR2"><span>${y.kept ? "kept for you" : "yours"}</span></span></span></div>`;
+  }
   $("cxRail").innerHTML = h;
 }
 $("cxRail").addEventListener("click", e => {

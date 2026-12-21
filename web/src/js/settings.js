@@ -77,9 +77,10 @@ function updateBandCount() {
   let t = `${n} slice${n === 1 ? "" : "s"}${mix ? ` (${mix})` : ""}`;
   // name every IQ stream, CW-only ones too: they come from the CW skimmer section (8600M tester, 21-Dec)
   if (pl.iq.length) t += ` + ${pl.iq.length} IQ stream${pl.iq.length === 1 ? "" : "s"} (${pl.iq.map(p => `${p.band} m ${[...p.modes, p.cw ? "CW" : ""].filter(Boolean).join("+")}`).join(", ")})`;
-  t += ` = ${pl.pans} of ${MAX_PANS} panadapters` + (cfg && cfg.radio_model ? ` (${cfg.radio_model})` : "");
+  const kept = keptLetters();
+  t += (kept ? ` = ${pl.pans} of the ${MAX_PANS} panadapters left for OctoSkim (${kept.split("").join(", ")} kept for you)` : ` = ${pl.pans} of ${MAX_PANS} panadapters`) + (kept ? "" : cfg && cfg.radio_model ? ` (${cfg.radio_model})` : "");
   const over = n > MAX_SLICES || pl.pans > MAX_PANS;
-  if (over) t += `. Too many: the radio has ${MAX_PANS} panadapters (one per slice, one per IQ stream); the last bands won't open. Untick a mode here${pl.iq.some(p => p.cw) ? " or a band under CW skimmer" : ""}.`;
+  if (over) t += `. Too many: ${kept ? "OctoSkim has" : "the radio has"} ${MAX_PANS} panadapters (one per slice, one per IQ stream); the last bands won't open. Untick a mode here${pl.iq.some(p => p.cw) ? " or a band under CW skimmer" : ""}.`;
   $("bandCount").textContent = t;
   const ac = antCheck();
   if (ac.used.length) $("bandCount").textContent += ` · Antennas: ${ac.used.join(", ")} (${ac.used.length} of ${ac.scus} receiver${ac.scus === 1 ? "" : "s"})`;
@@ -205,17 +206,44 @@ function renderBandGrid(selected, ants) {
   updateBandCount();
 }
 
+// "How OctoSkim uses the radio" (0.34.1): three plain choices over the older manage_slices + standalone settings.
+//   own = manage 1 + standalone 1, share = manage 1 + standalone 0 (+ kept slices), listen = manage 0.
+let RADIO_SLICES = 8;
+function useMode() { return $("uOwn").checked ? "own" : $("uListen").checked ? "listen" : "share"; }
+function keptLetters() { return useMode() === "share" ? [...document.querySelectorAll("#keepBox input:checked")].map(x => x.value).join("") : ""; }
+function renderKeepBox(letters) {
+  const n = Math.max(2, Math.min(8, RADIO_SLICES || 8));
+  const cur = letters !== undefined ? letters : keptLetters();
+  $("keepBox").innerHTML = "ABCDEFGH".slice(0, n).split("").map(l =>
+    `<label title="Keep slice ${l} for yourself"><input type="checkbox" value="${l}"${cur.includes(l) ? " checked" : ""}>${l}</label>`).join("");
+}
+function applyBudget() {
+  const k = keptLetters().length;
+  MAX_SLICES = MAX_PANS = Math.max(1, RADIO_SLICES - k);
+  const kl = keptLetters().split("").join(", ");
+  $("keepNote").textContent = k ? `${k} of ${RADIO_SLICES} receivers kept for you, ${MAX_SLICES} left for OctoSkim.` : "None: OctoSkim may use every receiver.";
+}
 function showMode() {
-  const manage = $("mManage").checked;
+  const m = useMode(), manage = m !== "listen";
+  $("mManage").checked = manage; $("mExisting").checked = !manage;
+  $("standalone").checked = m === "own";
+  $("keepRow").classList.toggle("hidden", m !== "share");
   $("manageBox").classList.toggle("hidden", !manage);
   $("existingBox").classList.toggle("hidden", manage);
+  const kl = keptLetters().split("").join(", ");
+  $("useNote").innerHTML = (m === "own" ? "<b>OctoSkim runs the radio</b>: it opens a slice for each band ticked here."
+    : m === "share" ? `<b>Share the radio with me</b>: OctoSkim opens a slice for each band ticked here${kl ? ` and leaves slice${kl.length > 1 ? "s" : ""} ${esc(kl)} to you` : ""}.`
+    : "<b>I tune the slices, OctoSkim listens</b>: open the slices in SmartSDR.") +
+    ` <a href="#settings/radio" data-sec="radio">Change under Radio</a>`;
+  applyBudget();
+  if (typeof updateBandCount === "function" && document.querySelector("#bandGrid .band")) updateBandCount();
 }
 
 async function loadConfig() {
   cfg = await (await fetch("/api/config")).json();
-  MAX_SLICES = MAX_PANS = cfg.max_slices || 8;
+  RADIO_SLICES = MAX_SLICES = MAX_PANS = cfg.max_slices || 8;
   $("sliceHint").textContent = cfg.radio_model
-    ? `The ${cfg.radio_model} has ${MAX_SLICES} slices and ${MAX_SLICES} panadapters in total, including any you have open.`
+    ? `The ${cfg.radio_model} has ${RADIO_SLICES} slices and ${RADIO_SLICES} panadapters in total, including any you keep for yourself.`
     : "The radio's slice count is read when OctoSkim first connects (8 until then).";
   $("host").value = cfg.host; $("stationIn").value = cfg.station; $("slices").value = cfg.slices;
   $("call").value = cfg.call; $("grid").value = cfg.grid; $("upload").checked = cfg.upload;
@@ -231,7 +259,7 @@ async function loadConfig() {
   $("adif_path").value = cfg.adif_path || ""; $("lotw_path").value = cfg.lotw_path || "";
   $("n1mm_on").checked = cfg.n1mm_port > 0; $("n1mm_port").value = cfg.n1mm_port > 0 ? cfg.n1mm_port : 12060;
   $("first_dax").value = cfg.first_dax; $("gain").value = cfg.gain; $("wspr_threads").value = String(cfg.wspr_threads || 0);
-  $("remote_control").checked = cfg.remote_control !== false; $("autostart").checked = cfg.autostart; $("antenna").value = cfg.antenna; $("keep_slice").value = cfg.keep_slice; $("standalone").checked = cfg.standalone; $("narrow_filter").checked = cfg.narrow_filter; $("mute_slices").checked = cfg.mute_slices !== false; $("slice_agc").value = cfg.slice_agc || "slow"; $("dsp_off").checked = cfg.dsp_off !== false; $("wnb").checked = !!cfg.wnb; renderRfgain(cfg.rfgain || ""); $("light_display").checked = cfg.light_display !== false; $("pan_zoom_khz").value = String(cfg.pan_zoom_khz ?? 3); $("cw_bands").value = cfg.cw_bands || ""; $("iq_rate").value = String(cfg.iq_rate || 192000); $("iq_auto").checked = cfg.iq_auto !== false; $("scp").checked = cfg.scp !== false; $("ftx").checked = cfg.ftx !== false;
+  $("remote_control").checked = cfg.remote_control !== false; $("autostart").checked = cfg.autostart; $("antenna").value = cfg.antenna; renderKeepBox(cfg.keep_slice || ""); $("standalone").checked = cfg.standalone; $("narrow_filter").checked = cfg.narrow_filter; $("mute_slices").checked = cfg.mute_slices !== false; $("slice_agc").value = cfg.slice_agc || "slow"; $("dsp_off").checked = cfg.dsp_off !== false; $("wnb").checked = !!cfg.wnb; renderRfgain(cfg.rfgain || ""); $("light_display").checked = cfg.light_display !== false; $("pan_zoom_khz").value = String(cfg.pan_zoom_khz ?? 3); $("cw_bands").value = cfg.cw_bands || ""; $("iq_rate").value = String(cfg.iq_rate || 192000); $("iq_auto").checked = cfg.iq_auto !== false; $("scp").checked = cfg.scp !== false; $("ftx").checked = cfg.ftx !== false;
   { // APRS (0.29.0)
     const ants = (cfg.ant_list ? cfg.ant_list.split(",") : ["ANT1", "ANT2", "RX_A", "RX_B", "XVTR"]).filter(Boolean);
     if (!ants.includes("XVTR")) ants.push("XVTR");
@@ -251,7 +279,7 @@ async function loadConfig() {
     $("ag").checked = !!cfg.ag; $("ag_host").value = cfg.ag_host || "";
     { const m = cfg.ag_map || ""; $("agA").value = (m.match(/A=(ANT\d)/) || [])[1] || ""; $("agB").value = (m.match(/B=(ANT\d)/) || [])[1] || ""; }
   }
-  (cfg.manage_slices ? $("mManage") : $("mExisting")).checked = true;
+  (!cfg.manage_slices ? $("uListen") : cfg.standalone ? $("uOwn") : $("uShare")).checked = true;
   $("antenna").innerHTML = antOptions(cfg.antenna);
   renderProfiles(cfg.stop_profile);
   $("amp_mhz").innerHTML = `<option value="0">No TX slice</option>`;

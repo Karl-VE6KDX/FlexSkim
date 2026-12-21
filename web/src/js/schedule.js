@@ -76,7 +76,7 @@ function renderSchedTop() {
   b.disabled = !canControl || !manage;
   $("schedToggleTxt").textContent = on && manage ? "Schedule on" : "Schedule off";
   let st, sub = "";
-  if (!manage) { st = "The schedule needs OctoSkim to open its own slices"; sub = `Settings > Bands and slices: "Let OctoSkim open slices on the bands I pick".`; }
+  if (!manage) { st = "The schedule needs OctoSkim to open its own slices"; sub = `Settings > Radio: "OctoSkim runs the radio" or "Share the radio with me".`; }
   else if (!plans.length) { st = "No plans yet"; sub = "Make a plan or two, add when to switch between them, then turn the schedule on."; }
   else if (!on) {
     st = "Off: OctoSkim keeps the bands it has" + (cfg.sched_plan && planMatchesCfg(plans.find(p => p.name === cfg.sched_plan) || { freqs: [] }) ? ` (plan ${cfg.sched_plan})` : "");
@@ -370,8 +370,9 @@ $("peSave").addEventListener("click", async () => {
 });
 
 
-$("mManage").addEventListener("change", showMode);
-$("mExisting").addEventListener("change", showMode);
+document.querySelectorAll('input[name="usemode"]').forEach(r => r.addEventListener("change", showMode));
+$("keepBox").addEventListener("change", showMode);
+$("useNote").addEventListener("click", e => { const a = e.target.closest("a[data-sec]"); if (a) { e.preventDefault(); showSec(a.dataset.sec); } });
 $("extra").addEventListener("input", updateBandCount);
 $("antenna").addEventListener("change", updateBandCount);
 
@@ -451,7 +452,6 @@ async function saveSettings() {
   const freqs = freqsFromForm();
   const aprsOn = $("aprs").checked;
   if (manage && !freqs.length && !cwPicked().length && !aprsOn && !(+$("aprs_hf").value)) { showSec("bands"); $("saveMsg").textContent = "Pick at least one band, or a CW skimmer band."; return false; }
-  if ($("standalone").checked && !manage) { showSec("bands"); $("saveMsg").textContent = "Run without SmartSDR needs \"Let OctoSkim open slices\"."; return false; }
   if (manage && !antCheck().ok) { $("saveMsg").textContent = `The ${radioName()} can listen on ${antCheck().scus} antenna(s) at once (${antCheck().used.join(", ")}). ` + (aprsOn ? `APRS needs ${$("aprs_ant").value} for itself, so put the HF bands on one antenna, or turn APRS off.` : "Use fewer different antennas."); return false; }
   if (manage) {
     // Slices and IQ streams each need a panadapter; bands in an IQ stream take no slice (0.20.0).
@@ -470,7 +470,7 @@ async function saveSettings() {
     spot_color: $("spot_color").checked ? 1 : 0, adif_path: $("adif_path").value.trim(), lotw_path: $("lotw_path").value.trim(),
     n1mm_port: $("n1mm_on").checked ? (+$("n1mm_port").value || 12060) : 0,
     first_dax: $("first_dax").value, gain: $("gain").value, wspr_threads: +$("wspr_threads").value,
-    autostart: $("autostart").checked ? 1 : 0, manage_slices: manage ? 1 : 0, antenna: $("antenna").value, keep_slice: $("keep_slice").value || "none", stop_profile: $("stop_profile").value, standalone: $("standalone").checked ? 1 : 0, narrow_filter: $("narrow_filter").checked ? 1 : 0, mute_slices: $("mute_slices").checked ? 1 : 0, slice_agc: $("slice_agc").value, dsp_off: $("dsp_off").checked ? 1 : 0, wnb: $("wnb").checked ? 1 : 0, rfgain: rfgainFromForm(), light_display: $("light_display").checked ? 1 : 0, pan_zoom_khz: +$("pan_zoom_khz").value, remote_control: $("remote_control").checked ? 1 : 0, amp_mhz: $("amp_mhz").value || "0", cw_bands: $("cw_bands").value.replace(/m/gi, "").replace(/\s+/g, ""), iq_rate: $("iq_rate").value, iq_auto: $("iq_auto").checked ? 1 : 0, scp: $("scp").checked ? 1 : 0, ftx: $("ftx").checked ? 1 : 0,
+    autostart: $("autostart").checked ? 1 : 0, manage_slices: manage ? 1 : 0, antenna: $("antenna").value, keep_slice: useMode() === "share" ? (keptLetters() || "none") : (cfg.keep_slice || "none"), stop_profile: $("stop_profile").value, standalone: $("standalone").checked ? 1 : 0, narrow_filter: $("narrow_filter").checked ? 1 : 0, mute_slices: $("mute_slices").checked ? 1 : 0, slice_agc: $("slice_agc").value, dsp_off: $("dsp_off").checked ? 1 : 0, wnb: $("wnb").checked ? 1 : 0, rfgain: rfgainFromForm(), light_display: $("light_display").checked ? 1 : 0, pan_zoom_khz: +$("pan_zoom_khz").value, remote_control: $("remote_control").checked ? 1 : 0, amp_mhz: $("amp_mhz").value || "0", cw_bands: $("cw_bands").value.replace(/m/gi, "").replace(/\s+/g, ""), iq_rate: $("iq_rate").value, iq_auto: $("iq_auto").checked ? 1 : 0, scp: $("scp").checked ? 1 : 0, ftx: $("ftx").checked ? 1 : 0,
     freqs: freqs.map(f => f.toFixed(6)).join(","), ants: antsFromForm().join(","),
     lf630: lfToken("630m"), lf2200: lfToken("2200m"),
     aprs: aprsOn ? 1 : 0, aprs_mhz: $("aprs_mhz").value, aprs_hf: $("aprs_hf").value, aprs_ant: $("aprs_ant").value, igate: $("igate").checked ? 1 : 0,

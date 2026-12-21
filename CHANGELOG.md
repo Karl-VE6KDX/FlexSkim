@@ -4,6 +4,12 @@ The version is set once, in `CMakeLists.txt` (`project(octoskim VERSION x.y.z ..
 web page header, in WSPRnet's User-Agent (`OctoSkim-x.y.z`; the spot list's Version column gets `OctoSkim` + the middle number, e.g. `OctoSkim32`) and in the .deb package name. `octoskim --version` prints it.
 Bump the last number for fixes and the middle one for new features.
 
+## 0.34.1 (2026-12-21): who runs the radio, and slices kept for you
+- **Settings > Radio > How OctoSkim uses the radio** replaces "Run without SmartSDR" and the two choices at the top of Bands and slices with three plain ones: **OctoSkim runs the radio** (SmartSDR can be off), **Share the radio with me** (OctoSkim opens its slices next to yours) and **I tune the slices, OctoSkim listens** (you open the slices; was "Skim the slices I open in SmartSDR"). Your settings carry over.
+- **Keep these slices for me** (with Share the radio with me): tick any of A to H for talking, monitoring or another program. OctoSkim never closes or retunes them, never takes their DAX channel, and plans its slices and IQ streams around their receivers and panadapters (a 6700 with A and B kept leaves 6 for OctoSkim). Replaces "When stopping, keep", which could keep only slice A. Bands and slices counts against what is left.
+- **I tune the slices, OctoSkim listens** now decodes only slices in DIGU or USB on a WSPR, FT8, FT4 or FST4 frequency (all of 2200 m and 630 m). An SSB, CW or monitoring slice is left alone, where before it was skimmed as WSPR and had its DAX channel changed. Open, close or retune a slice and OctoSkim follows within 15 seconds (before, only when no slice was skimmed). Letters under "Only these slices" still pick slices by hand.
+- Status has a **Your slices** card and the Console a **Yours** list: the slices OctoSkim sees but leaves alone.
+
 ## 0.34.0 (2026-12-21): WSJT-X's FT8 and FT4 decoders
 - **FT8 and FT4 are now decoded by WSJT-X 3.0.1's own decoders**, compiled into OctoSkim like the WSPR (0.24.0) and FST4 (0.26.0) ones. On 15 minutes of VE6KDX's 20 m FT8 audio, saved by WSJT-X, the old decoder (ft8_lib) found 7 messages and WSJT-X 20; OctoSkim now finds the same 20, message for message. On a busy 60 s 20 m IQ recording: FT8 153 decodes (was 71), FT4 48 (was 41).
 - As in WSJT-X: three passes with signal subtraction, OSD, a-priori (AP) decoding with your callsign, and "a7" decodes (a station's next message tried from what it sent the period before, kept per band). AP decodes WSJT-X marks with "?" are not reported.

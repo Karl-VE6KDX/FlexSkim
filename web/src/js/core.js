@@ -138,10 +138,11 @@ function setDot(id, cls) { $(id).className = "dot " + (cls || ""); }
 
 function renderHeader() {
   const s = state;
-  if (s.max_slices && cfg && (s.max_slices !== MAX_SLICES || s.radio_model !== cfg.radio_model)) {
-    MAX_SLICES = MAX_PANS = s.max_slices; cfg.radio_model = s.radio_model; cfg.max_slices = s.max_slices;
+  if (s.max_slices && cfg && (s.max_slices !== RADIO_SLICES || s.radio_model !== cfg.radio_model)) {
+    RADIO_SLICES = s.max_slices; cfg.radio_model = s.radio_model; cfg.max_slices = s.max_slices;
+    renderKeepBox(); applyBudget();
     updateBandCount();
-    $("sliceHint").textContent = `The ${radioName()} has ${MAX_SLICES} slices and ${MAX_SLICES} panadapters in total, including any you have open.`;
+    $("sliceHint").textContent = `The ${radioName()} has ${RADIO_SLICES} slices and ${RADIO_SLICES} panadapters in total, including any you keep for yourself.`;
   }
   if (s.version) { $("ver").textContent = "v" + s.version; $("verFoot").textContent = "v" + s.version; }
   if (s.profiles !== undefined && s.profiles !== profileList && cfg) { profileList = s.profiles; renderProfiles($("stop_profile").value); }
