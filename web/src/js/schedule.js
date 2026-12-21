@@ -466,7 +466,7 @@ async function saveSettings() {
     call: $("call").value.trim(), grid: $("grid").value.trim(), upload: $("upload").checked ? 1 : 0,
     psk: $("psk").checked ? 1 : 0, telnet_port: $("telnet_on").checked ? (+$("telnet_port").value || 7300) : 0,
     wsjtx_udp: $("wsjtx_on").checked ? ($("wsjtx_udp").value.trim() || "127.0.0.1:2237") : "",
-    cluster: [...document.querySelectorAll(".clHost")].map(el => el.value.trim()).filter(Boolean).join(","), log_detail: $("log_detail").checked ? 1 : 0, save_wspr: $("save_wspr").value, wspr_deep: +$("wspr_deep").value, wspr60: $("wspr60").value, cluster_call: $("cluster_call").value.trim().toUpperCase(), cluster_pan: $("cluster_pan").value,
+    cluster: [...document.querySelectorAll(".clHost")].map(el => el.value.trim()).filter(Boolean).join(","), log_detail: $("log_detail").checked ? 1 : 0, save_wspr: $("save_wspr").value, wspr_deep: +$("wspr_deep").value, ftx_depth: +$("ftx_depth").value, wspr60: $("wspr60").value, cluster_call: $("cluster_call").value.trim().toUpperCase(), cluster_pan: $("cluster_pan").value,
     spot_color: $("spot_color").checked ? 1 : 0, adif_path: $("adif_path").value.trim(), lotw_path: $("lotw_path").value.trim(),
     n1mm_port: $("n1mm_on").checked ? (+$("n1mm_port").value || 12060) : 0,
     first_dax: $("first_dax").value, gain: $("gain").value, wspr_threads: +$("wspr_threads").value,

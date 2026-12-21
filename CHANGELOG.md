@@ -4,6 +4,15 @@ The version is set once, in `CMakeLists.txt` (`project(octoskim VERSION x.y.z ..
 web page header, in WSPRnet's User-Agent (`OctoSkim-x.y.z`; the spot list's Version column gets `OctoSkim` + the middle number, e.g. `OctoSkim32`) and in the .deb package name. `octoskim --version` prints it.
 Bump the last number for fixes and the middle one for new features.
 
+## 0.34.0 (2026-12-21): WSJT-X's FT8 and FT4 decoders
+- **FT8 and FT4 are now decoded by WSJT-X 3.0.1's own decoders**, compiled into OctoSkim like the WSPR (0.24.0) and FST4 (0.26.0) ones. On 15 minutes of VE6KDX's 20 m FT8 audio, saved by WSJT-X, the old decoder (ft8_lib) found 7 messages and WSJT-X 20; OctoSkim now finds the same 20, message for message. On a busy 60 s 20 m IQ recording: FT8 153 decodes (was 71), FT4 48 (was 41).
+- As in WSJT-X: three passes with signal subtraction, OSD, a-priori (AP) decoding with your callsign, and "a7" decodes (a station's next message tried from what it sent the period before, kept per band). AP decodes WSJT-X marks with "?" are not reported.
+- **Settings > Advanced > FT8/FT4 decoding**: Deep (default), Normal or Fast, as WSJT-X's Decode menu. All bands share one decoder; a band whose cycle starts decoding late (many busy bands) is decoded at Normal or Fast for that cycle so OctoSkim keeps up. IQ bands queue their cycles for the decoder instead of dropping one while another band decodes.
+- **Following SmartSDR:** with no slices to skim, OctoSkim keeps looking for them (every 15 s, then less often) instead of stopping. Slices you open after pressing Start are picked up without Stop and Start.
+- Slice cards and the Console say **"DAX audio 3"** (the slice's DAX audio channel), so it isn't mistaken for a DAX IQ channel.
+- Builds without a Fortran compiler still decode FT8/FT4 with ft8_lib.
+- Tests: three of VE6KDX's 20 m FT8 periods (checked against WSJT-X's decodes) and an FT4 simulation.
+
 ## 0.33.1 (2026-12-21): Antenna Genius page
 - **Settings > Antenna Genius**: its own page with the link, both ports (binding, who is in charge, bands OctoSkim skims there, band and RX/TX antennas now) and a grid of every antenna's RX/TX bands from the Antenna Genius, with the bands OctoSkim skims and the antennas in use highlighted. The Antenna Genius settings moved here from Radio.
 - Antenna Genius: two ports can no longer both feed the same radio input (port B is left alone with a note, and Settings won't pick the same input twice). Both ports get their antennas on the first try (port B sometimes asked for port A's antenna and retried 4 s later).

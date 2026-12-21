@@ -1082,6 +1082,7 @@ int main(int argc, char **argv) {
         snprintf(g_dir, sizeof(g_dir), "%s", dir);
         decoder_wspr_config(g.cfg.wspr_deep, dir);
         fst4_config(dir, g.cfg.call);
+        wsjtx_ftx_config(g.cfg.ftx_depth);
         if (g.cfg.log_detail) g.verbose = true;
         dxcc_init(dir);
         dx_start(&g.cfg);

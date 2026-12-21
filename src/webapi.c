@@ -359,6 +359,7 @@ void apply_settings(const struct config *newcfg) {
     dx_start(newcfg);
     g.verbose = cli_verbose || newcfg->log_detail;
     decoder_wspr_config(newcfg->wspr_deep, NULL);
+    wsjtx_ftx_config(newcfg->ftx_depth);
     fst4_config(NULL, newcfg->call);
     g.api.log_status = g.verbose;
     aprs_apply(newcfg);
@@ -379,6 +380,7 @@ void apply_settings(const struct config *newcfg) {
     a.log_detail = b.log_detail = false;
     memset(a.save_wspr, 0, sizeof(a.save_wspr)), memset(b.save_wspr, 0, sizeof(b.save_wspr));
     a.wspr_deep = b.wspr_deep = false;
+    a.ftx_depth = b.ftx_depth = 0;
     a.psk = b.psk = false;
     a.telnet_port = b.telnet_port = 0;
     a.wsjtx_udp[0] = b.wsjtx_udp[0] = 0;
@@ -844,7 +846,7 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
     if (post && !strcmp(req->path, "/api/config")) {
         static const char *keys[] = {"host",   "station",       "slices", "first_dax", "gain",
                                      "decoders", "wspr_threads", "call",        "grid",   "upload",    "manage_slices",
-                                     "freqs",  "antenna",       "autostart", "keep_slice", "standalone", "ants", "stop_profile", "narrow_filter", "mute_slices", "slice_agc", "dsp_off", "wnb", "rfgain", "light_display", "pan_zoom_khz", "amp_mhz", "remote_control", "cw_bands", "iq_rate", "iq_auto", "scp", "ftx", "psk", "telnet_port", "wsjtx_udp", "plan1", "plan2", "plan3", "plan4", "plan5", "plan6", "plan7", "plan8", "sched_on", "sched", "sched_plan", "adif_path", "lotw_path", "n1mm_port", "cluster", "cluster_call", "cluster_pan", "spot_color", "log_detail", "save_wspr", "wspr_deep", "wspr60", "lf630", "lf2200", "aprs", "aprs_mhz", "aprs_ant", "aprs_hf", "igate", "igate_call", "igate_server", "igate_beacon", "igate_comment", "position", "ag", "ag_host", "ag_map"};
+                                     "freqs",  "antenna",       "autostart", "keep_slice", "standalone", "ants", "stop_profile", "narrow_filter", "mute_slices", "slice_agc", "dsp_off", "wnb", "rfgain", "light_display", "pan_zoom_khz", "amp_mhz", "remote_control", "cw_bands", "iq_rate", "iq_auto", "scp", "ftx", "psk", "telnet_port", "wsjtx_udp", "plan1", "plan2", "plan3", "plan4", "plan5", "plan6", "plan7", "plan8", "sched_on", "sched", "sched_plan", "adif_path", "lotw_path", "n1mm_port", "cluster", "cluster_call", "cluster_pan", "spot_color", "log_detail", "save_wspr", "wspr_deep", "ftx_depth", "wspr60", "lf630", "lf2200", "aprs", "aprs_mhz", "aprs_ant", "aprs_hf", "igate", "igate_call", "igate_server", "igate_beacon", "igate_comment", "position", "ag", "ag_host", "ag_map"};
         pthread_mutex_lock(&g.cfg_lock);
         struct config c = g.cfg;
         pthread_mutex_unlock(&g.cfg_lock);

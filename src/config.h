@@ -89,6 +89,7 @@ struct config {
     bool spot_color;       ///< colour panadapter spots by DXCC need
     bool log_detail;       ///< detailed log for troubleshooting (every stream, command and radio message)
     bool wspr_deep;        ///< WSPR decoder depth: 1 = WSJT-X Deep (default), 0 = Normal
+    int ftx_depth;         ///< FT8/FT4 decoder depth (0.34.0): 3 Deep (default), 2 Normal, 1 Fast, as WSJT-X
     char wspr60[12];       ///< 60m WSPR dial: "" = by grid (Americas 5.3647, else 5.2872), or "5.2872" / "5.3647"
     char lf630[24];        ///< 630 m slice modes: "W" (WSPR, default), "FW120".."FW1800" (FST4W), "F60"/"F120"/"F300" (FST4), space separated
     char lf2200[24];       ///< same for 2200 m

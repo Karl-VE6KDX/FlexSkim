@@ -272,7 +272,7 @@ function cxRenderHead() {
     const s = sl.find(x => x.letter === ch.letter) || {};
     $("cxName").textContent = `Slice ${ch.letter} · ${bandOf(ch.dial_mhz)}`;
     $("cxFreq").textContent = ch.dial_mhz.toFixed(6).replace(/(\d{3})$/, " $1");
-    $("cxTag").textContent = [ch.mode, s.ant, s.dax ? "DAX " + s.dax : ""].filter(Boolean).join(" · ");
+    $("cxTag").textContent = [ch.mode, s.ant, s.dax ? "DAX audio " + s.dax : ""].filter(Boolean).join(" · ");
     if (ch.mode === "WSPR") {
       const cur = cxView.lo === undefined ? "300" : String(cxView.hi - cxView.lo);
       const lf = cxLfOf(ch);

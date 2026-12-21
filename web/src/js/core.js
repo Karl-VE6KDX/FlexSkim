@@ -333,7 +333,7 @@ function renderCards() {
     return `<div class="card cxc">
       ${cardTop({ letter: s.src ? "IQ" : s.letter, iq: !!s.src, band, mode: modeTag, mhz: s.dial_mhz, ok: !!s.audio, fill: s.last_fill ?? null,
         tot: `${calls} station${calls === 1 ? "" : "s"}`,
-        detail: [s.src ? esc(s.src) + " stream" : "DAX " + (s.dax || "-"), s.ant ? esc(s.ant.replace("_", " ")) : ""].filter(Boolean).join(" · ") })}
+        detail: [s.src ? esc(s.src) + " stream" : "DAX audio " + (s.dax || "-"), s.ant ? esc(s.ant.replace("_", " ")) : ""].filter(Boolean).join(" · ") })}
       <div class="spark" title="Decodes per cycle, last hour">${spark}</div>
       <div class="kv">
         <span>Last cycle</span><span>${s.last_slot ? hhmm(s.last_slot) + " · " + s.last_decodes + (s.last_decodes === 1 ? " decode" : " decodes") : "waiting"}</span>

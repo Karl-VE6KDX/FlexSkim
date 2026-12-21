@@ -225,6 +225,7 @@ async function loadConfig() {
   $("log_detail").checked = !!cfg.log_detail;
   $("save_wspr").value = cfg.save_wspr || "";
   $("wspr_deep").value = cfg.wspr_deep === false ? "0" : "1";
+  $("ftx_depth").value = String(cfg.ftx_depth || 3);
   $("cluster_call").value = cfg.cluster_call || ""; $("cluster_call").placeholder = cfg.call || "your callsign";
   $("cluster_pan").value = String(cfg.cluster_pan ?? 1); $("spot_color").checked = cfg.spot_color !== false;
   $("adif_path").value = cfg.adif_path || ""; $("lotw_path").value = cfg.lotw_path || "";

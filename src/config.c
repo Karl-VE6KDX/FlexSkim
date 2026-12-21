@@ -38,6 +38,7 @@ void config_defaults(struct config *c) {
     c->n1mm_port = 12060;
     c->cluster_pan = 1;
     c->wspr_deep = true;
+    c->ftx_depth = 3;
     c->spot_color = true;
     c->pan_zoom_khz = 3;
     c->iq_rate = 192000;
@@ -288,6 +289,11 @@ int config_set(struct config *c, const char *key, const char *v) {
     if (!strcmp(key, "spot_color")) return c->spot_color = parse_bool(v), 0;
     if (!strcmp(key, "log_detail")) return c->log_detail = parse_bool(v), 0;
     if (!strcmp(key, "wspr_deep")) return c->wspr_deep = parse_bool(v), 0;
+    if (!strcmp(key, "ftx_depth")) {
+        const int d = atoi(v);
+        if (d < 1 || d > 3) return -1;
+        return c->ftx_depth = d, 0;
+    }
     if (!strcmp(key, "lf630") || !strcmp(key, "lf2200")) {
         bool w;
         int a, b;
@@ -649,7 +655,7 @@ int config_save(const struct config *c, const char *path) {
             c->position);
     fprintf(f, "ag=%d\nag_host=%s\nag_map=%s\n", c->ag, c->ag_host, c->ag_map);
     fprintf(f, "wspr_deep=%d\nwspr60=%s\nlf630=%s\nlf2200=%s\n", c->wspr_deep, c->wspr60, c->lf630, c->lf2200);
-    fprintf(f, "ftx=%d\n", c->ftx);
+    fprintf(f, "ftx=%d\nftx_depth=%d\n", c->ftx, c->ftx_depth);
     fprintf(f, "psk=%d\ntelnet_port=%d\nwsjtx_udp=%s\n", c->psk, c->telnet_port, c->wsjtx_udp);
     fprintf(f, "pan_zoom_khz=%d\n", c->pan_zoom_khz);
     fprintf(f, "cw_bands=%s\niq_rate=%d\niq_auto=%d\n", c->cw_bands, c->iq_rate, c->iq_auto);
@@ -726,6 +732,7 @@ int config_to_json(const struct config *c, char *out, size_t len) {
     jbuf_kv_bool(&j, "log_detail", c->log_detail);
     jbuf_kv_str(&j, "save_wspr", c->save_wspr);
     jbuf_kv_bool(&j, "wspr_deep", c->wspr_deep);
+    jbuf_kv_int(&j, "ftx_depth", c->ftx_depth);
     jbuf_kv_str(&j, "wspr60", c->wspr60);
     jbuf_kv_str(&j, "lf630", c->lf630);
     jbuf_kv_str(&j, "lf2200", c->lf2200);

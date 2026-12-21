@@ -1662,6 +1662,16 @@ slices_ready:
         }
         atomic_store(&g.nch, n);
         if (n == 0 && niqp == 0) {
+            if (!cfg->manage_slices) {
+                // Following SmartSDR, the operator may simply not have opened the slices yet: look again (15 s, then
+                // backing off like any retry) instead of stopping (VE6KDX 21-Dec: slices B-D opened after Start were only found after Stop/Start).
+                state_set_run(RS_RECONNECTING,
+                              "No slices to skim on station \"%s\"%s%s. Open them in SmartSDR (DIGU or USB on a WSPR, FT8 "
+                              "or FT4 frequency); OctoSkim keeps looking for them.",
+                              g.gui_station, cfg->slices[0] ? " among slices " : "", cfg->slices);
+                retry = true;
+                goto out;
+            }
             state_set_run(RS_ERROR,
                           "No slices to skim on station \"%s\". Open slices in SmartSDR, or let OctoSkim open them.",
                           g.gui_station);
