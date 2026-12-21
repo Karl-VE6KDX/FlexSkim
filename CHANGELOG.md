@@ -4,7 +4,7 @@ The version is set once, in `CMakeLists.txt` (`project(octoskim VERSION x.y.z ..
 web page header, in WSPRnet's User-Agent (`OctoSkim-x.y.z`; the spot list's Version column gets `OctoSkim` + the middle number, e.g. `OctoSkim32`) and in the .deb package name. `octoskim --version` prints it.
 Bump the last number for fixes and the middle one for new features.
 
-## Next
+## 0.33.1 (2026-12-21): Antenna Genius page
 - **Settings > Antenna Genius**: its own page with the link, both ports (binding, who is in charge, bands OctoSkim skims there, band and RX/TX antennas now) and a grid of every antenna's RX/TX bands from the Antenna Genius, with the bands OctoSkim skims and the antennas in use highlighted. The Antenna Genius settings moved here from Radio.
 - Antenna Genius: two ports can no longer both feed the same radio input (port B is left alone with a note, and Settings won't pick the same input twice). Both ports get their antennas on the first try (port B sometimes asked for port A's antenna and retried 4 s later).
 - tools/agsim: an Antenna Genius simulator, for trying the feature without one.

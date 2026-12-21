@@ -79,6 +79,7 @@
   <a href="#status">8. Status page</a>
   <a href="#settings">9. Settings, one by one</a>
   <a class="sub" href="#set-radio">Radio</a>
+  <a class="sub" href="#set-ag">Antenna Genius</a>
   <a class="sub" href="#set-slices">Bands and slices</a>
   <a class="sub" href="#set-cw">CW skimmer</a>
   <a class="sub" href="#set-reporting">Reporting</a>
@@ -350,10 +351,17 @@ sh install.sh</pre>
   <tr><td>Radio IP address</td><td>The radio's address, for example 192.168.1.50. Radios found on the network are listed underneath while OctoSkim is stopped.</td></tr>
   <tr><td>SmartSDR station</td><td>When following SmartSDR: the station name SmartSDR shows (usually the PC's name). Leave empty to follow the first one found.</td></tr>
   <tr><td>Run without SmartSDR</td><td>OctoSkim signs in to the radio as its own station called "OctoSkim", so SmartSDR and its PC can be off. When OctoSkim first starts it closes every slice on the radio; later restarts (Save, a plan switch, a reconnect) close only OctoSkim's own, so a slice you open in SmartSDR meanwhile stays. Its panadapters are kept tiny and slow, since nobody looks at them. See <a href="#modes">section 10</a>.</td></tr>
-  <tr><td>Antenna Genius</td><td>Lets OctoSkim choose antennas on a 4O3A Antenna Genius for the bands it skims. See <a href="#ag">Antenna Genius</a> in section 12.</td></tr>
+</table></div>
+
+<h3 id="set-ag">Antenna Genius</h3>
+{{IMG:set_ag|Settings, Antenna Genius (with the simulator).}}
+<div class="tscroll"><table>
+  <tr><th>Setting</th><th>What it does</th></tr>
+  <tr><td>Antenna Genius</td><td>The tick box lets OctoSkim choose antennas on a 4O3A Antenna Genius for the bands it skims. See <a href="#ag">Antenna Genius</a> in section 12.</td></tr>
   <tr><td>Antenna Genius address</td><td>Leave empty and OctoSkim finds the Antenna Genius on the network. Otherwise type its address, for example 192.168.1.60.</td></tr>
   <tr><td>Ports not bound to a radio</td><td>Only for an Antenna Genius whose ports aren't bound to a Flex radio in its own app: which radio input (ANT1 or ANT2) feeds port A and port B.</td></tr>
 </table></div>
+<p>Under the settings the page shows what the Antenna Genius reports: the link, each port (what it is bound to, who is in charge, the bands OctoSkim skims there, and its band and RX/TX antennas right now), and every antenna with the bands it receives (RX) and transmits (TX) on. Bands OctoSkim skims are highlighted, and so are the antennas a port is using. Antennas and their bands are set up in the Antenna Genius's own app. Two ports can't feed the same radio input: if both point at one input, OctoSkim uses port A only.</p>
 
 <h3 id="set-slices">Bands and slices</h3>
 <div class="tscroll"><table>
@@ -457,9 +465,9 @@ sh install.sh</pre>
 <h3>Antennas</h3>
 <p>Separate receive antennas (for example loops on RX A and RX B) keep skimming independent of the amplifier's antenna switching. Each receiver (SCU) can only listen on one antenna at a time; OctoSkim checks this when you save.</p>
 <h3 id="ag">Antenna Genius (4O3A)</h3>
-<p>Tick <b>Antenna Genius</b> under Settings &gt; Radio and OctoSkim sets the band of each Antenna Genius port it uses to the band it skims there. With one band on a radio input, the Antenna Genius picks its own antenna for that band, as it does for SmartSDR. When the slices on one input are on several bands, OctoSkim picks the antenna whose receive bands cover the most of them (in the Antenna Genius app, tick an antenna's RX boxes for every band it hears well). OctoSkim never changes the TX antenna and leaves a port alone while it transmits.</p>
+<p>Tick the box under <a href="#set-ag">Settings &gt; Antenna Genius</a> and OctoSkim sets the band of each Antenna Genius port it uses to the band it skims there. With one band on a radio input, the Antenna Genius picks its own antenna for that band, as it does for SmartSDR. When the slices on one input are on several bands, OctoSkim picks the antenna whose receive bands cover the most of them (in the Antenna Genius app, tick an antenna's RX boxes for every band it hears well). OctoSkim never changes the TX antenna and leaves a port alone while it transmits.</p>
 <p><b>Which port is which</b> comes from the Antenna Genius app (Settings &gt; Flex): each port is bound to a radio and one of its inputs. In SO2R on a 6700 or 6600/8600, port A is ANT1 and port B is ANT2. A 6400 or 8400 has one receiver, so only its own port is used. Two radios on one Antenna Genius (for example two 6400s): run one OctoSkim for each radio; each uses only the port bound to its own radio, and the Antenna Genius never gives the same antenna to both.</p>
-<p><b>Giving the port back:</b> when a SmartSDR slice also uses that input, when OctoSkim stops or closes, or when you untick the setting, the port goes back to the band source it had before (usually following the radio). If the PC crashes, OctoSkim does this the next time it starts. The Status page has an Antenna Genius card that shows each port, its band and antennas, and why OctoSkim did what it did.</p>
+<p><b>Giving the port back:</b> when a SmartSDR slice also uses that input, when OctoSkim stops or closes, or when you untick the setting, the port goes back to the band source it had before (usually following the radio). If the PC crashes, OctoSkim does this the next time it starts. The Status page has an Antenna Genius card, and Settings &gt; Antenna Genius a full page, that show each port, its band and antennas, and why OctoSkim did what it did.</p>
 <p>The Antenna Genius must be on the same network: OctoSkim doesn't use its remote (password) connection.</p>
 <h3>DAX channels</h3>
 <p>OctoSkim gives each slice the DAX channel of its letter (A = DAX 1 ... H = DAX 8). If you change a channel in SmartSDR, OctoSkim puts it back. You don't need the Windows DAX program for OctoSkim.</p>
