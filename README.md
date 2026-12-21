@@ -38,7 +38,7 @@ Automatic tests decode real recordings on every build and check them against WSJ
 
 Also: a live **Console** with waterfalls drawn from OctoSkim's own audio, a **Spots** page with DX cluster/RBN feeds
 and DXCC "needed" colours from your N1MM or LoTW log, a **Schedule** that switches band plans by time or by
-sunrise/sunset, an **APRS** page (2 m and HF APRS on one map, stations and packets, optional receive-only iGate), WSJT-X-style UDP output, a status page with the radio's health, and a web page that works on a PC,
+sunrise/sunset, an **APRS** page (2 m and HF APRS on one map, stations and packets, optional receive-only iGate), optional **Antenna Genius** control (picks antennas for the bands it skims, never touches TX), WSJT-X-style UDP output, a status page with the radio's health, and a web page that works on a PC,
 iPad or iPhone, with times in UTC or local. The built-in **Help** page (also `HELP.html` in the Windows zip) explains every setting.
 
 ## Radios

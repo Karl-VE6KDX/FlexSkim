@@ -135,6 +135,7 @@ Network through RBN's Aggregator), without running a copy of WSJT-X for every sl
 <div class="card"><h3>DXCC needs and alerts</h3><p>Reads your N1MM or LoTW log, colours what you need, and alerts on new ones from your own decodes and the DX cluster.</p></div>
 <div class="card"><h3>Schedule</h3><p>Switch bands by time of day or by sunrise and sunset at your grid.</p></div>
 <div class="card"><h3>APRS on 2 m and HF</h3><p>1200 baud APRS on 2 m and 300 baud HF APRS (30 m and others) on one map: stations, tracks and packets, the farthest heard, and an optional receive-only iGate.</p></div>
+<div class="card"><h3>Antenna Genius</h3><p>With a 4O3A Antenna Genius, OctoSkim picks the receive antenna for the bands it skims on each radio input, and hands the port back when SmartSDR needs it. It never changes TX.</p></div>
 </div>
 <figure><img src="img/bands.png" alt="WSPR band cards"><figcaption>One card per band, with the last hour of activity.</figcaption></figure>
 <h2>Modes</h2>

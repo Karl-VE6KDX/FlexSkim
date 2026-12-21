@@ -66,6 +66,7 @@
 #include "spots.h"
 #include "spotlist.h"
 #include "cluster.h"
+#include "ag.h"
 #include "dxcc.h"
 #include "dxlog.h"
 #include <dirent.h>
@@ -1172,6 +1173,7 @@ int main(int argc, char **argv) {
     }
 
     fprintf(stderr, "Shutting down\n");
+    ag_stop(); // hand the Antenna Genius ports back to their own band source
     discovery_stop();
     httpd_stop();
     wsprnet_stop();
