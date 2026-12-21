@@ -4,6 +4,7 @@
 // like the WSPR audio). The band's thread waits for each 7.5 s slot to be complete, takes one FFT of the slot's IQ,
 // moves the 6 kHz above each mode's dial frequency down to 0 Hz and inverse-transforms it to 12 kHz real USB audio
 // (a brick-wall filter in the frequency domain), then runs ft8_lib on it: FT4 on every 7.5 s slot, FT8 on every 15 s.
+#include "prio.h"
 #include "ftx.h"
 
 #include <fftw3.h>
@@ -384,6 +385,7 @@ static struct ftx_band *q_busy; // the band being decoded now
 static bool q_started;
 
 static void *q_main(void *arg) {
+    decoder_thread_priority();
     (void) arg;
     pthread_mutex_lock(&q_lock);
     for (;;) {
@@ -506,6 +508,7 @@ static void slot_to_audio(struct ftx_band *b, struct ftx_mode *m, size_t Lfft, d
 }
 
 static void *band_main(void *arg) {
+    decoder_thread_priority();
     struct ftx_band *b = arg;
     const double T4 = 7.5;
     double next_t = 0; // PC time of the next 7.5 s chunk to decode (a multiple of 7.5 s)

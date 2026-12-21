@@ -23,6 +23,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "prio.h"
 #include "config.h"
 #ifdef HAVE_CW
 #include "cw.h"
@@ -210,6 +211,7 @@ static void lf_handle(struct lfjob *j, const struct fst4_result *res, int nres) 
 }
 
 void *fst4_main(void *arg) {
+    decoder_thread_priority();
     (void) arg;
     static struct fst4_result res[100];
     pthread_mutex_lock(&g.job_lock);
