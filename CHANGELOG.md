@@ -4,6 +4,11 @@ The version is set once, in `CMakeLists.txt` (`project(octoskim VERSION x.y.z ..
 web page header, in WSPRnet's User-Agent (`OctoSkim-x.y.z`; the spot list's Version column gets `OctoSkim` + the middle number, e.g. `OctoSkim32`) and in the .deb package name. `octoskim --version` prints it.
 Bump the last number for fixes and the middle one for new features.
 
+## Next
+- **Settings > Antenna Genius**: its own page with the link, both ports (binding, who is in charge, bands OctoSkim skims there, band and RX/TX antennas now) and a grid of every antenna's RX/TX bands from the Antenna Genius, with the bands OctoSkim skims and the antennas in use highlighted. The Antenna Genius settings moved here from Radio.
+- Antenna Genius: two ports can no longer both feed the same radio input (port B is left alone with a note, and Settings won't pick the same input twice). Both ports get their antennas on the first try (port B sometimes asked for port A's antenna and retried 4 s later).
+- tools/agsim: an Antenna Genius simulator, for trying the feature without one.
+
 ## 0.33.0 (2026-12-21): Antenna Genius
 - **Antenna Genius control** (Settings > Radio, off by default). OctoSkim sets the band of each 4O3A Antenna Genius port it uses to the bands it skims. One band on a radio input: the Antenna Genius picks its own antenna for it. Several bands on one input: OctoSkim picks the antenna whose RX bands cover the most of them, skipping antennas the other port is using. It never changes the TX antenna and leaves a port alone while it transmits.
 - Which port belongs to which radio input comes from the Antenna Genius's own Flex binding (SO2R: port A = ANT1, port B = ANT2). A 6400/8400 uses only its own port; two radios on one Antenna Genius each run their own OctoSkim and each takes only its own port. For an Antenna Genius without Flex binding, pick ANT1/ANT2 per port in Settings.

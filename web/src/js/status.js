@@ -198,3 +198,63 @@ function agCard(ag) {
     ...ports,
   ])}</div>`;
 }
+
+/// Settings > Antenna Genius: what the AG reported (ports, bindings, antennas per band). Read-only.
+async function pollAgLive() {
+  const box = $("agLive");
+  if (!box || box.closest("fieldset").classList.contains("hidden")) return;
+  let ag;
+  try { ag = (await (await fetch("/api/status")).json()).ag; } catch (e) { return; }
+  box.innerHTML = agLiveHtml(ag);
+}
+
+function agLiveHtml(ag) {
+  if (!ag || !ag.on) return `<p class="hint">Tick the box above and Save to connect to the Antenna Genius. Its ports and antennas then show here.</p>`;
+  const ok = /^connected/.test(ag.state || "");
+  const nm = s => esc(String(s || "").replace(/_/g, " "));
+  let h = `<h4 class="agh">Link</h4><div class="aglink"><span class="dot ${ok ? "ok" : "warn"}"></span>${esc(ag.state || "")}${ag.version ? ` · firmware ${esc(ag.version)}` : ""}</div>`;
+  if (!ok) return h;
+  const ports = ag.ports || [];
+  h += `<h4 class="agh">Ports</h4><div class="agports">`;
+  for (const p of ports) {
+    const bind = p.serial ? `${esc(p.bound)} of ${p.this_radio ? "this radio" : "radio " + esc(p.serial)}` : `not bound${p.input ? ` · OctoSkim uses it for ${esc(p.input)}` : ""}`;
+    const who = p.ours ? `<b class="agours">OctoSkim (${esc(p.input)})</b>` : esc(agSrc(p.source));
+    const band = p.band && p.band !== "None" ? esc(p.band) : "–";
+    h += `<div class="agport"><div class="agpn">Port ${esc(p.port)}</div>${kvList([
+      ["Bound to", bind],
+      ["In charge", who + (p.tx ? " · <b>transmitting</b>" : "")],
+      ["OctoSkim skims", p.bands ? esc(p.bands.replace(/\+/g, ", ")) : "–"],
+      ["Band now", band],
+      ["RX antenna", nm(p.rxant) || "–"],
+      ["TX antenna", nm(p.txant) || "–"],
+    ])}${p.why ? `<div class="hint" style="margin-top:6px">${esc(p.why)}</div>` : ""}</div>`;
+  }
+  h += `</div>`;
+  const bands = ag.bands || [], ants = ag.ants || [];
+  if (!ants.length) return h;
+  // only bands that some antenna covers, in the AG's order
+  const used = bands.filter(b => ants.some(a => ((a.rx | a.tx) >> b.id) & 1));
+  const on = { rx: {}, tx: {} };
+  for (const p of ports) { if (p.rxid) on.rx[p.rxid] = p.port; if (p.txid) on.tx[p.txid] = p.port; }
+  const skim = new Set(ports.flatMap(p => (p.bands || "").split("+").filter(Boolean)));
+  h += `<h4 class="agh">Antennas</h4><div class="tscroll"><table class="agt"><tr><th>#</th><th>Antenna</th>${used.map(b => `<th class="${skim.has(b.name) ? "agsk" : ""}">${esc(b.name)}</th>`).join("")}<th>In use</th></tr>`;
+  for (const a of ants) {
+    const r = on.rx[a.id], t = on.tx[a.id];
+    const now = r && r === t ? `Port ${r}` : [r ? `RX ${r}` : "", t ? `TX ${t}` : ""].filter(Boolean).join(", ");
+    h += `<tr class="${on.rx[a.id] || on.tx[a.id] ? "agon" : ""}"><td>${a.id}</td><td>${nm(a.name)}</td>${used.map(b => {
+      const rx = (a.rx >> b.id) & 1, tx = (a.tx >> b.id) & 1;
+      return `<td class="${rx || tx ? "agc" : ""}">${rx && tx ? "RX<br>TX" : rx ? "RX" : tx ? "TX" : ""}</td>`;
+    }).join("")}<td>${esc(now)}</td></tr>`;
+  }
+  h += `</table></div><p class="hint">From the Antenna Genius: change antennas and their bands in its own app. Highlighted columns are bands OctoSkim skims now; highlighted rows are antennas a port is using.</p>`;
+  return h;
+}
+
+// Settings > Antenna Genius: one radio input can only be fed by one port
+function agMapGuard(e) {
+  const a = $("agA"), b = $("agB");
+  if (!a || !b || !a.value || a.value !== b.value) return;
+  const other = e && e.target === a ? b : a;
+  other.value = other.value === "ANT1" ? "ANT2" : "ANT1";
+}
+["agA", "agB"].forEach(id => { const el = $(id); if (el) el.addEventListener("change", agMapGuard); });

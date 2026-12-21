@@ -393,6 +393,7 @@ function showSec(sec) {
   setSec = sec; localStorage.setItem("setSec", sec);
   document.querySelectorAll("#form fieldset[data-sec]").forEach(f => f.classList.toggle("hidden", f.dataset.sec !== sec));
   document.querySelectorAll("#setNav [data-sec]").forEach(b => b.classList.toggle("on", b.dataset.sec === sec));
+  if (sec === "ag") pollAgLive();
 }
 document.querySelectorAll("#setNav [data-sec]").forEach(b => b.addEventListener("click", () => {
   showSec(b.dataset.sec);

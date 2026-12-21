@@ -43,6 +43,7 @@ static struct {
     bool started;
     // connection
     char state[200], ip[128], name[48], version[24];
+    char radio_serial[48];     // the radio OctoSkim is on (from the last look)
     int nports;
     struct ag_band bands[AG_MAX_BANDS];
     int nb;
@@ -335,6 +336,7 @@ static void evaluate(int fd) {
     ag_usage_fn u = A.usage;
     const int ni = u ? u(in, 6, serial, sizeof(serial)) : -1;
     pthread_mutex_lock(&lock);
+    snprintf(A.radio_serial, sizeof(A.radio_serial), "%s", ni >= 0 ? serial : "");
     const time_t now = time(NULL);
     for (int i = 0; i < A.nports && i < 2; ++i) {
         struct agport *P = &A.port[i];
@@ -351,6 +353,12 @@ static void evaluate(int fd) {
             continue;
         }
         port_input(i, serial, input, sizeof(input), why, sizeof(why));
+        if (i == 1 && input[0] && !strcasecmp(A.port[0].use_input, input)) {
+            // one radio input is one coax: only one AG port can feed it
+            snprintf(why, sizeof(why), "port A already feeds %s; one radio input can only have one port (check the AG's "
+                                       "Flex settings, or OctoSkim's Settings)", input);
+            input[0] = '\0';
+        }
         snprintf(P->use_input, sizeof(P->use_input), "%s", input);
         P->bands[0] = '\0';
         if (!input[0]) { release(fd, i, why); continue; }
@@ -638,6 +646,11 @@ void ag_json(struct jbuf *j) {
         jbuf_kv_bool(j, "ours", P->ours);
         jbuf_kv_str(j, "input", P->use_input);
         jbuf_kv_str(j, "bound", P->bound ? P->input : "");
+        jbuf_kv_str(j, "serial", P->bound ? P->serial : "");
+        jbuf_kv_bool(j, "this_radio", P->bound && A.radio_serial[0] && same_serial(P->serial, A.radio_serial));
+        jbuf_kv_int(j, "autom", P->autom);
+        jbuf_kv_int(j, "rxid", P->rxant);
+        jbuf_kv_int(j, "txid", P->txant);
         jbuf_kv_str(j, "bands", P->bands);
         jbuf_kv_str(j, "source", P->source);
         jbuf_kv_str(j, "band", P->have ? band_name(A.bands, A.nb, P->band) : "");
@@ -650,6 +663,28 @@ void ag_json(struct jbuf *j) {
         jbuf_kv_str(j, "txant", tn);
         jbuf_kv_bool(j, "tx", P->tx != 0);
         jbuf_kv_str(j, "why", P->why);
+        jbuf_item_end(j);
+    }
+    jbuf_raw(j, "]");
+    jbuf_kv_str(j, "radio_serial", A.radio_serial);
+    jbuf_key(j, "bands");
+    jbuf_raw(j, "[");
+    for (int k = 0; k < A.nb; ++k) {
+        if (A.bands[k].id <= 0) continue;
+        jbuf_item_begin(j);
+        jbuf_kv_int(j, "id", A.bands[k].id);
+        jbuf_kv_str(j, "name", A.bands[k].name);
+        jbuf_item_end(j);
+    }
+    jbuf_raw(j, "]");
+    jbuf_key(j, "ants");
+    jbuf_raw(j, "[");
+    for (int k = 0; k < A.na; ++k) {
+        jbuf_item_begin(j);
+        jbuf_kv_int(j, "id", A.ants[k].id);
+        jbuf_kv_str(j, "name", A.ants[k].name);
+        jbuf_kv_int(j, "rx", A.ants[k].rx);
+        jbuf_kv_int(j, "tx", A.ants[k].tx);
         jbuf_item_end(j);
     }
     jbuf_raw(j, "]");
