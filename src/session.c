@@ -122,6 +122,35 @@ static void mark_dax_taken(int ch, int slice_idx) {
     if (ch >= 1 && ch <= 8) dax_owner[ch] = slice_idx;
 }
 
+/// SmartSDR restores its layout (panadapters, then slices) for a while after it connects. If OctoSkim opens its
+/// panadapters meanwhile, it takes the ones SmartSDR wants and SmartSDR crawls (VE6KDX 21-Dec: OctoSkim found the
+/// station within its 15 s retry, while SmartSDR was still starting). So wait until the station's panadapters and
+/// slices stop changing: 6 s unchanged, or 12 s with none at all; at most 90 s.
+static void wait_smartsdr_settled(void) {
+    int last = -1, stable = 0;
+    bool told = false;
+    for (int t = 0; t < 180 && !session_should_end(); ++t) {
+        int n = 0;
+        pthread_mutex_lock(&g.disc_lock);
+        for (int k = 0; k < 16; ++k) n += g.slices[k].seen && g.slices[k].in_use && g.slices[k].client_handle == g.gui_handle;
+        for (int k = 0; k < 32; ++k) n += g.radio_pans[k].alive && g.radio_pans[k].handle == g.gui_handle;
+        pthread_mutex_unlock(&g.disc_lock);
+        if (n == last) {
+            if (++stable >= (n > 0 ? 12 : 24)) break;
+        } else {
+            if (last >= 0 && !told) {
+                fprintf(stderr, "[setup] SmartSDR is still opening its panadapters and slices: waiting until it is done\n");
+                state_set_run(RS_CONNECTING, "Waiting for SmartSDR to finish opening its panadapters and slices");
+                told = true;
+            }
+            stable = 0;
+            last = n;
+        }
+        sleep_ms(500);
+    }
+    if (told) fprintf(stderr, "[setup] SmartSDR's layout is ready (%d panadapters and slices)\n", last);
+}
+
 /// WSPR dial frequencies (MHz), all regions. 2200 m and 630 m are taken whole (WSPR, FST4W and FST4 move about).
 static const double wspr_dials[] = {1.8366, 3.5686, 5.2872, 5.3647, 7.0386, 10.1387, 14.0956,
                                     18.1046, 21.0946, 24.9246, 28.1246, 50.293, 70.091, 144.489};
@@ -1506,7 +1535,10 @@ bool run_session(void) {
     if (flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "client set send_reduced_bw_dax=true") != 0 || code)
         fprintf(stderr, "[setup] radio refused reduced-bandwidth DAX (0x%08X %s): audio comes as full-rate float\n", code, msg);
     flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "sub slice all");
+    flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "sub pan all");
     sleep_ms(1000);
+    wait_smartsdr_settled();
+    if (session_should_end()) goto out;
 
     if (cfg->manage_slices && !strcmp(cfg->stop_profile, SAVED_LAYOUT_KEY)) {
         // Remember the SmartSDR layout as it is now, to put it back on Stop.
