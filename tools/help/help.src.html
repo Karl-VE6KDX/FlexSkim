@@ -108,7 +108,7 @@ and can upload them to <b>WSPRnet</b>. It replaces running one copy of WSJT-X pe
 
 <h2 id="install">2. Installing and first start</h2>
 <h3 id="install-win">Windows</h3>
-<p><b>With the installer (recommended):</b> run <code>OctoSkim-{{VERSION}}-setup.exe</code>. It installs OctoSkim into <code>Program Files\OctoSkim</code>, adds it to the Start menu (and the desktop if you like), lets it through Windows Firewall on private networks, and can start OctoSkim each time you sign in. To update, run the next version's installer: it closes OctoSkim, replaces it and keeps your settings. Uninstall it from Windows Settings &gt; Apps like any program (your settings stay in <code>%APPDATA%\OctoSkim</code>).</p>
+<p><b>With the installer (recommended):</b> unzip <code>OctoSkim-{{VERSION}}-setup.zip</code> from the GitHub release and run the <code>OctoSkim-{{VERSION}}-setup.exe</code> inside. It installs OctoSkim into <code>Program Files\OctoSkim</code>, adds it to the Start menu (and the desktop if you like), lets it through Windows Firewall on private networks, and can start OctoSkim each time you sign in. To update, run the next version's installer: it closes OctoSkim, replaces it and keeps your settings. Uninstall it from Windows Settings &gt; Apps like any program (your settings stay in <code>%APPDATA%\OctoSkim</code>).</p>
 <p><b>Without the installer</b>, from the zip:</p>
 <ol class="steps">
   <li>Unzip <code>OctoSkim-{{VERSION}}-windows.zip</code> to a folder of your choice, for example <code>C:\OctoSkim</code>. Keep <code>OctoSkim.exe</code> and <code>libfftw3f-3.dll</code> together.</li>
@@ -121,8 +121,9 @@ and can upload them to <b>WSPRnet</b>. It replaces running one copy of WSJT-X pe
 <p>To stop OctoSkim, press <b>Stop</b> on the web page, or close the console window. Closing the window first tidies up the radio: it closes OctoSkim's slices and panadapters.</p>
 
 <h3 id="install-linux">Linux (for example Linux Mint or Raspberry Pi OS)</h3>
-<pre>tar xzf octoskim-{{VERSION}}.tar.gz
-cd octoskim
+<p>Download <b>Source code (tar.gz)</b> from the GitHub release, then:</p>
+<pre>tar xzf OctoSkim-{{VERSION}}.tar.gz
+cd OctoSkim-{{VERSION}}
 sh install.sh</pre>
 <p><code>install.sh</code> installs the build tools it needs, builds OctoSkim, and installs it as a service that starts at boot. The web page is at <code>http://&lt;this-PC's-IP&gt;:8080/</code>.</p>
 <div class="tscroll"><table>

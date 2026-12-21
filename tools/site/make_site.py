@@ -117,7 +117,7 @@ def main():
     for n in ["console_ft8", "console_iq", "bands", "spots" if os.path.exists(os.path.join(ROOT, "docs/help-img/spots.png")) else "status", "schedule", "iphone"]:
         shutil.copy(os.path.join(ROOT, "docs", "help-img", n + ".png"), os.path.join(OUT, "img"))
     shutil.copy(os.path.join(ROOT, "web", "help.html"), os.path.join(OUT, "guide.html"))
-    latest = f"{REPO}/releases/latest"
+    latest = f"{REPO}/releases/tag/v{VER}"
 
     home = f"""
 <h1>One program. Every slice. Every mode.</h1>
@@ -151,15 +151,15 @@ Network through RBN's Aggregator), without running a copy of WSJT-X for every sl
 <h1>Download</h1>
 <p class="lead">The current release is OctoSkim {VER}. Every release, with its notes, is on
 <a href="{REPO}/releases">GitHub Releases</a>.</p>
-<div class="btns"><a class="btn primary" href="{latest}">Latest release on GitHub</a><a class="btn" href="releases.html">What's new</a></div>
+<div class="btns"><a class="btn primary" href="{latest}">OctoSkim {VER} on GitHub</a><a class="btn" href="releases.html">What's new</a></div>
 <h2>Windows 10 and 11 (64-bit)</h2>
-<p><b>OctoSkim-{VER}-setup.exe</b> installs OctoSkim into Program Files with a Start menu entry, lets it through Windows Firewall on
+<p><b>OctoSkim-{VER}-setup.zip</b> holds the installer: unzip it and run <b>OctoSkim-{VER}-setup.exe</b>. It installs OctoSkim into Program Files with a Start menu entry, lets it through Windows Firewall on
 your home network, and can start it when you sign in. Updating is the same: run the new installer, your settings are kept.</p>
 <p>Prefer no installer? <b>OctoSkim-{VER}-windows.zip</b> runs from any folder. Unzip new versions over the same folder.</p>
 <div class="note">OctoSkim isn't code-signed yet, so Windows may say "Windows protected your PC": click <b>More info</b>, then
 <b>Run anyway</b>. Some antivirus programs flag new unsigned programs; add the OctoSkim folder to its exclusions.</div>
 <h2>Linux (Mint, Ubuntu, Debian, Raspberry Pi OS 64-bit)</h2>
-<p><b>octoskim-{VER}.tar.gz</b> is the source. Unpack it and run <code>sh install.sh</code>: it installs what it needs, builds
+<p><b>Source code (tar.gz)</b> on the release page is the source. Unpack it and run <code>sh install.sh</code>: it installs what it needs, builds
 OctoSkim and runs it as a service that starts at boot.</p>
 <h2>What you need</h2>
 <ul><li>A FlexRadio FLEX-6000, FLEX-8000 or Aurora series radio on your network (SmartSDR v3 or v4 firmware).</li>
