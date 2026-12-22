@@ -1342,6 +1342,89 @@ static void fix_pan_gain(void) {
     pthread_mutex_unlock(&g.disc_lock);
 }
 
+/// Settings changed that the running session makes in place (0.35.0), the way SmartSDR changes one slice without
+/// touching the others: a band's antenna (slice set rxant), the slices' AGC, noise tools, WNB, mute and filter, the
+/// preamp (fix_pan_gain) and the panadapter zoom. Returns false if it can't (the caller then sets up again): an
+/// antenna change on a band skimmed from an IQ stream, or more antennas than the radio has receivers.
+static bool apply_live(const struct config *nw, const struct config *old) {
+    // 1. Antennas. Each of OctoSkim's own HF slices takes the antenna its band now has.
+    char want[16][8];
+    int nslice = 0;
+    pthread_mutex_lock(&g.disc_lock);
+    for (int idx = 0; idx < 16; ++idx) {
+        want[idx][0] = 0;
+        if (!g.created[idx] || idx == g.aprs_idx) continue;
+        const double f = (double) atomic_load(&g.want_hz[idx]) / 1e6;
+        for (int i = 0; i < nw->nfreqs; ++i)
+            if (fabs(nw->freqs[i] - f) < 1e-6) snprintf(want[idx], 8, "%s", config_band_ant(nw, i));
+        if (want[idx][0]) nslice++;
+    }
+    pthread_mutex_unlock(&g.disc_lock);
+    // A band not on one of those slices (an IQ stream, or left out) whose antenna changed needs a new setup.
+    for (int i = 0; i < nw->nfreqs; ++i) {
+        if (!strcmp(config_band_ant(nw, i), config_band_ant(old, i))) continue;
+        bool on_slice = false;
+        for (int idx = 0; idx < 16 && !on_slice; ++idx)
+            on_slice = want[idx][0] && llabs(atomic_load(&g.want_hz[idx]) - llround(nw->freqs[i] * 1e6)) < 2;
+        if (!on_slice) {
+            fprintf(stderr, "[live] %.6f MHz changed antenna but is not on a slice of its own: setting up again\n", nw->freqs[i]);
+            return false;
+        }
+    }
+    // Every receiver listens on one antenna: count the antennas the slices, IQ streams and 2 m slice will use.
+    char used[8][8];
+    int nu = 0;
+    for (int idx = 0; idx < 16; ++idx) {
+        const char *a = want[idx][0] ? want[idx] : (idx == g.aprs_idx && g.created[idx]) ? g.want_ant[idx] : "";
+        bool dup = !a[0];
+        for (int q = 0; q < nu && !dup; ++q) dup = !strcmp(used[q], a);
+        if (!dup && nu < 8) snprintf(used[nu++], 8, "%s", a);
+    }
+    for (int k = 0; k < iq_count(); ++k) {
+        const char *a = iq_get(k)->ant;
+        bool dup = !a[0];
+        for (int q = 0; q < nu && !dup; ++q) dup = !strcmp(used[q], a);
+        if (!dup && nu < 8) snprintf(used[nu++], 8, "%s", a);
+    }
+    if (g.run_cfg.scus > 0 && nu > g.run_cfg.scus) {
+        fprintf(stderr, "[live] %d antennas for %d receiver(s): setting up again\n", nu, g.run_cfg.scus);
+        return false;
+    }
+    // 2. The slice settings, in the session's copy.
+    struct config *rc = &g.run_cfg;
+    const bool was_muted = rc->mute_slices;
+    snprintf(rc->slice_agc, sizeof(rc->slice_agc), "%s", nw->slice_agc);
+    snprintf(rc->rfgain, sizeof(rc->rfgain), "%s", nw->rfgain);
+    rc->dsp_off = nw->dsp_off, rc->wnb = nw->wnb, rc->mute_slices = nw->mute_slices;
+    rc->narrow_filter = nw->narrow_filter, rc->pan_zoom_khz = nw->pan_zoom_khz;
+    for (int idx = 0; idx < 16; ++idx) {
+        if (!want[idx][0]) continue;
+        if (strcmp(want[idx], g.want_ant[idx]) != 0) {
+            fprintf(stderr, "[live] slice %d: antenna %s -> %s\n", idx, g.want_ant[idx], want[idx]);
+            snprintf(g.want_ant[idx], sizeof(g.want_ant[idx]), "%s", want[idx]);
+            flex_api_send(&g.api, "slice set %d rxant=%s", idx, want[idx]);
+        }
+        if (was_muted && !rc->mute_slices) flex_api_send(&g.api, "slice set %d audio_mute=0", idx), g.muted[idx] = false;
+        if (!rc->narrow_filter && old->narrow_filter) flex_api_send(&g.api, "filt %d 100 3100", idx);
+        wspr_slice_settings(idx, (double) atomic_load(&g.want_hz[idx]) / 1e6);
+    }
+    if (rc->pan_zoom_khz > 0)
+        for (int i = 0; i < atomic_load(&g.nch); ++i) {
+            const int idx = g.ch[i].slice_idx;
+            if (idx < 0 || g.ch[i].aprs) continue;
+            pthread_mutex_lock(&g.disc_lock);
+            const uint32_t pan = g.slices[idx].pan;
+            pthread_mutex_unlock(&g.disc_lock);
+            const int64_t dial = atomic_load(&g.want_hz[idx]);
+            if (pan && dial > 0)
+                flex_api_send(&g.api, "display pan set 0x%08X center=%.6f bandwidth=%.6f", pan, (double) dial / 1e6 + 0.0015,
+                              zoom_bw_mhz(rc->pan_zoom_khz));
+        }
+    fix_pan_gain();
+    fprintf(stderr, "[live] settings applied without restarting (%d slice%s)\n", nslice, nslice == 1 ? "" : "s");
+    return true;
+}
+
 /// Runs one connection to the radio until it is stopped, restarted or lost.
 /// Returns true if the caller should retry automatically (connection failed or was lost).
 bool session_ok; // the last session got as far as skimming (resets the retry back-off)
@@ -1349,6 +1432,7 @@ bool session_ok; // the last session got as far as skimming (resets the retry ba
 bool run_session(void) {
     pthread_mutex_lock(&g.cfg_lock);
     g.run_cfg = config_effective(&g.cfg);
+    atomic_store(&g.live_change, false); // a fresh setup has them all
     pthread_mutex_unlock(&g.cfg_lock);
     const struct config *cfg = &g.run_cfg;
 
@@ -1989,6 +2073,12 @@ slices_ready:
     uint64_t prev_tsm[MAX_CHANNELS] = {0}, prev_tsj[MAX_CHANNELS] = {0}, prev_clr[MAX_CHANNELS] = {0};
     for (int tick = 0; !session_should_end(); ++tick) {
         sleep_ms(250);
+        if (atomic_exchange(&g.live_change, false)) {
+            pthread_mutex_lock(&g.cfg_lock);
+            const struct config nw = g.live_cfg, od = g.live_old;
+            pthread_mutex_unlock(&g.cfg_lock);
+            if (!cfg->manage_slices || !apply_live(&nw, &od)) atomic_store(&g.restart, true);
+        }
         fix_moved_slices();
         if (tick % 20 == 10) fix_pan_gain();
         if (!cfg->manage_slices && tick % 60 == 59 && follow_set_changed(cfg)) {

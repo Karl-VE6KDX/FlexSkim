@@ -172,6 +172,9 @@ struct app {
     _Atomic bool quit;
     _Atomic bool want_run;
     _Atomic bool restart;       // settings changed or Start pressed: end the session and start a new one
+    _Atomic bool live_change;   // settings changed that the running session applies in place (0.35.0): live_cfg
+    struct config live_cfg;     // the new settings (switched-off modules taken out), under cfg_lock
+    struct config live_old;     // the settings they replace, the same way
 
     // Session
     struct flex_api api;
@@ -284,7 +287,8 @@ struct iq_plan {
 };
 
 // ---- shared functions (prototypes added below) ----
-void apply_settings(const struct config *newcfg);
+/// Takes new settings. Returns 1 if the running session applies them in place, 2 if it sets up again, else 0.
+int apply_settings(const struct config *newcfg);
 void aprs_apply(const struct config *c);
 void *assembler_main(void *arg);
 bool call_plausible(const char *call);

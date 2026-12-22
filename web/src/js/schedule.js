@@ -483,8 +483,9 @@ async function saveSettings(opt) {
     ag: $("ag").checked ? 1 : 0, ag_host: $("ag_host").value.trim(), ag_map: [["A", $("agA").value], ["B", $("agB").value]].filter(([, v]) => v).map(([p, v]) => p + "=" + v).join(",")
   });
   const r = await post("/api/config", p.toString());
-  $("saveMsg").textContent = r.ok ? (r.warning || "Saved. Reconnecting with the new settings…") : (r.error || "Could not save");
-  if (r.ok) { clearDirty(); await loadConfig(); await checkControl(); decodes.forEach(d => d.km = cfg.grid ? distKm(cfg.grid, d.grid) : null); toast("Settings applied"); }
+  $("saveMsg").textContent = r.ok ? (r.warning || (r.applied === "live" ? "Saved and applied. Nothing had to restart."
+    : r.applied === "restart" ? "Saved. Setting up the slices again with the new settings…" : "Saved.")) : (r.error || "Could not save");
+  if (r.ok) { clearDirty(); await loadConfig(); await checkControl(); decodes.forEach(d => d.km = cfg.grid ? distKm(cfg.grid, d.grid) : null); toast(r.applied === "live" ? "Applied without restarting" : "Settings applied"); }
   return r.ok;
 }
 

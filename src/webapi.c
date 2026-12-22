@@ -342,7 +342,7 @@ void dx_start(const struct config *c) {
     ag_start(c->ag, c->ag_host, c->ag_map, g_dir, ag_usage);
 }
 
-void apply_settings(const struct config *saved) {
+int apply_settings(const struct config *saved) {
     pthread_mutex_lock(&g.cfg_lock);
     const struct config old_saved = g.cfg;
     g.cfg = *saved;
@@ -411,8 +411,29 @@ void apply_settings(const struct config *saved) {
     // the module list itself: what it changes in the run is compared above
     memset(a.modules, 0, sizeof(a.modules)), memset(b.modules, 0, sizeof(b.modules));
     a.setup_done = b.setup_done = false;
-    if (!memcmp(&a, &b, sizeof(a))) return; // nothing that the radio session uses changed
+    if (!memcmp(&a, &b, sizeof(a))) return 0; // nothing that the radio session uses changed
+    // Changes the running session can make in place, as SmartSDR does (0.35.0): a band's antenna, the slices' AGC,
+    // noise tools, WNB, preamp, mute and filter, and the panadapter zoom. Everything else sets up again.
+    if (atomic_load(&g.running) && a.nfreqs == b.nfreqs && !memcmp(a.freqs, b.freqs, sizeof(a.freqs))) {
+        struct config la = a, lb = b;
+        la.nants = lb.nants = 0;
+        memset(la.ants, 0, sizeof(la.ants)), memset(lb.ants, 0, sizeof(lb.ants));
+        memset(la.slice_agc, 0, sizeof(la.slice_agc)), memset(lb.slice_agc, 0, sizeof(lb.slice_agc));
+        memset(la.rfgain, 0, sizeof(la.rfgain)), memset(lb.rfgain, 0, sizeof(lb.rfgain));
+        la.dsp_off = lb.dsp_off = la.wnb = lb.wnb = la.mute_slices = lb.mute_slices = false;
+        la.narrow_filter = lb.narrow_filter = false;
+        la.pan_zoom_khz = lb.pan_zoom_khz = 0;
+        if (!memcmp(&la, &lb, sizeof(la))) {
+            pthread_mutex_lock(&g.cfg_lock);
+            g.live_cfg = eff;
+            g.live_old = old;
+            pthread_mutex_unlock(&g.cfg_lock);
+            atomic_store(&g.live_change, true);
+            return 1;
+        }
+    }
     atomic_store(&g.restart, true);
+    return atomic_load(&g.running) ? 2 : 0;
 }
 /// Blanks a JSON string value ("key":"...") down to its last path part, or entirely if mask is set.
 static void report_redact(char *json, const char *key, bool mask) {
@@ -914,10 +935,11 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
             return;
         }
         const bool saved = config_save(&c, g.cfg_path) == 0;
-        apply_settings(&c);
-        respond_text(resp, 200, "application/json",
-                     saved ? "{\"ok\":true}"
-                           : "{\"ok\":true,\"warning\":\"Applied, but the settings file could not be saved\"}");
+        const int how = apply_settings(&c);
+        char body[160];
+        snprintf(body, sizeof(body), "{\"ok\":true,\"applied\":\"%s\"%s}", how == 1 ? "live" : how == 2 ? "restart" : "",
+                 saved ? "" : ",\"warning\":\"Applied, but the settings file could not be saved\"");
+        respond_text(resp, 200, "application/json", body);
         return;
     }
     // Schedule tab "Run this plan now": the plan's bands become the running slices. With sched_off=1 the schedule is

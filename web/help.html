@@ -411,6 +411,8 @@ sh install.sh</pre>
   <tr><td>When stopping, load SmartSDR profile</td><td>Shown only with Share the radio and multiFLEX off (as its own station OctoSkim can't change SmartSDR's layout, so it never loads a profile). When following SmartSDR: loads a SmartSDR global profile when OctoSkim stops. <i>My layout from before OctoSkim started</i> saves your layout as "OctoSkim saved layout" on each Start and puts it back on Stop.</td></tr>
 </table></div>
 
+<p><b>What restarts and what doesn't.</b> Like SmartSDR, OctoSkim changes a running slice in place where it can: a band's antenna (if the band has its own slice), AGC, the noise tools, WNB, preamp, mute, the narrow filter and the panadapter zoom apply straight away and every band keeps decoding. Adding or removing a band, moving a band in or out of an IQ stream, the CW skimmer bands, APRS and How OctoSkim uses the radio set the slices up again, which takes a few seconds and loses the WSPR slot in progress. After Save and apply the message next to the button says which happened.</p>
+
 <h3 id="set-cw">CW skimmer</h3>
 <p>Bands to skim for CW (up to 4), the IQ stream width, whether to decode FT8 and FT4 inside those streams too, and the Super Check Partial check. See <a href="#cw">section 7</a>. You can skim CW alone: untick every band under Bands and slices and tick CW bands here; OctoSkim then opens no slices at all. Plans can be CW-only too.</p>
 
