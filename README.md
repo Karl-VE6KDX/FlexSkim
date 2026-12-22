@@ -11,7 +11,7 @@ decoded from slices and IQ streams in one program, with spots to the panadapter,
 
 <p align="center"><b><a href="https://github.com/Karl-VE6KDX/OctoSkim/releases">⬇ Download OctoSkim</a></b> (Windows installer or zip, and Linux source, under Releases) · <a href="https://karl-ve6kdx.github.io/OctoSkim/">Website</a></p>
 
-<p align="center"><b>Public beta.</b> Running daily on a FLEX-6700. Reports from other Flex models are very welcome: <a href="https://github.com/Karl-VE6KDX/OctoSkim/issues">open an issue</a> and attach a support report (Settings &gt; Advanced).</p>
+<p align="center"><b>Public beta.</b> Running daily on a FLEX-6700. Reports from other Flex models are very welcome: <a href="https://github.com/Karl-VE6KDX/OctoSkim/issues">open an issue</a> and attach a support report (Settings &gt; Troubleshooting &gt; Save support report).</p>
 
 <p align="center"><img src="docs/help-img/console_ft8.png" width="800" alt="OctoSkim Console page"></p>
 
