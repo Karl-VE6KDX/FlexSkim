@@ -506,7 +506,7 @@
 
       <fieldset data-sec="perf">
         <legend>Performance</legend>
-        <div class="row"><label>Older or busy PC</label><div><button type="button" id="btnOldPc">Set up for an older PC</button> <span class="hint" id="oldPcNote">Normal decoding, 2 decoder threads, slow panadapters and a slow Console waterfall.</span></div></div>
+        <div class="row"><label>Older or busy PC</label><div><button type="button" id="btnOldPc" class="sw-btn" aria-pressed="false"><span class="sw"><i></i></span><span id="oldPcTxt">Older PC settings off</span></button> <span class="hint" id="oldPcNote"></span></div></div>
         <div class="row"><label for="wspr_deep">WSPR decoding</label><select id="wspr_deep"><option value="1">Deep (as WSJT-X Deep, most decodes)</option><option value="0">Normal (as WSJT-X Normal, a third of the CPU)</option></select></div>
         <div class="row"><span></span><div class="hint">OctoSkim uses WSJT-X's own WSPR decoder. Deep finds a few more weak signals and takes about 9 s of one CPU core per band per 2-minute slot; Normal about 3 s. Pick Normal on a slow PC with many WSPR bands. Takes effect at the next slot.</div></div>
         <div class="row"><label for="wspr_threads">WSPR decoder threads</label><select id="wspr_threads"><option value="0">Auto</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></div>

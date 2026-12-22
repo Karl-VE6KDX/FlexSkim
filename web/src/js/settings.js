@@ -330,6 +330,7 @@ async function loadConfig() {
   renderSchedAll();
   showMode();
   loadModules(cfg);
+  if (typeof showOldPc === "function") showOldPc();
   if (!cfg.setup_done && canControl !== false && !sessionStorage.getItem("wzLater") && $("setupDlg").classList.contains("hidden")) openSetup();
 }
 

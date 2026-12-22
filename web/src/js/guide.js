@@ -140,14 +140,28 @@ function initGs() {
   $("gsList").addEventListener("click", e => { if (e.target.closest('[data-go="settings/report"]')) localStorage.setItem("gsUp", "1"); });
 }
 
-// ---------- older PC ----------
+// ---------- older PC: a switch. On = the light settings below; off = OctoSkim's normal ones. ----------
+// It shows "on" whenever the settings match the light set, so it also follows changes made by hand.
+const OLDPC = { wspr_deep: "0", wspr_threads: "2", ftx_depth: "2" }, NORMAL = { wspr_deep: "1", wspr_threads: "0", ftx_depth: "3" };
+const oldPcOn = () => Object.entries(OLDPC).every(([k, v]) => $(k).value === v);
+function showOldPc() {
+  const on = oldPcOn();
+  $("btnOldPc").classList.toggle("on", on); $("btnOldPc").setAttribute("aria-pressed", on);
+  $("oldPcTxt").textContent = on ? "Older PC settings on" : "Older PC settings off";
+  $("oldPcNote").textContent = on ? "WSPR and FT8 at Normal, 2 WSPR decoder threads, slow panadapters, slow Console waterfall. Switch off for the normal settings (Deep, Auto threads)."
+    : "Switch on for a slow or busy PC: Normal decoding, 2 decoder threads, slow panadapters and Console waterfall.";
+}
 function initOldPc() {
   $("btnOldPc").addEventListener("click", () => {
-    $("wspr_deep").value = "0"; $("wspr_threads").value = "2"; $("ftx_depth").value = "2"; $("light_display").checked = true;
-    if (typeof cxLvl === "object") { cxLvl.speed = "s"; localStorage.setItem("cxLvl", JSON.stringify(cxLvl)); }
+    const on = !oldPcOn(), set = on ? OLDPC : NORMAL;
+    for (const k in set) $(k).value = set[k];
+    if (on) $("light_display").checked = true;
+    if (typeof cxLvl === "object") { cxLvl.speed = on ? "s" : "n"; localStorage.setItem("cxLvl", JSON.stringify(cxLvl)); }
     markDirty({ target: $("btnOldPc") });
-    $("oldPcNote").innerHTML = "<b>Set:</b> WSPR and FT8 at Normal, 2 WSPR decoder threads, slow panadapters, slow Console waterfall. Press Save and apply.";
+    showOldPc();
+    toast(on ? "Older PC settings on: press Save and apply" : "Normal settings back: press Save and apply");
   });
+  ["wspr_deep", "wspr_threads", "ftx_depth"].forEach(id => $(id).addEventListener("change", showOldPc));
 }
 
 // ---------- glossary: a dotted underline with a one-line explanation, on hover or tap ----------
