@@ -1450,7 +1450,21 @@ bool run_session(void) {
         state_set_run(RS_ERROR, "Settings > Radio: choose how OctoSkim uses the radio again (this mix of settings is not one of the three).");
         goto out;
     }
-    if (cfg->manage_slices) {
+    if (!cfg->standalone && cfg->manage_slices && !cfg->multiflex) share_bound = true; // multiFLEX switched off
+    if (!cfg->standalone && cfg->manage_slices && cfg->multiflex) {
+        // A second station needs multiFLEX on in the radio ("radio set mf_enable=1", FlexLib's MultiFlexEnabled; the
+        // switch in SmartSDR's Settings > Radio Setup). Off by default on VE6KDX's 6700, so switch it on.
+        char mf[8] = "";
+        for (int i = 0; i < 20 && !rs_get("radio", "mf_enable", mf, sizeof(mf)) && !session_should_end(); ++i) sleep_ms(100);
+        if (!strcmp(mf, "0")) {
+            const int mrc = flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "radio set mf_enable=1");
+            if (mrc == 0 && code == 0) {
+                fprintf(stderr, "[setup] switched multiFLEX on in the radio, so OctoSkim can be a second station next to SmartSDR\n");
+                sleep_ms(500);
+            } else fprintf(stderr, "[setup] the radio would not switch multiFLEX on (%s0x%08X %s)\n", mrc ? "no response, " : "", mrc ? 0 : code, mrc ? "" : msg);
+        }
+    }
+    if (cfg->manage_slices && !share_bound) {
         // Sign in as OctoSkim's own station, like SmartSDR or Maestro does. No Windows PC needed.
         // After two refusals with the saved station ID, ask for a fresh one (VE6KDX 13-Dec: the radio stopped answering
         // "client gui <id>" after an old OctoSkim was killed while signed in).

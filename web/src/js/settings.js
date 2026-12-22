@@ -223,11 +223,21 @@ function applyBudget() {
   const kl = keptLetters().split("").join(", ");
   $("keepNote").textContent = k ? `${k} of ${RADIO_SLICES} receivers kept for you, ${MAX_SLICES} left for OctoSkim.` : "None: OctoSkim may use every receiver.";
 }
+// multiFLEX switch under Share the radio (0.34.1): on = OctoSkim is a second station next to SmartSDR.
+function mfOn() { return $("mfToggle").classList.contains("on"); }
+function setMf(on) {
+  $("mfToggle").classList.toggle("on", on); $("mfToggle").setAttribute("aria-pressed", on ? "true" : "false");
+  $("mfTxt").textContent = on ? "multiFLEX on" : "multiFLEX off";
+  $("mfNote").textContent = on
+    ? "OctoSkim joins the radio as a second station next to SmartSDR (and switches multiFLEX on in the radio if it is off). It never touches your SmartSDR slices, and its panadapters stay out of SmartSDR's window, which keeps SmartSDR light on older PCs. The slices ticked below reserve receivers for you."
+    : "OctoSkim joins your SmartSDR station instead. Its panadapters show in SmartSDR (heavier on older PCs). It never closes, retunes or takes the DAX channel of a slice ticked below; Start and Stop close your other slices to make room.";
+}
 function showMode() {
   const m = useMode(), manage = m !== "listen";
   $("mManage").checked = manage; $("mExisting").checked = !manage;
   $("standalone").checked = m === "own";
   $("keepRow").classList.toggle("hidden", m !== "share");
+  $("mfRow").classList.toggle("hidden", m !== "share");
   $("manageBox").classList.toggle("hidden", !manage);
   $("existingBox").classList.toggle("hidden", manage);
   const kl = keptLetters().split("").join(", ");
@@ -259,7 +269,7 @@ async function loadConfig() {
   $("adif_path").value = cfg.adif_path || ""; $("lotw_path").value = cfg.lotw_path || "";
   $("n1mm_on").checked = cfg.n1mm_port > 0; $("n1mm_port").value = cfg.n1mm_port > 0 ? cfg.n1mm_port : 12060;
   $("first_dax").value = cfg.first_dax; $("gain").value = cfg.gain; $("wspr_threads").value = String(cfg.wspr_threads || 0);
-  $("remote_control").checked = cfg.remote_control !== false; $("autostart").checked = cfg.autostart; $("antenna").value = cfg.antenna; renderKeepBox(cfg.keep_slice || ""); $("standalone").checked = cfg.standalone; $("narrow_filter").checked = cfg.narrow_filter; $("mute_slices").checked = cfg.mute_slices !== false; $("slice_agc").value = cfg.slice_agc || "slow"; $("dsp_off").checked = cfg.dsp_off !== false; $("wnb").checked = !!cfg.wnb; renderRfgain(cfg.rfgain || ""); $("light_display").checked = cfg.light_display !== false; $("pan_zoom_khz").value = String(cfg.pan_zoom_khz ?? 3); $("cw_bands").value = cfg.cw_bands || ""; $("iq_rate").value = String(cfg.iq_rate || 192000); $("iq_auto").checked = cfg.iq_auto !== false; $("scp").checked = cfg.scp !== false; $("ftx").checked = cfg.ftx !== false;
+  $("remote_control").checked = cfg.remote_control !== false; $("autostart").checked = cfg.autostart; $("antenna").value = cfg.antenna; renderKeepBox(cfg.keep_slice || ""); setMf(cfg.multiflex !== false); $("standalone").checked = cfg.standalone; $("narrow_filter").checked = cfg.narrow_filter; $("mute_slices").checked = cfg.mute_slices !== false; $("slice_agc").value = cfg.slice_agc || "slow"; $("dsp_off").checked = cfg.dsp_off !== false; $("wnb").checked = !!cfg.wnb; renderRfgain(cfg.rfgain || ""); $("light_display").checked = cfg.light_display !== false; $("pan_zoom_khz").value = String(cfg.pan_zoom_khz ?? 3); $("cw_bands").value = cfg.cw_bands || ""; $("iq_rate").value = String(cfg.iq_rate || 192000); $("iq_auto").checked = cfg.iq_auto !== false; $("scp").checked = cfg.scp !== false; $("ftx").checked = cfg.ftx !== false;
   { // APRS (0.29.0)
     const ants = (cfg.ant_list ? cfg.ant_list.split(",") : ["ANT1", "ANT2", "RX_A", "RX_B", "XVTR"]).filter(Boolean);
     if (!ants.includes("XVTR")) ants.push("XVTR");

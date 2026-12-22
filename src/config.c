@@ -26,6 +26,7 @@ void config_defaults(struct config *c) {
     c->autostart = true;
     snprintf(c->antenna, sizeof(c->antenna), "ANT1");
     snprintf(c->keep_slice, sizeof(c->keep_slice), "A");
+    c->multiflex = 1;
     c->max_slices = 8;
     c->narrow_filter = true;
     c->light_display = true;
@@ -430,6 +431,10 @@ int config_set(struct config *c, const char *key, const char *v) {
             if (!isxdigit((unsigned char) *q) && *q != '-') return -1;
         return copy_str(c->gui_client_id, sizeof(c->gui_client_id), v);
     }
+    if (!strcmp(key, "multiflex")) {
+        c->multiflex = parse_bool(v);
+        return 0;
+    }
     if (!strcmp(key, "keep_slice")) { // letters of the slices kept for the operator, e.g. "AB" ("" / "none" = none)
         char out[sizeof(c->keep_slice)] = "";
         size_t n = 0;
@@ -672,6 +677,7 @@ int config_save(const struct config *c, const char *path) {
     fprintf(f, "amp_mhz=%.6f\n", c->amp_mhz);
     fprintf(f, "remote_control=%d\npw_salt=%s\npw_hash=%s\n", c->remote_control, c->pw_salt, c->pw_hash);
     fprintf(f, "standalone=%d\ngui_client_id=%s\n", c->standalone, c->gui_client_id);
+    fprintf(f, "multiflex=%d\n", c->multiflex);
     fprintf(f, "manage_slices=%d\nantenna=%s\nkeep_slice=%s\nfreqs=", c->manage_slices, c->antenna,
             c->keep_slice[0] ? c->keep_slice : "none");
     for (int i = 0; i < c->nfreqs; ++i) fprintf(f, "%s%.6f", i ? "," : "", c->freqs[i]);
@@ -710,6 +716,7 @@ int config_to_json(const struct config *c, char *out, size_t len) {
     jbuf_kv_bool(&j, "manage_slices", c->manage_slices);
     jbuf_kv_str(&j, "antenna", c->antenna);
     jbuf_kv_str(&j, "keep_slice", c->keep_slice);
+    jbuf_kv_bool(&j, "multiflex", c->multiflex);
     jbuf_kv_bool(&j, "standalone", c->standalone);
     jbuf_kv_bool(&j, "narrow_filter", c->narrow_filter);
     jbuf_kv_bool(&j, "light_display", c->light_display);

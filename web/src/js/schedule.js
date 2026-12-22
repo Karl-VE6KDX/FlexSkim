@@ -372,6 +372,7 @@ $("peSave").addEventListener("click", async () => {
 
 document.querySelectorAll('input[name="usemode"]').forEach(r => r.addEventListener("change", showMode));
 $("keepBox").addEventListener("change", showMode);
+$("mfToggle").addEventListener("click", () => setMf(!mfOn()));
 $("useNote").addEventListener("click", e => { const a = e.target.closest("a[data-sec]"); if (a) { e.preventDefault(); showSec(a.dataset.sec); } });
 $("extra").addEventListener("input", updateBandCount);
 $("antenna").addEventListener("change", updateBandCount);
@@ -470,7 +471,7 @@ async function saveSettings() {
     spot_color: $("spot_color").checked ? 1 : 0, adif_path: $("adif_path").value.trim(), lotw_path: $("lotw_path").value.trim(),
     n1mm_port: $("n1mm_on").checked ? (+$("n1mm_port").value || 12060) : 0,
     first_dax: $("first_dax").value, gain: $("gain").value, wspr_threads: +$("wspr_threads").value,
-    autostart: $("autostart").checked ? 1 : 0, manage_slices: manage ? 1 : 0, antenna: $("antenna").value, keep_slice: useMode() === "share" ? (keptLetters() || "none") : (cfg.keep_slice || "none"), stop_profile: $("stop_profile").value, standalone: $("standalone").checked ? 1 : 0, narrow_filter: $("narrow_filter").checked ? 1 : 0, mute_slices: $("mute_slices").checked ? 1 : 0, slice_agc: $("slice_agc").value, dsp_off: $("dsp_off").checked ? 1 : 0, wnb: $("wnb").checked ? 1 : 0, rfgain: rfgainFromForm(), light_display: $("light_display").checked ? 1 : 0, pan_zoom_khz: +$("pan_zoom_khz").value, remote_control: $("remote_control").checked ? 1 : 0, amp_mhz: $("amp_mhz").value || "0", cw_bands: $("cw_bands").value.replace(/m/gi, "").replace(/\s+/g, ""), iq_rate: $("iq_rate").value, iq_auto: $("iq_auto").checked ? 1 : 0, scp: $("scp").checked ? 1 : 0, ftx: $("ftx").checked ? 1 : 0,
+    autostart: $("autostart").checked ? 1 : 0, manage_slices: manage ? 1 : 0, antenna: $("antenna").value, keep_slice: useMode() === "share" ? (keptLetters() || "none") : (cfg.keep_slice || "none"), multiflex: mfOn() ? 1 : 0, stop_profile: $("stop_profile").value, standalone: $("standalone").checked ? 1 : 0, narrow_filter: $("narrow_filter").checked ? 1 : 0, mute_slices: $("mute_slices").checked ? 1 : 0, slice_agc: $("slice_agc").value, dsp_off: $("dsp_off").checked ? 1 : 0, wnb: $("wnb").checked ? 1 : 0, rfgain: rfgainFromForm(), light_display: $("light_display").checked ? 1 : 0, pan_zoom_khz: +$("pan_zoom_khz").value, remote_control: $("remote_control").checked ? 1 : 0, amp_mhz: $("amp_mhz").value || "0", cw_bands: $("cw_bands").value.replace(/m/gi, "").replace(/\s+/g, ""), iq_rate: $("iq_rate").value, iq_auto: $("iq_auto").checked ? 1 : 0, scp: $("scp").checked ? 1 : 0, ftx: $("ftx").checked ? 1 : 0,
     freqs: freqs.map(f => f.toFixed(6)).join(","), ants: antsFromForm().join(","),
     lf630: lfToken("630m"), lf2200: lfToken("2200m"),
     aprs: aprsOn ? 1 : 0, aprs_mhz: $("aprs_mhz").value, aprs_hf: $("aprs_hf").value, aprs_ant: $("aprs_ant").value, igate: $("igate").checked ? 1 : 0,

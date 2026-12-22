@@ -74,6 +74,7 @@ struct config {
     char cw_bands[32];     ///< Bands to open a DAX IQ stream on for CW (test), e.g. "20,17,15,10" ("" = none, max 4)
     bool iq_auto;          ///< A band with 2+ digital modes ticked gets one IQ stream instead of a slice per mode
     int iq_rate;           ///< DAX IQ sample rate, Hz (24000, 48000, 96000 or 192000)
+    int multiflex;         ///< Share the radio: run as a second station (multiFLEX, switched on in the radio if off)
     char keep_slice[9];    ///< Slices kept for the operator in managed mode ("AB"): never closed, receivers left free
     int nplans;
     struct plan plans[MAX_PLANS]; ///< plan1..plan8 in the file: "Name|freqs|ants|cw_bands|iq_rate[|lf630|lf2200]"
