@@ -147,7 +147,7 @@ function renderHeader() {
   if (s.version) { $("ver").textContent = "v" + s.version; $("verFoot").textContent = "v" + s.version; }
   if (s.profiles !== undefined && s.profiles !== profileList && cfg) { profileList = s.profiles; renderProfiles($("stop_profile").value); }
   const model = s.radio_model ? s.radio_model + ` · ${s.max_slices} slices` : "";
-  $("station").textContent = [model, s.station ? (s.station.startsWith("OctoSkim") ? "own station" : "following " + s.station) : ""].filter(Boolean).join(" · ");
+  $("station").textContent = [model, s.station ? (s.mflex === 1 ? "own station (multiFLEX)" : s.station.startsWith("OctoSkim") ? "own station" : "following " + s.station) : ""].filter(Boolean).join(" · ");
   const runCls = { running: "ok", connecting: "warn", reconnecting: "warn", error: "bad", stopped: "" }[s.run];
   setDot("dotRadio", runCls);
   $("txtRadio").textContent = { running: "Running", connecting: "Connecting", reconnecting: "Reconnecting", error: "Problem", stopped: "Stopped" }[s.run] || s.run;
@@ -172,6 +172,15 @@ function renderHeader() {
     setDot("dotPsk", pk.fail_run ? (pk.sent ? "warn" : "bad") : "ok");
     $("txtPsk").textContent = `PSKReporter ${pk.sent.toLocaleString()} sent` + (pk.fail_run ? ", sending failed" : "");
     $("pillPsk").title = (pk.last_ok ? `Last batch sent ${new Date(pk.last_ok * 1000).toISOString().slice(11, 16)} UTC. ` : "Nothing sent yet: reports go out in batches every 5 minutes. ") + `${pk.waiting} waiting.`;
+  }
+  // Share the radio as a second station (0.34.1): green when OctoSkim is its own multiFLEX station, amber when the
+  // radio refused and OctoSkim fell back to SmartSDR's station.
+  $("pillMf").classList.toggle("hidden", !s.mflex);
+  if (s.mflex) {
+    setDot("dotMf", s.mflex === 1 ? "ok" : "warn");
+    $("txtMf").textContent = s.mflex === 1 ? "multiFLEX" : "multiFLEX off";
+    $("pillMf").title = s.mflex === 1 ? "OctoSkim is its own station next to SmartSDR: its panadapters stay out of SmartSDR's window and your SmartSDR slices are left alone."
+      : "The radio refused OctoSkim a station of its own, so it joined your SmartSDR station (its panadapters show in SmartSDR). Turn on multiFLEX in SmartSDR: Settings > Radio Setup.";
   }
   const sc = s.sched;
   $("pillPlan").classList.toggle("hidden", !sc || !sc.on || !sc.plan);

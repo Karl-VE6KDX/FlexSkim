@@ -153,7 +153,7 @@ async function pollStatus() {
   const col = (...c) => `<div class="scol">${c.join("")}</div>`;
   // The operator's own slices OctoSkim leaves alone (0.34.1)
   const ys = (state && state.yours) || [];
-  const yoursCard = ys.length ? `<div class="card scard"><h4>Your slices</h4><div class="sub" style="margin-bottom:6px">OctoSkim sees these and leaves them alone.</div>` +
+  const yoursCard = ys.length ? `<div class="card scard"><h4>${state.mflex === 1 ? "SmartSDR's slices" : "Your slices"}</h4><div class="sub" style="margin-bottom:6px">${state.mflex === 1 ? "On your SmartSDR station. OctoSkim is a separate station (multiFLEX) with letters of its own, and leaves these alone." : "OctoSkim sees these and leaves them alone."}</div>` +
     ys.map(y => `<div class="loadrow yourSl" style="opacity:.75"><span><b>${esc(y.letter)}</b></span><div>${(+y.mhz).toFixed(4)} MHz ${esc(y.mode)}${y.ant ? " · " + esc(y.ant) : ""}${y.dax ? " · DAX audio " + y.dax : ""}${y.tx ? " · TX" : ""}<div class="sub">${y.kept ? "kept for you" : "yours"}</div></div></div>`).join("") + `</div>` : "";
   $("statusCards").innerHTML = radioCard + col(healthCard, pcCard, yoursCard) + col(gpsCard, timeCard) + col(spotsCard(), agCard(st.ag)) + audioCard + iqCard;
   const groups = Object.entries(r).filter(([k, v]) => v && typeof v === "object" && !Array.isArray(v));

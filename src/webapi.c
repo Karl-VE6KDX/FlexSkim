@@ -623,7 +623,8 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
                     }
                 pthread_mutex_unlock(&g.disc_lock);
                 const size_t l = strlen(extra);
-                snprintf(extra + l, sizeof(extra) - l, ",\"yours\":[%s],\"keep_slice\":\"%s\"", ys, g.run_cfg.keep_slice);
+                snprintf(extra + l, sizeof(extra) - l, ",\"yours\":[%s],\"keep_slice\":\"%s\",\"mflex\":%d", ys, g.run_cfg.keep_slice,
+                         !atomic_load(&g.running) ? 0 : (g.own_station && !g.run_cfg.standalone) ? 1 : g.share_bound ? 2 : 0);
             }
             const size_t el = strlen(extra);
             snprintf(extra + el, sizeof(extra) - el,
