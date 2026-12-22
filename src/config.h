@@ -74,7 +74,8 @@ struct config {
     char cw_bands[32];     ///< Bands to open a DAX IQ stream on for CW (test), e.g. "20,17,15,10" ("" = none, max 4)
     bool iq_auto;          ///< A band with 2+ digital modes ticked gets one IQ stream instead of a slice per mode
     int iq_rate;           ///< DAX IQ sample rate, Hz (24000, 48000, 96000 or 192000)
-    char keep_slice[2];    ///< On Stop/exit in managed mode, close every slice except this letter ("" = only our own)
+    int multiflex;         ///< Share the radio: run as a second station (multiFLEX, switched on in the radio if off)
+    char keep_slice[9];    ///< Slices kept for the operator in managed mode ("AB"): never closed, receivers left free
     int nplans;
     struct plan plans[MAX_PLANS]; ///< plan1..plan8 in the file: "Name|freqs|ants|cw_bands|iq_rate[|lf630|lf2200]"
     bool sched_on;         ///< change plans automatically by the schedule
@@ -89,6 +90,7 @@ struct config {
     bool spot_color;       ///< colour panadapter spots by DXCC need
     bool log_detail;       ///< detailed log for troubleshooting (every stream, command and radio message)
     bool wspr_deep;        ///< WSPR decoder depth: 1 = WSJT-X Deep (default), 0 = Normal
+    int ftx_depth;         ///< FT8/FT4 decoder depth (0.34.0): 3 Deep (default), 2 Normal, 1 Fast, as WSJT-X
     char wspr60[12];       ///< 60m WSPR dial: "" = by grid (Americas 5.3647, else 5.2872), or "5.2872" / "5.3647"
     char lf630[24];        ///< 630 m slice modes: "W" (WSPR, default), "FW120".."FW1800" (FST4W), "F60"/"F120"/"F300" (FST4), space separated
     char lf2200[24];       ///< same for 2200 m
@@ -107,7 +109,14 @@ struct config {
     char ag_host[128];     ///< its address ("" = find it on the LAN)
     char ag_map[64];       ///< ports without a Flex binding in the AG: "A=ANT1,B=ANT2" ("" = bound ports only)
     char position[48];     ///< exact station position (lat, lon) for the APRS map and iGate; "" = middle of the grid square
+    // Modules (0.35.0): what the operator chose to use. Off = hidden on the page and never started; settings are kept.
+    char modules[96];      ///< "wspr,ft8,fst4,cw,aprs,spots,sched,ag" (any of them, comma separated)
+    bool setup_done;       ///< the first-start setup page was finished (false on a new install)
 };
+/// Every module name, in page order.
+#define CONFIG_MODULES "wspr,ft8,fst4,cw,aprs,spots,sched,ag"
+/// True if module m ("cw") is switched on in c.
+bool config_module_on(const struct config *c, const char *m);
 
 /// Writes plan p as "Name|freqs|ants|cw_bands|iq_rate".
 void config_plan_text(const struct plan *p, char *out, size_t len);

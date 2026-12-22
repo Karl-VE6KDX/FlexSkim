@@ -31,7 +31,7 @@ them all in one process. No SmartSDR, DAX driver or WSJT-X instances are needed 
 | **HF APRS** (AFSK 300) | the band's IQ stream, or one USB slice (30 m 10.1476, 20 m 14.0996, 40 m 7.0326) | same APRS map, marked by band; iGate |
 
 The decoders are the real ones: WSPR is WSJT-X 3.0.1's `wsprd` (Normal or Deep), FST4/FST4W is WSJT-X 3.0.1's own
-Fortran decoder, FT8/FT4 is [ft8_lib](https://github.com/kgoba/ft8_lib), CW uses the DeepCW neural model, and APRS
+Fortran decoder, FT8/FT4 is WSJT-X 3.0.1's own FT8 and FT4 decoders (since 0.34.0; [ft8_lib](https://github.com/kgoba/ft8_lib) in builds without Fortran), CW uses the DeepCW neural model, and APRS
 uses OctoSkim's own AFSK demodulators (several running side by side, like Dire Wolf) with a full APRS parser (Mic-E,
 compressed, objects, weather, messages).
 Automatic tests decode real recordings on every build and check them against WSJT-X line for line.
@@ -45,7 +45,7 @@ iPad or iPhone, with times in UTC or local. The built-in **Help** page (also `HE
 
 Tested on FLEX-6700s (SmartSDR v4.x). OctoSkim reads the model when it connects and fits its slices, panadapters and
 IQ streams to it: 8 slices on a 6700, 4 on a 6600/6500/8600/AU-520, 2 on a 6400/6300/8400/AU-510. Other models
-were only tested against a simulated radio, so reports are welcome (Settings > Advanced > Save support report).
+were only tested against a simulated radio, so reports are welcome (Settings > Troubleshooting > Save support report).
 
 ## Install
 
@@ -105,7 +105,7 @@ src/ftxlog.c        FT8/FT4/FST4 message log, activity history, spots
 src/schedrun.c      band-plan scheduler thread
 src/app.h           shared program state
 src/decoder_*.c     WSPR (wsprd) and FST4 (WSJT-X Fortran) wrappers
-src/ftx.c, cw*.c    FT8/FT4 (ft8_lib) and the CW skimmer (DeepCW + ONNX Runtime)
+src/ftx.c, cw*.c    FT8/FT4 (WSJT-X decoder, ft8_lib fallback) and the CW skimmer (DeepCW + ONNX Runtime)
 src/iq.c, wf.c      DAX IQ streams, Console waterfalls
 src/aprs.c          APRS: AFSK 1200 (2 m) and 300 (HF) demodulators, AX.25/APRS parser, receive-only iGate
 src/outfeed.c       PSKReporter, telnet spot port, WSJT-X UDP; wsprnet.c: WSPRnet

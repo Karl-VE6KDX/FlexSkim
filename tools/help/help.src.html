@@ -79,20 +79,25 @@
   <a href="#status">8. Status page</a>
   <a href="#settings">9. Settings, one by one</a>
   <a class="sub" href="#set-radio">Radio</a>
-  <a class="sub" href="#set-ag">Antenna Genius</a>
+  <a class="sub" href="#set-station">Your station</a>
+  <a class="sub" href="#set-modules">Modules</a>
   <a class="sub" href="#set-slices">Bands and slices</a>
-  <a class="sub" href="#set-cw">CW skimmer</a>
   <a class="sub" href="#set-reporting">Reporting</a>
+  <a class="sub" href="#set-cw">CW skimmer</a>
   <a class="sub" href="#set-spots">Spots and log</a>
   <a class="sub" href="#set-aprs">APRS</a>
+  <a class="sub" href="#set-ag">Antenna Genius</a>
   <a class="sub" href="#set-look">Appearance</a>
-  <a class="sub" href="#set-advanced">Advanced</a>
+  <a class="sub" href="#set-startup">Start-up and devices</a>
+  <a class="sub" href="#set-advanced">Performance</a>
+  <a class="sub" href="#set-trouble">Troubleshooting</a>
   <a href="#modes">10. Following SmartSDR or running on its own</a>
   <a href="#mobile">11. Phones, tablets and View only</a>
   <a href="#station">12. Your station: amplifier, antennas, DAX, clock</a>
   <a href="#trouble">13. Troubleshooting</a>
   <a href="#longrun">14. Running all the time</a>
   <a href="#about">15. About</a>
+  <a href="#glossary">16. Words used in OctoSkim</a>
 </nav>
 <main>
 
@@ -138,17 +143,18 @@ sh install.sh</pre>
 <div class="note"><b>Only one OctoSkim per radio</b>If OctoSkim runs on both a Linux PC and a Windows PC, they will fight over the radio's slices. Stop one of them (on Linux: <code>sudo systemctl disable --now octoskim</code>).</div>
 
 <h3 id="first">First start and finding the radio</h3>
+<p><b>The setup page.</b> The first time OctoSkim opens, a short setup asks four things: the radio's address (radios found on your network are offered with one click), your callsign and grid, how OctoSkim uses the radio (see <a href="#modes">section 10</a>), and which <b>modules</b> you want: WSPR, FT8 and FT4, FST4 and FST4W, CW skimmer, APRS, Spots and alerts, Schedule and Antenna Genius. Modules you leave off are hidden everywhere and never start, which keeps OctoSkim light on an older PC; add them later under <a href="#set-modules">Settings &gt; Modules</a>. <b>Later</b> closes the setup until the next time the page opens; <b>Run the setup again</b> under Settings &gt; Modules brings it back. After the setup, a <b>Getting started</b> card at the top of every page ticks off the remaining steps (bands ticked, uploads, first Start) and disappears when they are done.</p>
+{{IMG:setup|The first-start setup, step 4: modules.}}
 <p>On a fresh install OctoSkim listens for radios on your network. If it finds exactly one, it fills in the address by itself. Otherwise open <b>Settings</b>: radios that were found are listed under <i>Radio IP address</i> with a <b>Use this radio</b> button. Radios are only listed while OctoSkim is stopped.</p>
-<p>OctoSkim reads the radio's model when it connects and limits the band choices to the number of slices the radio has (FLEX-6700: 8; 6600, 6500, 8600 and Aurora AU-520: 4; 6400, 6300, 8400 and AU-510: 2). Each slice and each IQ stream needs a panadapter, and the radio has as many panadapters as slices, so on a 2- or 4-slice radio IQ streams compete with slices; a CW-only IQ stream on a band that has a slice shares that slice's panadapter. Anything that doesn't fit is named in the message bar under the header (in amber). So far OctoSkim has been run on FLEX-6700s; other models were tested only against a simulated radio, so please send a support report (Settings &gt; Advanced) if something doesn't work.</p>
+<p>OctoSkim reads the radio's model when it connects and limits the band choices to the number of slices the radio has (FLEX-6700: 8; 6600, 6500, 8600 and Aurora AU-520: 4; 6400, 6300, 8400 and AU-510: 2). Each slice and each IQ stream needs a panadapter, and the radio has as many panadapters as slices, so on a 2- or 4-slice radio IQ streams compete with slices; a CW-only IQ stream on a band that has a slice shares that slice's panadapter. Anything that doesn't fit is named in the message bar under the header (in amber). So far OctoSkim has been run on FLEX-6700s; other models were tested only against a simulated radio, so please send a support report (Settings &gt; Troubleshooting) if something doesn't work.</p>
 
 <h2 id="quick">3. Quick start</h2>
 <ol class="steps">
-  <li>Open <b>Settings</b>.</li>
-  <li><b>Radio:</b> check the radio's IP address. Tick <b>Run without SmartSDR</b> if SmartSDR won't be running (recommended for a dedicated skimmer).</li>
-  <li><b>Slices:</b> choose <b>Let OctoSkim open slices on the bands I pick</b> and tick the bands and modes you want (each slice and each IQ stream uses one of the radio's 8 panadapters; a band with two or more modes ticked uses one IQ stream). Choose the antenna for each band with the small drop-down on the band.</li>
-  <li><b>Reporting:</b> enter your callsign and grid, and tick <b>Upload decodes to WSPRnet</b> if you want to report.</li>
+  <li>Go through the <b>setup page</b> that opens on the first start (radio, your call and grid, how OctoSkim uses the radio, modules). Most people pick <b>Share the radio with me</b>.</li>
+  <li><b>Settings &gt; Bands and slices</b> opens next: tick the bands and modes you want. The <b>Radio receivers</b> bar shows how many of the radio's panadapters (one per slice or IQ stream) you use and how many are free. Choose the antenna for each band with the small drop-down on the band.</li>
+  <li><b>Settings &gt; Reporting</b>: tick <b>Upload decodes to WSPRnet</b> and <b>PSKReporter</b> if you want to report.</li>
   <li>Press <b>Save and apply</b>, then <b>Start</b> (top right) if it isn't running already.</li>
-  <li>WSPR slots start at every even minute (00, 02, 04 ... past the hour) and a transmission lasts almost 2 minutes, so each slot's decodes appear a few seconds before the next even minute. The countdown in the header shows when. The first full slot starts at the next even minute after OctoSkim starts, so the first decodes come 2 to 4 minutes after Start.</li>
+  <li>WSPR slots start at every even minute and a transmission lasts almost 2 minutes, so each slot's decodes appear a few seconds before the next even minute. The countdown in the header shows when. FT8 decodes come every 15 seconds.</li>
 </ol>
 {{IMG:set_slices|Settings, Bands and slices: 2200 m and 630 m WSPR slices, 30 m and 20 m as IQ streams (two or more modes each), 17 m WSPR.}}
 
@@ -228,7 +234,7 @@ sh install.sh</pre>
 
 <h2 id="ft8">7b. FT8/FT4 page</h2>
 <p>Each band card has an activity bar like the WSPR cards: decodes per 2 minutes over the last hour, with FT8 and FT4 stacked in two shades on a band that has both, plus the decodes and stations of the last hour.</p>
-<p>FT8 and FT4 come from two places: slices you set to FT8 or FT4 in the band grid (<a href="#set-slices">Settings, Slices</a>), and the CW skimmer's IQ streams. When <b>Settings &gt; CW skimmer &gt; Also decode FT8 and FT4 inside these streams</b> is ticked, OctoSkim also decodes FT8 and FT4 from the CW skimmer's IQ streams, on every band whose stream covers the mode's dial frequency (at 96 kHz: FT8 and FT4 on 20 m and 17 m, FT8 on 15 m and 10 m). It needs no extra slices, and bands where a slice already decodes that mode are skipped. Like the WSPR page, the FT8/FT4 page has two views. <b>Bands</b> shows a card for each FT8 or FT4 slice (slice, dial, DAX, antenna, decodes and stations calling CQ in the last cycle, the strongest and furthest station, audio captured) and one for each IQ stream that decodes FT8/FT4. <b>Decodes</b> lists the messages of the last two cycles of each band and mode, newest first, with SNR, DT, frequency and the distance to stations that send a grid. Each station is also spotted on the panadapter, at most every 10 minutes per band and mode. Decoding uses ft8_lib (MIT licence, Kārlis Goba).</p>
+<p>FT8 and FT4 come from two places: slices you set to FT8 or FT4 in the band grid (<a href="#set-slices">Settings, Slices</a>), and the CW skimmer's IQ streams. When <b>Settings &gt; CW skimmer &gt; Also decode FT8 and FT4 inside these streams</b> is ticked, OctoSkim also decodes FT8 and FT4 from the CW skimmer's IQ streams, on every band whose stream covers the mode's dial frequency (at 96 kHz: FT8 and FT4 on 20 m and 17 m, FT8 on 15 m and 10 m). It needs no extra slices, and bands where a slice already decodes that mode are skipped. Like the WSPR page, the FT8/FT4 page has two views. <b>Bands</b> shows a card for each FT8 or FT4 slice (slice, dial, DAX, antenna, decodes and stations calling CQ in the last cycle, the strongest and furthest station, audio captured) and one for each IQ stream that decodes FT8/FT4. <b>Decodes</b> lists the messages of the last two cycles of each band and mode, newest first, with SNR, DT, frequency and the distance to stations that send a grid. Each station is also spotted on the panadapter, at most every 10 minutes per band and mode. Decoding uses WSJT-X's own FT8 and FT4 decoders (since 0.34.0), with AP decoding for your callsign; <b>Settings &gt; Performance &gt; FT8/FT4 decoding</b> sets the depth (Deep, Normal or Fast, as in WSJT-X).</p>
 
 <h2 id="feeds">7c. Sending spots out (PSKReporter, telnet, RBN)</h2>
 <p>Under <b>Settings &gt; Reporting</b> (your callsign and grid must be filled in):</p>
@@ -253,7 +259,7 @@ sh install.sh</pre>
 
 <p>The line of dots under the filters shows the country file, your log and how many DX clusters are connected; hover for details or click for the <b>Spots and log</b> card on the Status page. When alerts are on, a <b>Recent alerts</b> box above the list shows the alerts of the last 30 minutes, newest first. It grows to 10 rows and then scrolls, and disappears when there are none.</p>
 <h2 id="sched">7e. Schedule page (plans)</h2>
-<p>Propagation changes through the day, so the best bands at noon are not the best at midnight. A <b>plan</b> is a saved set of bands: the WSPR, FT8 and FT4 chips with their antennas, plus the CW skimmer bands and IQ stream width. The <b>schedule</b> switches between plans by itself, at UTC times or at sunrise and sunset at your grid. It needs "Let OctoSkim open slices" (Settings &gt; Bands and slices).</p>
+<p>Propagation changes through the day, so the best bands at noon are not the best at midnight. A <b>plan</b> is a saved set of bands: the WSPR, FT8 and FT4 chips with their antennas, plus the CW skimmer bands and IQ stream width. The <b>schedule</b> switches between plans by itself, at UTC times or at sunrise and sunset at your grid. It needs OctoSkim to open its own slices (Settings &gt; Radio: <i>OctoSkim runs the radio</i> or <i>Share the radio with me</i>).</p>
 {{IMG:schedule|The Schedule page: the switch, today's timeline, the plans and when to switch.}}
 <div class="tscroll"><table>
   <tr><th>Part</th><th>What it does</th></tr>
@@ -342,7 +348,7 @@ sh install.sh</pre>
 <p><b>Everything the radio reports (raw values)</b> opens every value and meter the radio sends, for the curious.</p>
 
 <h2 id="settings">9. Settings, one by one</h2>
-<p>Settings are split into sections, picked from the menu on the left (on a phone, along the top): Radio, Bands and slices, CW skimmer, Reporting, Spots and log, APRS, Appearance and Advanced. Change what you need, then press <b>Save and apply</b> in the bar that stays at the bottom of the screen. It turns amber when there are unsaved changes, and an amber dot marks each section you changed. OctoSkim reconnects with the new settings straight away when they affect the radio; if it was running, it keeps running. Reporting, Spots and log, logging and the schedule are applied without touching the radio.</p>
+<p>Settings are split into sections, in the order you set things up, picked from the menu on the left (on a phone, along the top): Radio, Your station, Modules, Bands and slices, Reporting, then one section per module (CW skimmer, Spots and log, APRS, Antenna Genius; a module that is off has no section), Appearance, Start-up and devices, Performance and Troubleshooting. Change what you need, then press <b>Save and apply</b> at the bottom. Each section has a <b>?</b> next to its title that opens its part of this guide. Long explanations show their first sentence with a <b>More</b> link, and words with a dotted underline (slice, panadapter, DAX, IQ stream and others) explain themselves when you hover or tap them; they are all in <a href="#glossary">section 16</a>.</p>
 
 <h3 id="set-radio">Radio</h3>
 {{IMG:set_radio|Settings, Radio.}}
@@ -350,8 +356,23 @@ sh install.sh</pre>
   <tr><th>Setting</th><th>What it does</th></tr>
   <tr><td>Radio IP address</td><td>The radio's address, for example 192.168.1.50. Radios found on the network are listed underneath while OctoSkim is stopped.</td></tr>
   <tr><td>SmartSDR station</td><td>When following SmartSDR: the station name SmartSDR shows (usually the PC's name). Leave empty to follow the first one found.</td></tr>
-  <tr><td>Run without SmartSDR</td><td>OctoSkim signs in to the radio as its own station called "OctoSkim", so SmartSDR and its PC can be off. When OctoSkim first starts it closes every slice on the radio; later restarts (Save, a plan switch, a reconnect) close only OctoSkim's own, so a slice you open in SmartSDR meanwhile stays. Its panadapters are kept tiny and slow, since nobody looks at them. See <a href="#modes">section 10</a>.</td></tr>
+  <tr id="set-use"><td>How OctoSkim uses the radio</td><td>Three choices, see <a href="#modes">section 10</a>:<br>
+    <b>OctoSkim runs the radio</b>: OctoSkim signs in as its own station called "OctoSkim", so SmartSDR and its PC can be off. It opens a slice for each band you tick under Bands and slices. When it first starts it closes every slice on the radio; later restarts (Save, a plan switch, a reconnect) close only OctoSkim's own. Its panadapters are kept tiny and slow, since nobody looks at them.<br>
+    <b>Share the radio with me</b>: OctoSkim opens a slice for each band you tick, next to yours. With the <b>multiFLEX</b> switch on (the default; OctoSkim switches multiFLEX on in the radio if it is off, the same setting as SmartSDR's Settings &gt; Radio Setup), OctoSkim signs in as a second station called OctoSkim: it never touches any SmartSDR slice, and its panadapters and IQ streams stay out of SmartSDR's window, so SmartSDR has less to draw (on an older PC this keeps SmartSDR's audio clean). The header then shows a green <b>multiFLEX</b> pill, and Status lists your slices as "SmartSDR's slices" (each station has letters of its own, so both can have an A). With the switch off, or if the radio refuses, it joins your SmartSDR station, as described next: the pill turns amber (<b>multiFLEX off</b>) and the run message says how to turn it on. <b>Keep these slices for me</b> (A to H, A by default) are yours for SSB, CW, monitoring or a digital program: OctoSkim never closes or retunes them, never takes their DAX channel, and leaves their receivers and panadapters free, so on a 6700 with A and B kept it plans with 6. Start and Stop close your other slices to make room. Status and the Console list your slices greyed as "kept for you".<br>
+    <b>I tune the slices, OctoSkim listens</b>: you open and tune every slice in SmartSDR; OctoSkim opens and closes nothing. It decodes the slices in DIGU or USB on a WSPR, FT8 or FT4 dial frequency (for example 14.0956, 14.074 or 14.080), picking the decoder from the frequency, and sets their DAX audio channel. Other slices (SSB, CW, monitoring) are listed as yours and left alone. Open, close or retune a slice and OctoSkim follows within 15 seconds. <b>Only these slices</b> (Bands and slices) limits it to some letters, for example <code>ABC</code>.</td></tr>
 </table></div>
+
+<h3 id="set-station">Your station</h3>
+<div class="tscroll"><table>
+  <tr><th>Setting</th><th>What it does</th></tr>
+  <tr><td>Your callsign</td><td>Your call, as the receiving (reporting) station on WSPRnet and PSKReporter. FT8 and FST4 AP decoding uses it to dig out replies to you.</td></tr>
+  <tr><td>Your grid</td><td>Your 4 or 6 character Maidenhead locator. Used for every km column and to pick the 60 m WSPR frequency.</td></tr>
+  <tr><td>Your position</td><td>Optional exact position for the APRS map, distances and the iGate. Decimal (<code>45.4215, -75.6972</code>) or degrees, minutes, seconds. Blank uses the middle of your grid square.</td></tr>
+</table></div>
+
+<h3 id="set-modules">Modules</h3>
+{{IMG:set_modules|Settings, Modules.}}
+<p>One switch per module: <b>WSPR</b>, <b>FT8 and FT4</b>, <b>FST4 and FST4W</b> (630 m and 2200 m), <b>CW skimmer</b>, <b>APRS</b>, <b>Spots and alerts</b>, <b>Schedule</b> and <b>Antenna Genius</b>. A module that is off is hidden: its page, its Settings section, its band chips and its header pill. It also never starts: no slices or IQ streams for its modes, no decoder, no uploads for it, no cluster or Antenna Genius connection. Its settings stay saved, so switching it back on brings everything back as it was. Console, Status, Settings and Help are always there. A new install starts with WSPR and FT8/FT4; an update from before 0.35.0 switches on every module the settings already use. <b>Run the setup again</b> opens the first-start setup.</p>
 
 <h3 id="set-ag">Antenna Genius</h3>
 {{IMG:set_ag|Settings, Antenna Genius (with the simulator).}}
@@ -366,9 +387,9 @@ sh install.sh</pre>
 <h3 id="set-slices">Bands and slices</h3>
 <div class="tscroll"><table>
   <tr><th>Setting</th><th>What it does</th></tr>
-  <tr><td>Let OctoSkim open slices on the bands I pick</td><td>OctoSkim opens one slice for each mode you tick, each on its own panadapter, in DIGU on that mode's dial frequency. Recommended.</td></tr>
-  <tr><td>Skim the slices I open in SmartSDR</td><td>OctoSkim decodes slices you open yourself. Tune them in DIGU or USB to a WSPR, FT8 or FT4 dial frequency (for example 14.0956, 14.074 or 14.080): OctoSkim picks the decoder from the frequency. <b>Only these slices</b> limits it to some letters, for example <code>ABC</code>.</td></tr>
-  <tr><td>Band grid</td><td>Each band has three chips, <b>WSPR</b>, <b>FT8</b> and <b>FT4</b> (2200 m and 630 m have <b>WSPR</b>, <b>FST4W</b> and <b>FST4</b> instead, see below). Every chip you tick is one slice on that mode's dial frequency, so you can mix freely: for example 4 bands of WSPR and 4 of FT8, or WSPR and FT8 on the same band (two slices). An FT8 or FT4 slice costs the radio no more than a WSPR one; its messages go to the <a href="#ft8">FT8/FT4 page</a>, the panadapter and the spot feeds. Each band has its own <b>antenna</b> drop-down. The line above the grid counts slices, IQ streams, panadapters (the radio has 8) and antennas.</td></tr>
+  <tr><td>(the line at the top)</td><td>Shows which choice is set under Settings &gt; Radio, <a href="#set-use">How OctoSkim uses the radio</a>. With <i>I tune the slices, OctoSkim listens</i> this section only has <b>Only these slices</b>.</td></tr>
+  <tr><td>Radio receivers bar</td><td>One box per panadapter the radio has (one per slice, one per IQ stream): grey for slices you keep for yourself, blue for OctoSkim's slices, purple for its IQ streams, dark for free ones. It says how many are free, turns amber when every one is used and red when the ticked bands won't fit (the last ones then don't open). The line under it lists the slices and streams in words.</td></tr>
+  <tr><td>Band grid</td><td>Each band has three chips, <b>WSPR</b>, <b>FT8</b> and <b>FT4</b> (2200 m and 630 m have <b>WSPR</b>, <b>FST4W</b> and <b>FST4</b> instead, see below). Every chip you tick is one slice on that mode's dial frequency, so you can mix freely: for example 4 bands of WSPR and 4 of FT8, or WSPR and FT8 on the same band (two slices). An FT8 or FT4 slice costs the radio no more than a WSPR one; its messages go to the <a href="#ft8">FT8/FT4 page</a>, the panadapter and the spot feeds. Each band has its own <b>antenna</b> drop-down. The line above the grid counts slices, IQ streams, panadapters (the radio has 8, less any slices you keep for yourself) and antennas.</td></tr>
   <tr id="set-iqauto"><td>Bands with two or more modes use one IQ stream</td><td>On (the default), a band where you tick two or three modes, for example 20 m WSPR + FT8 + FT4, gets no slices at all: OctoSkim opens one DAX IQ stream for it, just wide enough for the ticked modes (20 m WSPR + FT8 + FT4 fits in 48 kHz; 10 m with FT4 on 28.180 needs 192 kHz), and decodes every ticked mode from it. The tile shows <span style="background:#2e7d5b;color:#fff;border-radius:8px;padding:1px 6px;font-size:11px">IQ</span>. Its WSPR card says "IQ 20m stream". A band you also tick for CW shares that band's CW stream. Why: one stream uses one panadapter instead of three, and when the radio is loaded it drops short blocks of the slices' audio, which spoils WSPR, while the IQ streams came through whole. Limits: 4 IQ streams in all (the radio's IQ channels, shared with the CW skimmer), and 8 panadapters: one per slice plus one per IQ stream. A typical full setup is 4 IQ bands plus 4 slices (for example 630, 160, 80 and 60 m). 60 m can be an IQ band too (WSPR and FT8 fit in one 24 kHz stream), but it is never skimmed for CW. Off: every ticked mode is its own slice, as before.</td></tr>
   <tr><td>Antennas and receivers</td><td>All slices on one receiver (SCU) must use the same antenna, so you can use as many different antennas as the radio has SCUs (FLEX-6700: 2). For example RX A for some bands and RX B or ANT1 for the rest.</td></tr>
   <tr id="set-fst4"><td>FST4W and FST4 (2200 m, 630 m)</td><td>The 2200 m (0.1360 MHz) and 630 m (0.4742 MHz) tiles have three chips: <b>WSPR</b>, <b>FST4W</b> and <b>FST4</b>, each with its period in seconds next to it. All three decode from the same slice, so ticking FST4W or FST4 costs no extra slice. <b>FST4W</b> is the beacon mode (like WSPR, periods 120, 300, 900 or 1800 s; WSJT-X's default is 120). Its decodes appear on the WSPR page, marked FST4W-120 and so on, and are uploaded to WSPRnet with their mode. <b>FST4</b> is the QSO mode (periods 60, 120 or 300 s); its messages go to the FT8/FT4 page (630m FST4 card), the panadapter and PSKReporter. OctoSkim uses WSJT-X 3.0.1's own FST4 decoder at its deepest setting: FST4W looks 1400-1600 Hz (WSJT-X's default), FST4 200-2900 Hz. A slice with FST4 on gets a 100-3000 Hz filter. Pick the period the stations on the band use: on 630 m most FST4W beacons run 120 s, and some 300 s or longer. An FST4W-1800 period lasts 30 minutes, so its first decodes come after the first full half hour. Plans keep their own choices too: the plan editor on the Schedule tab has the same three chips, so a night plan can add FST4 while a day plan runs WSPR only. When a plan switches in, its choices show here. Plans saved before 0.28.1 use whatever is set here until you edit them.</td></tr>
@@ -387,9 +408,10 @@ sh install.sh</pre>
   <tr><td>Panadapter zoom</td><td>Zooms each of OctoSkim's panadapters onto the WSPR window so you can see the traces. 2 kHz fills the pan with the window.</td></tr>
   <tr id="set-amp"><td>Amplifier band data follows</td><td>For an amplifier switched by the radio's USB cables (CAT or BCD) with Source set to "TX Slice". OctoSkim makes the chosen band's slice the TX slice, so the amplifier goes to that band and picks its antenna for it. OctoSkim never transmits. <b>No TX slice</b> leaves none of OctoSkim's slices as TX; the radio may then report any band to the amplifier.</td></tr>
   <tr><td>Slow panadapter and waterfall updates</td><td>Runs OctoSkim's panadapters at 5 frames a second and the slowest waterfall rate. With 8 panadapters at full speed the radio can't send all the audio (about 76% got through); with this on it sends 100%. Recommended.</td></tr>
-  <tr><td>When stopping, load SmartSDR profile</td><td>When following SmartSDR: loads a SmartSDR global profile when OctoSkim stops. <i>My layout from before OctoSkim started</i> saves your layout as "OctoSkim saved layout" on each Start and puts it back on Stop.</td></tr>
-  <tr><td>When stopping, keep</td><td><b>Slice A only</b> closes every other slice on Stop, yours included. <b>All my own slices</b> closes only OctoSkim's.</td></tr>
+  <tr><td>When stopping, load SmartSDR profile</td><td>Shown only with Share the radio and multiFLEX off (as its own station OctoSkim can't change SmartSDR's layout, so it never loads a profile). When following SmartSDR: loads a SmartSDR global profile when OctoSkim stops. <i>My layout from before OctoSkim started</i> saves your layout as "OctoSkim saved layout" on each Start and puts it back on Stop.</td></tr>
 </table></div>
+
+<p><b>What restarts and what doesn't.</b> Like SmartSDR, OctoSkim changes a running slice in place where it can: a band's antenna (if the band has its own slice), AGC, the noise tools, WNB, preamp, mute, the narrow filter and the panadapter zoom apply straight away and every band keeps decoding. Adding or removing a band, moving a band in or out of an IQ stream, the CW skimmer bands, APRS and How OctoSkim uses the radio set the slices up again, which takes a few seconds and loses the WSPR slot in progress. After Save and apply the message next to the button says which happened.</p>
 
 <h3 id="set-cw">CW skimmer</h3>
 <p>Bands to skim for CW (up to 4), the IQ stream width, whether to decode FT8 and FT4 inside those streams too, and the Super Check Partial check. See <a href="#cw">section 7</a>. You can skim CW alone: untick every band under Bands and slices and tick CW bands here; OctoSkim then opens no slices at all. Plans can be CW-only too.</p>
@@ -401,8 +423,6 @@ sh install.sh</pre>
 {{IMG:set_reporting|Settings, Reporting.}}
 <div class="tscroll"><table>
   <tr><th>Setting</th><th>What it does</th></tr>
-  <tr><td>Your callsign</td><td>Your call, as the receiving (reporting) station.</td></tr>
-  <tr><td>Your grid</td><td>Your 4 or 6 character Maidenhead locator. Also used for the km column.</td></tr>
   <tr><td>Upload decodes to WSPRnet</td><td>Sends every decode to wsprnet.org, 4 at a time. A spot that fails is tried 3 times. Spots carry their own time, so a late upload is still filed correctly. Spots from "hashed" callsigns shown as &lt;...&gt; aren't sent, because the callsign isn't known.</td></tr>
 </table></div>
 
@@ -424,30 +444,45 @@ sh install.sh</pre>
 <h3 id="set-look">Appearance</h3>
 <p><b>Start page</b>: the page OctoSkim opens on, WSPR or Console. <b>Times in lists</b>: UTC (the default) or this device's local time, for every time in the WSPR, FT8/FT4, CW, Spots, APRS and Console lists; the clock in the header stays UTC. Both are kept by each browser (so your PC and an iPad can differ) and don't need Save.</p>
 
-<h3 id="set-advanced">Advanced</h3>
-{{IMG:set_advanced|Settings, Advanced.}}
+<h3 id="set-advanced">Performance</h3>
+{{IMG:set_advanced|Settings, Performance.}}
 <div class="tscroll"><table>
   <tr><th>Setting</th><th>What it does</th></tr>
-  <tr><td>Lowest DAX channel</td><td>Only used if a slice's own channel is taken. Normally the DAX channel follows the slice letter.</td></tr>
-  <tr><td>DAX audio gain</td><td>The level of the audio the radio sends (0-100, default 50). Leave it unless told otherwise.</td></tr>
-  <tr><td>WSPR decoder threads</td><td>How many WSPR bands decode at the same time, each on its own CPU core. <b>Auto</b> (the default) uses one less than your PC's CPU threads, up to 8, so all bands finish within seconds of each other (about 9 s in Deep). Pick a smaller number if the PC has other heavy work. Changing it restarts skimming.</td></tr>
-  <tr><td>Start skimming when OctoSkim starts</td><td>Starts skimming straight away when OctoSkim is opened, without pressing Start.</td></tr>
-  <tr><td>Detailed log</td><td>Off (the default), the log keeps to what matters: connections, slices, streams, decodes, uploads and problems. On, it also shows every status line from the radio and the details of each stream, which helps when tracking down a problem. Takes effect at once.</td></tr>
-  <tr><td>Save support report</td><td>Downloads one text file (OctoSkim-report-&lt;date&gt;.txt) with OctoSkim's version, the radio's model, firmware and replies, your settings (log files by name only), what is running right now and the last part of the log (about 500 KB). If OctoSkim misbehaves, especially on a radio other than a FLEX-6700, send this file: it usually shows the cause. It holds your call, grid and PC name, and no passwords.</td></tr>
+  <tr><td>Older PC settings</td><td>An on/off switch for a slow or busy PC. On: WSPR and FT8/FT4 decoding at Normal, 2 WSPR decoder threads, slow panadapters and a slow Console waterfall. Off: back to the normal settings (Deep decoding, Auto threads, normal Console waterfall). It shows on whenever the decoding settings match, so it also follows changes made by hand. Press Save and apply after switching. Switching off modules you don't use (Settings &gt; Modules) saves even more.</td></tr>
   <tr><td>WSPR decoding</td><td><b>Deep</b> (the default) or <b>Normal</b>. OctoSkim decodes WSPR with WSJT-X's own decoder, run the way WSJT-X runs it: Normal is three passes with signal subtraction, block demodulation and the OSD decoder for stations heard before; Deep also tries more candidate signals. On 29 recorded 40 m slots Deep found 232 stations, Normal 214, and OctoSkim 0.23 (the older form of the decoder) 190, the same as WSJT-X 3.0.1 on the same files. Deep takes about 9 s of one CPU core per band per slot, Normal about 3 s. Takes effect at the next slot.</td></tr>
-  <tr><td>Save WSPR slot audio</td><td>Off (the default), or one band. On, every 2-minute WSPR slot OctoSkim decodes on that band is also saved as a 16-bit, 12 kHz WAV named like WSJT-X's (for example 261216_0214.wav) in the <code>wspr_slots\&lt;band&gt;</code> folder next to the settings file. WSJT-X can open these files, so the same slot can be decoded by both programs. Each file is about 2.8 MB and the newest 180 per band (6 hours) are kept. Takes effect at once.</td></tr>
+  <tr><td>WSPR decoder threads</td><td>How many WSPR bands decode at the same time, each on its own CPU core. <b>Auto</b> (the default) uses half your PC's CPU threads, up to 8, so SmartSDR and other programs on the same PC keep their share (a band takes about 9 s in Deep). All decoders run at a lower priority than other programs. Pick a smaller number if the PC has other heavy work. Changing it restarts skimming.</td></tr>
+  <tr><td>FT8/FT4 decoding</td><td><b>Deep</b> (the default), <b>Normal</b> or <b>Fast</b>, as WSJT-X's Decode menu. OctoSkim decodes FT8 and FT4 with WSJT-X's own decoders, with AP decoding for your callsign and, for FT8, the "a7" decodes WSJT-X makes from what each station sent the cycle before. On 15 minutes of 20 m audio saved by WSJT-X, Deep found the same 20 messages WSJT-X did (the old decoder in 0.33 found 7), Normal 19. Deep takes about 1 s of one CPU core per band per cycle on a quiet band, more on a busy one; Normal about a tenth. All bands share one decoder: when many busy bands queue up, a band whose cycle starts late is decoded at Normal or Fast for that cycle so nothing falls behind. Takes effect at the next cycle.</td></tr>
+</table></div>
+
+<h3 id="set-startup">Start-up and devices</h3>
+<div class="tscroll"><table>
+  <tr><th>Setting</th><th>What it does</th></tr>
+  <tr><td>Start skimming when OctoSkim starts</td><td>Starts skimming straight away when OctoSkim is opened, without pressing Start.</td></tr>
   <tr><td>Let other devices change settings and start or stop</td><td>Untick for View only: other devices can watch but not change anything (buttons that would change something are hidden there). Only the PC running OctoSkim can change this box. See <a href="#mobile">section 11</a>.</td></tr>
   <tr id="set-password"><td>Password for other devices</td><td>Optional, empty by default. With a password set, other devices still watch every page freely, but the first time one of them changes something (Save, Start/Stop, Clear, a plan) it asks for the password, then remembers it on that device; <i>Forget password on this device</i> at the bottom of the page signs it out. The PC running OctoSkim never asks, and only it can set or remove the password (it takes effect at once, without Save). View only still wins. Five wrong tries lock logins for a minute. The password is stored scrambled (salted SHA-256) in the settings file. It keeps casual visitors on your network out; the page isn't encrypted, so it is no reason to open OctoSkim to the internet.</td></tr>
 </table></div>
+<p>The View only switch and the password for other devices are explained in <a href="#mobile">section 11</a>.</p>
 
-<h2 id="modes">10. Following SmartSDR or running on its own</h2>
+<h3 id="set-trouble">Troubleshooting</h3>
 <div class="tscroll"><table>
-  <tr><th></th><th>Following SmartSDR</th><th>Run without SmartSDR</th></tr>
-  <tr><td>SmartSDR</td><td>Must be running on some PC</td><td>Not needed; the PC can be off</td></tr>
-  <tr><td>Panadapters</td><td>Shown in SmartSDR, zoomed onto WSPR</td><td>Tiny and slow; nobody sees them</td></tr>
-  <tr><td>On Start</td><td>Closes slices except slice A (see "When stopping, keep")</td><td>Closes every slice on the radio first</td></tr>
-  <tr><td>Load on the PC</td><td>SmartSDR plus OctoSkim</td><td>OctoSkim only (about 1% CPU)</td></tr>
-  <tr><td>Best for</td><td>Watching the bands while operating</td><td>A dedicated, always-on skimmer</td></tr>
+  <tr><th>Setting</th><th>What it does</th></tr>
+  <tr><td>Save support report</td><td>Downloads one text file (OctoSkim-report-&lt;date&gt;.txt) with OctoSkim's version, the radio's model, firmware and replies, your settings (log files by name only), what is running right now and the last part of the log (about 500 KB). If OctoSkim misbehaves, especially on a radio other than a FLEX-6700, send this file: it usually shows the cause. It holds your call, grid and PC name, and no passwords.</td></tr>
+  <tr><td>Detailed log</td><td>Off (the default), the log keeps to what matters: connections, slices, streams, decodes, uploads and problems. On, it also shows every status line from the radio and the details of each stream, which helps when tracking down a problem. Takes effect at once.</td></tr>
+  <tr><td>Save WSPR slot audio</td><td>Off (the default), or one band. On, every 2-minute WSPR slot OctoSkim decodes on that band is also saved as a 16-bit, 12 kHz WAV named like WSJT-X's (for example 261216_0214.wav) in the <code>wspr_slots\&lt;band&gt;</code> folder next to the settings file. WSJT-X can open these files, so the same slot can be decoded by both programs. Each file is about 2.8 MB and the newest 180 per band (6 hours) are kept. Takes effect at once.</td></tr>
+  <tr><td>Lowest DAX channel</td><td>Only used if a slice's own channel is taken. Normally the DAX channel follows the slice letter.</td></tr>
+  <tr><td>DAX audio gain</td><td>The level of the audio the radio sends (0-100, default 50). Leave it unless told otherwise.</td></tr>
+</table></div>
+
+<h2 id="modes">10. Who runs the radio</h2>
+<p>Settings &gt; Radio, <a href="#set-use">How OctoSkim uses the radio</a>:</p>
+<div class="tscroll"><table>
+  <tr><th></th><th>OctoSkim runs the radio</th><th>Share the radio with me</th><th>I tune the slices, OctoSkim listens</th></tr>
+  <tr><td>SmartSDR</td><td>Not needed; the PC can be off</td><td>Running on some PC</td><td>Running on some PC</td></tr>
+  <tr><td>Who opens slices</td><td>OctoSkim, for the bands you tick</td><td>OctoSkim for the ticked bands; you for the slices you keep</td><td>You</td></tr>
+  <tr><td>On Start</td><td>Closes every slice on the radio first</td><td>With multiFLEX: closes nothing of yours. Without: closes your slices except the kept ones</td><td>Closes nothing</td></tr>
+  <tr><td>On Stop</td><td>Closes its slices</td><td>With multiFLEX: closes only its own. Without: also your other slices; kept slices stay</td><td>Closes nothing</td></tr>
+  <tr><td>Panadapters</td><td>Tiny and slow; nobody sees them</td><td>With multiFLEX: tiny, not in SmartSDR. Without: shown in SmartSDR</td><td>Yours</td></tr>
+  <tr><td>Best for</td><td>A dedicated, always-on skimmer</td><td>Skimming while you operate</td><td>A few bands you pick by hand</td></tr>
 </table></div>
 <p>Either way OctoSkim opens its slices with transmit off, so it can't take over your transmitter, unless you choose an <a href="#set-amp">amplifier band</a>.</p>
 
@@ -455,8 +490,8 @@ sh install.sh</pre>
 {{IMG:iphone|OctoSkim on an iPhone.}}
 <p>Any device on your home network can open OctoSkim. Find the address of the PC running it (on Windows type <code>ipconfig</code> in a Command Prompt and use the "IPv4 Address"), then open <code>http://&lt;that address&gt;:8080/</code> in Safari or any browser. The pages fit phones and tablets.</p>
 <div class="tip"><b>Add it to the iPhone or iPad home screen</b>In Safari, tap the Share button, then "Add to Home Screen". OctoSkim then opens like an app, with its own icon. A shortcut made with OctoSkim 0.26 or older has a blank icon: delete it and add it again.</div>
-<p><b>View only:</b> on the PC running OctoSkim, open Settings &gt; Advanced and untick <i>Let other devices change settings and start or stop</i>. Other devices then show <b>View only</b> and only the Decodes, Bands and Status pages, without Start/Stop, Clear or Settings. OctoSkim also refuses any change they try to send.</p>
-<div class="warn"><b>Home network only</b>OctoSkim's page is not encrypted, and its password (Settings &gt; Advanced) is optional. Don't open port 8080 on your router to the internet. To watch from outside, use a VPN into your home network.</div>
+<p><b>View only:</b> on the PC running OctoSkim, open Settings &gt; Start-up and devices and untick <i>Let other devices change settings and start or stop</i>. Other devices then show <b>View only</b> and only the Decodes, Bands and Status pages, without Start/Stop, Clear or Settings. OctoSkim also refuses any change they try to send.</p>
+<div class="warn"><b>Home network only</b>OctoSkim's page is not encrypted, and its password (Settings &gt; Start-up and devices) is optional. Don't open port 8080 on your router to the internet. To watch from outside, use a VPN into your home network.</div>
 
 <h2 id="station">12. Your station: amplifier, antennas, DAX, clock</h2>
 <h3>Amplifier band data (for example SPE, ACOM, or any amplifier on the radio's USB cables)</h3>
@@ -478,9 +513,9 @@ sh install.sh</pre>
 <div class="tscroll"><table>
   <tr><th>What you see</th><th>What to do</th></tr>
   <tr><td>"Cannot reach the radio"</td><td>Check the IP address in Settings (stop OctoSkim to see the radios found on the network). Check the radio is on and on the same network.</td></tr>
-  <tr><td>"No SmartSDR station ... is connected"</td><td>SmartSDR isn't running, or the station name doesn't match. Start SmartSDR, empty the station box, or tick <i>Run without SmartSDR</i>.</td></tr>
+  <tr><td>"No SmartSDR station ... is connected"</td><td>SmartSDR isn't running, or the station name doesn't match. Start SmartSDR, empty the station box, or choose <i>OctoSkim runs the radio</i>.</td></tr>
   <tr><td>A band won't open / "out of receivers"</td><td>All the radio's slices or panadapters are in use, including your own. Close some in SmartSDR, or pick fewer bands.</td></tr>
-  <tr id="t-audio"><td>Audio below 100%, Radio load "at its limit"</td><td>Untick CW skimmer bands or run fewer slices (each IQ stream costs the radio a lot). Tick <i>Slow panadapter and waterfall updates</i>, or use <i>Run without SmartSDR</i>. In SmartSDR, lower the FPS and waterfall RATE on busy panadapters. If "Lost on the way" is high, check the network cable and switch.</td></tr>
+  <tr id="t-audio"><td>Audio below 100%, Radio load "at its limit"</td><td>Untick CW skimmer bands or run fewer slices (each IQ stream costs the radio a lot). Tick <i>Slow panadapter and waterfall updates</i>, or choose <i>OctoSkim runs the radio</i>. In SmartSDR, lower the FPS and waterfall RATE on busy panadapters. If "Lost on the way" is high, check the network cable and switch.</td></tr>
   <tr><td>No decodes on a band</td><td>Often the band is simply closed (20 m and up at night, 160 m by day). Check the antenna for that band, and that the slice is in DIGU on the WSPR dial frequency.</td></tr>
   <tr><td>Clock check amber or red</td><td>Your PC's clock is off. Sync it (GPS, or Windows Settings &gt; Time &gt; Sync now).</td></tr>
   <tr><td>WSPRnet failed spots</td><td>The console shows <code>[wsprnet] upload failed (...)</code>. "WinINet error 12002" or "timeout" means WSPRnet was slow or busy; occasional failures are normal.</td></tr>
@@ -500,9 +535,29 @@ sh install.sh</pre>
 
 <h2 id="about">15. About</h2>
 <p><b>OctoSkim {{VERSION}}</b>. Designed and tested by VE6KDX. Code written by Claude (Anthropic) using Claude Code. Licensed under the GPL-3.0.</p>
-<p>The WSPR decoder is <i>wsprd</i> from WSJT-X 2.7.0 (identical in 3.0.1) by Joe Taylor K1JT, Steven Franke K9AN and the WSJT Development Group (GPL-3.0), with its Fortran OSD decoder translated to C. Uses the FFTW library. FT8/FT4 decoding uses ft8_lib by Kārlis Goba (MIT licence). The CW decoder uses the DeepCW Morse model by e04 (MIT licence) run with Microsoft ONNX Runtime (MIT licence). Known calls: Super Check Partial (supercheckpartial.com), downloaded by OctoSkim on your PC. FlexRadio, SmartSDR and DAX are trademarks of FlexRadio Systems. WSPRnet is run by its volunteers at wsprnet.org.</p>
+<p>The WSPR decoder is <i>wsprd</i> from WSJT-X 2.7.0 (identical in 3.0.1) by Joe Taylor K1JT, Steven Franke K9AN and the WSJT Development Group (GPL-3.0), with its Fortran OSD decoder translated to C. Uses the FFTW library. FT8/FT4 decoding uses WSJT-X 3.0.1's FT8 and FT4 decoders (GPL-3.0), compiled from its Fortran; builds without a Fortran compiler fall back to ft8_lib by Kārlis Goba (MIT licence). The CW decoder uses the DeepCW Morse model by e04 (MIT licence) run with Microsoft ONNX Runtime (MIT licence). Known calls: Super Check Partial (supercheckpartial.com), downloaded by OctoSkim on your PC. FlexRadio, SmartSDR and DAX are trademarks of FlexRadio Systems. WSPRnet is run by its volunteers at wsprnet.org.</p>
 <p>The screenshots in this guide were taken with a test radio, so some values differ from a real station.</p>
 <footer>OctoSkim {{VERSION}} · Designed and tested by VE6KDX. Code written by Claude (Anthropic) using Claude Code · GPL-3.0</footer>
+
+<h2 id="glossary">16. Words used in OctoSkim</h2>
+<div class="tscroll"><table>
+  <tr><th>Word</th><th>Meaning</th></tr>
+  <tr><td>Slice</td><td>A receiver in the radio tuned to one frequency. The radio has 2, 4 or 8 (FLEX-6700: 8).</td></tr>
+  <tr><td>Panadapter</td><td>The radio's spectrum and waterfall display. Each slice and each IQ stream needs one, and the radio has as many as it has slices.</td></tr>
+  <tr><td>DAX</td><td>Digital Audio eXchange: FlexRadio's way of sending audio and IQ from the radio to programs on the PC over the network. In the SmartSDR DAX app a channel only says "Streaming" while a program is listening to it.</td></tr>
+  <tr><td>IQ stream</td><td>A wide piece of spectrum (24 to 192 kHz) sent raw. OctoSkim decodes every signal and mode in it (CW, WSPR, FT8, FT4) without a slice for each.</td></tr>
+  <tr><td>SCU (receiver)</td><td>The radio's receiver hardware. Each listens on one antenna, so only that many antennas can be used at once (FLEX-6700: two).</td></tr>
+  <tr><td>multiFLEX</td><td>Lets two programs use the radio as separate stations. With Share the radio, OctoSkim uses it to stay out of SmartSDR's window (switched on in SmartSDR under Settings &gt; Radio Setup, or by OctoSkim).</td></tr>
+  <tr><td>Station</td><td>A program signed in to the radio with its own slices, such as SmartSDR on your PC, or OctoSkim on its own.</td></tr>
+  <tr><td>DIGU</td><td>Digital upper sideband, the slice mode used for WSPR, FT8 and FT4.</td></tr>
+  <tr><td>AGC</td><td>Automatic gain control: the radio turns its gain down for loud signals.</td></tr>
+  <tr><td>FST4, FST4W</td><td>Slow WSJT-X modes for 630 m and 2200 m: FST4 for contacts, FST4W for beacons (reported to WSPRnet).</td></tr>
+  <tr><td>AP decoding</td><td>A-priori decoding: the decoder uses your callsign to find weaker replies to you, as WSJT-X does.</td></tr>
+  <tr><td>RBN</td><td>The Reverse Beacon Network: skimmers around the world that report the CW and FT8 stations they hear.</td></tr>
+  <tr><td>iGate</td><td>A station that forwards the APRS packets it hears to the internet (APRS-IS), where aprs.fi shows them.</td></tr>
+  <tr><td>ADIF</td><td>The standard log file format every logging program can export.</td></tr>
+  <tr><td>Module</td><td>One part of OctoSkim you can switch on or off under Settings &gt; Modules, such as the CW skimmer or APRS.</td></tr>
+</table></div>
 </main>
 </div>
 <script>if (location.protocol === "file:") document.querySelector("header a.back").style.display = "none";</script>

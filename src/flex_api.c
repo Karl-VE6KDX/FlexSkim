@@ -265,8 +265,15 @@ void flex_api_close(struct flex_api *api) {
     atomic_store(&api->closed, true);
     if (api->fd >= 0) {
         shutdown(api->fd, SHUT_RDWR);
+#ifdef _WIN32
+        // Closing the socket is what reliably ends a recv() blocked in another thread on Windows; under Wine the
+        // shutdown alone left the reader waiting and Stop never finished (found by the walk-through test, 22-Dec).
+        sock_close(api->fd);
+        if (api->reader_running) pthread_join(api->reader, NULL);
+#else
         if (api->reader_running) pthread_join(api->reader, NULL);
         sock_close(api->fd);
+#endif
         api->fd = -1;
     }
 }

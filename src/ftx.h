@@ -36,6 +36,8 @@ void ftx_band_push(struct ftx_band *b, const float *iq, size_t frames);
 /// The same with the PC time of the first frame given (replaying a recording).
 void ftx_band_push_timed(struct ftx_band *b, const float *iq, size_t frames, double t_first);
 void ftx_band_stop(struct ftx_band *b);
+/// Waits until every queued IQ-band decode is done (replaying a recording).
+void ftx_queue_drain(void);
 /// The same, leaving out FT8 and/or FT4 (a slice already decodes that mode on this band from its audio).
 struct ftx_band *ftx_band_start_skip(const char *band, double centre_mhz, int rate, ftx_decode_cb cb, void *user,
                                      bool skip8, bool skip4);

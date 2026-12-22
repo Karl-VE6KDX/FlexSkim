@@ -105,6 +105,7 @@ async function pollState() {
     state = s;
     skew = s.now - Date.now() / 1000;
     renderHeader();
+    if (typeof renderGs === "function") renderGs();
     { const pg = Object.entries(s.preamp || {}); $("rfgNow").textContent = pg.length ? "Now: " + pg.map(([a, g]) => `${a} ${g > 0 ? "+" : ""}${g} dB`).join(", ") + "." : ""; }
     if (!$("tab-bands").classList.contains("hidden")) renderCards();
     if (s.last_id < lastId) { decodes = []; lastId = 0; } // history cleared
@@ -138,15 +139,16 @@ function setDot(id, cls) { $(id).className = "dot " + (cls || ""); }
 
 function renderHeader() {
   const s = state;
-  if (s.max_slices && cfg && (s.max_slices !== MAX_SLICES || s.radio_model !== cfg.radio_model)) {
-    MAX_SLICES = MAX_PANS = s.max_slices; cfg.radio_model = s.radio_model; cfg.max_slices = s.max_slices;
+  if (s.max_slices && cfg && (s.max_slices !== RADIO_SLICES || s.radio_model !== cfg.radio_model)) {
+    RADIO_SLICES = s.max_slices; cfg.radio_model = s.radio_model; cfg.max_slices = s.max_slices;
+    renderKeepBox(); applyBudget();
     updateBandCount();
-    $("sliceHint").textContent = `The ${radioName()} has ${MAX_SLICES} slices and ${MAX_SLICES} panadapters in total, including any you have open.`;
+    $("sliceHint").textContent = `The ${radioName()} has ${RADIO_SLICES} slices and ${RADIO_SLICES} panadapters in total, including any you keep for yourself.`;
   }
   if (s.version) { $("ver").textContent = "v" + s.version; $("verFoot").textContent = "v" + s.version; }
   if (s.profiles !== undefined && s.profiles !== profileList && cfg) { profileList = s.profiles; renderProfiles($("stop_profile").value); }
   const model = s.radio_model ? s.radio_model + ` · ${s.max_slices} slices` : "";
-  $("station").textContent = [model, s.station ? (s.station.startsWith("OctoSkim") ? "own station" : "following " + s.station) : ""].filter(Boolean).join(" · ");
+  $("station").textContent = [model, s.station ? (s.mflex === 1 ? "own station (multiFLEX)" : s.station.startsWith("OctoSkim") ? "own station" : "following " + s.station) : ""].filter(Boolean).join(" · ");
   const runCls = { running: "ok", connecting: "warn", reconnecting: "warn", error: "bad", stopped: "" }[s.run];
   setDot("dotRadio", runCls);
   $("txtRadio").textContent = { running: "Running", connecting: "Connecting", reconnecting: "Reconnecting", error: "Problem", stopped: "Stopped" }[s.run] || s.run;
@@ -171,6 +173,15 @@ function renderHeader() {
     setDot("dotPsk", pk.fail_run ? (pk.sent ? "warn" : "bad") : "ok");
     $("txtPsk").textContent = `PSKReporter ${pk.sent.toLocaleString()} sent` + (pk.fail_run ? ", sending failed" : "");
     $("pillPsk").title = (pk.last_ok ? `Last batch sent ${new Date(pk.last_ok * 1000).toISOString().slice(11, 16)} UTC. ` : "Nothing sent yet: reports go out in batches every 5 minutes. ") + `${pk.waiting} waiting.`;
+  }
+  // Share the radio as a second station (0.34.1): green when OctoSkim is its own multiFLEX station, amber when the
+  // radio refused and OctoSkim fell back to SmartSDR's station.
+  $("pillMf").classList.toggle("hidden", !s.mflex);
+  if (s.mflex) {
+    setDot("dotMf", s.mflex === 1 ? "ok" : "warn");
+    $("txtMf").textContent = s.mflex === 1 ? "multiFLEX" : "multiFLEX off";
+    $("pillMf").title = s.mflex === 1 ? "OctoSkim is its own station next to SmartSDR: its panadapters stay out of SmartSDR's window and your SmartSDR slices are left alone."
+      : "The radio refused OctoSkim a station of its own, so it joined your SmartSDR station (its panadapters show in SmartSDR). Turn on multiFLEX in SmartSDR: Settings > Radio Setup.";
   }
   const sc = s.sched;
   $("pillPlan").classList.toggle("hidden", !sc || !sc.on || !sc.plan);
@@ -333,7 +344,7 @@ function renderCards() {
     return `<div class="card cxc">
       ${cardTop({ letter: s.src ? "IQ" : s.letter, iq: !!s.src, band, mode: modeTag, mhz: s.dial_mhz, ok: !!s.audio, fill: s.last_fill ?? null,
         tot: `${calls} station${calls === 1 ? "" : "s"}`,
-        detail: [s.src ? esc(s.src) + " stream" : "DAX " + (s.dax || "-"), s.ant ? esc(s.ant.replace("_", " ")) : ""].filter(Boolean).join(" · ") })}
+        detail: [s.src ? esc(s.src) + " stream" : "DAX audio " + (s.dax || "-"), s.ant ? esc(s.ant.replace("_", " ")) : ""].filter(Boolean).join(" · ") })}
       <div class="spark" title="Decodes per cycle, last hour">${spark}</div>
       <div class="kv">
         <span>Last cycle</span><span>${s.last_slot ? hhmm(s.last_slot) + " · " + s.last_decodes + (s.last_decodes === 1 ? " decode" : " decodes") : "waiting"}</span>

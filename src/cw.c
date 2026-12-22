@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /// @file cw.c
 /// @brief CW skimmer engine (see cw.h).
+#include "prio.h"
 #include "cw.h"
 
 #include <ctype.h>
@@ -814,6 +815,7 @@ done:
 }
 
 static void *band_main(void *arg) {
+    decoder_thread_priority();
     struct cw_band *b = arg;
     const size_t N = (size_t) b->N, hop = (size_t) b->hop;
     float tmp[2 * 512];

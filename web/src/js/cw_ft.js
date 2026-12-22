@@ -121,7 +121,7 @@ function renderFtCards() {
     cards.push([s.dial_mhz, `<div class="card cxc">
       ${cardTop({ letter: s.src ? "IQ" : s.letter, iq: !!s.src, band: band + "m", mode, mhz: s.dial_mhz, ok: !!s.audio, fill: s.last_fill ?? null,
         tot: st.cycle || st.newest ? (st.cycle ? st.cycleN : st.n) + " last cycle" : "",
-        detail: [s.src ? esc(s.src) + " stream" : "DAX " + (s.dax || "-"), s.ant ? esc(s.ant.replace("_", " ")) : ""].filter(Boolean).join(" · ") })}
+        detail: [s.src ? esc(s.src) + " stream" : "DAX audio " + (s.dax || "-"), s.ant ? esc(s.ant.replace("_", " ")) : ""].filter(Boolean).join(" · ") })}
       ${spark(hist(band, mode))}
       <div class="kv">${kvStats(st)}${hourRows(hist(band, mode))}
         <span>Messages</span><span>${link}</span>

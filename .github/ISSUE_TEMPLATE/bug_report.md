@@ -14,7 +14,7 @@ What you did, what you expected, and what OctoSkim did instead.
 - Running with SmartSDR open, or "Run without SmartSDR":
 
 **Support report**
-Settings > Advanced > **Save support report**, then attach the file here. It has the version, the radio's model and
+Settings > Troubleshooting > **Save support report**, then attach the file here. It has the version, the radio's model and
 replies, your settings and the recent log. It has no passwords. Look it over first if you want to remove anything.
 
 **Screenshots**

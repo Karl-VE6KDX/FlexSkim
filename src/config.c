@@ -26,6 +26,9 @@ void config_defaults(struct config *c) {
     c->autostart = true;
     snprintf(c->antenna, sizeof(c->antenna), "ANT1");
     snprintf(c->keep_slice, sizeof(c->keep_slice), "A");
+    c->multiflex = 1;
+    snprintf(c->modules, sizeof(c->modules), "wspr,ft8");
+    c->setup_done = true; // main() clears it when there is no settings file yet
     c->max_slices = 8;
     c->narrow_filter = true;
     c->light_display = true;
@@ -38,6 +41,7 @@ void config_defaults(struct config *c) {
     c->n1mm_port = 12060;
     c->cluster_pan = 1;
     c->wspr_deep = true;
+    c->ftx_depth = 3;
     c->spot_color = true;
     c->pan_zoom_khz = 3;
     c->iq_rate = 192000;
@@ -288,6 +292,11 @@ int config_set(struct config *c, const char *key, const char *v) {
     if (!strcmp(key, "spot_color")) return c->spot_color = parse_bool(v), 0;
     if (!strcmp(key, "log_detail")) return c->log_detail = parse_bool(v), 0;
     if (!strcmp(key, "wspr_deep")) return c->wspr_deep = parse_bool(v), 0;
+    if (!strcmp(key, "ftx_depth")) {
+        const int d = atoi(v);
+        if (d < 1 || d > 3) return -1;
+        return c->ftx_depth = d, 0;
+    }
     if (!strcmp(key, "lf630") || !strcmp(key, "lf2200")) {
         bool w;
         int a, b;
@@ -424,11 +433,42 @@ int config_set(struct config *c, const char *key, const char *v) {
             if (!isxdigit((unsigned char) *q) && *q != '-') return -1;
         return copy_str(c->gui_client_id, sizeof(c->gui_client_id), v);
     }
-    if (!strcmp(key, "keep_slice")) {
-        if (!v[0] || !strcasecmp(v, "none")) return c->keep_slice[0] = '\0', 0;
-        const char l = (char) toupper((unsigned char) v[0]);
-        if (v[1] || l < 'A' || l > 'H') return -1;
-        c->keep_slice[0] = l, c->keep_slice[1] = '\0';
+    if (!strcmp(key, "modules")) {
+        // keep only known names, in a tidy comma list
+        char buf[128], out[96] = "";
+        snprintf(buf, sizeof(buf), "%s", v);
+        for (char *save = NULL, *t = strtok_r(buf, " ,", &save); t; t = strtok_r(NULL, " ,", &save)) {
+            char pat[16];
+            snprintf(pat, sizeof(pat), ",%s,", t);
+            if (strlen(t) > 8 || !strstr("," CONFIG_MODULES ",", pat) || strstr(out, t)) continue;
+            snprintf(out + strlen(out), sizeof(out) - strlen(out), "%s%s", out[0] ? "," : "", t);
+        }
+        snprintf(c->modules, sizeof(c->modules), "%s", out);
+        return 0;
+    }
+    if (!strcmp(key, "setup_done")) {
+        c->setup_done = parse_bool(v);
+        return 0;
+    }
+    if (!strcmp(key, "multiflex")) {
+        c->multiflex = parse_bool(v);
+        return 0;
+    }
+    if (!strcmp(key, "keep_slice")) { // letters of the slices kept for the operator, e.g. "AB" ("" / "none" = none)
+        char out[sizeof(c->keep_slice)] = "";
+        size_t n = 0;
+        if (strcasecmp(v, "none") != 0)
+            for (const char *q = v; *q; ++q) {
+                if (*q == ',' || *q == ' ') continue;
+                const char l = (char) toupper((unsigned char) *q);
+                if (l < 'A' || l > 'H') return -1;
+                if (!strchr(out, l) && n + 1 < sizeof(out)) out[n++] = l, out[n] = '\0';
+            }
+        // keep them in A..H order
+        size_t m = 0;
+        for (char l = 'A'; l <= 'H'; ++l)
+            if (strchr(out, l)) c->keep_slice[m++] = l;
+        c->keep_slice[m] = '\0';
         return 0;
     }
     if (!strncmp(key, "plan", 4) && isdigit((unsigned char) key[4]) && !key[5]) {
@@ -549,7 +589,7 @@ int config_load(struct config *c, const char *path) {
     FILE *f = fopen(path, "r");
     if (!f) return -1;
     char line[1024];
-    bool had_wspr60 = false;
+    bool had_wspr60 = false, had_modules = false;
     while (fgets(line, sizeof(line), f)) {
         char *p = line;
         while (isspace((unsigned char) *p)) p++;
@@ -563,11 +603,33 @@ int config_load(struct config *c, const char *path) {
         for (char *e = val + strlen(val); e > val && isspace((unsigned char) e[-1]); --e) e[-1] = '\0';
         if (config_set(c, key, val) != 0) fprintf(stderr, "[config] ignoring bad setting %s=%s\n", key, val);
         if (!strcmp(key, "wspr60")) had_wspr60 = true;
+        if (!strcmp(key, "modules")) had_modules = true;
     }
     fclose(f);
+    // Settings from before 0.35.0: switch on every module this setup already uses, so nothing disappears on upgrade.
+    if (!had_modules) {
+        char m[96] = "wspr,ft8";
+        bool fst = strchr(c->lf630, 'F') || strchr(c->lf2200, 'F');
+        bool sched = c->sched_on || c->nplans > 0;
+        for (int k = 0; k < c->nplans; ++k) fst = fst || strchr(c->plans[k].lf630, 'F') || strchr(c->plans[k].lf2200, 'F');
+        if (fst) strcat(m, ",fst4");
+        if (c->cw_bands[0]) strcat(m, ",cw");
+        if (c->aprs || c->aprs_hf > 0) strcat(m, ",aprs");
+        if (c->cluster[0] || c->adif_path[0] || c->lotw_path[0] || c->n1mm_port) strcat(m, ",spots");
+        if (sched) strcat(m, ",sched");
+        if (c->ag) strcat(m, ",ag");
+        snprintf(c->modules, sizeof(c->modules), "%s", m);
+    }
     // Before 0.25.0 the 60m WSPR chip was always 5.2872 (Europe). Files from then get the dial for their grid.
     if (!had_wspr60) config_move_60m(c, WSPR60_EU, config_wspr60(c));
     return 0;
+}
+
+bool config_module_on(const struct config *c, const char *m) {
+    const size_t n = strlen(m);
+    for (const char *p = c->modules; (p = strstr(p, m)) != NULL; p += n)
+        if ((p == c->modules || p[-1] == ',') && (p[n] == ',' || !p[n])) return true;
+    return false;
 }
 
 int config_lf_parse(const char *v, bool *wspr, int *fst4, int *fst4w) {
@@ -649,13 +711,15 @@ int config_save(const struct config *c, const char *path) {
             c->position);
     fprintf(f, "ag=%d\nag_host=%s\nag_map=%s\n", c->ag, c->ag_host, c->ag_map);
     fprintf(f, "wspr_deep=%d\nwspr60=%s\nlf630=%s\nlf2200=%s\n", c->wspr_deep, c->wspr60, c->lf630, c->lf2200);
-    fprintf(f, "ftx=%d\n", c->ftx);
+    fprintf(f, "ftx=%d\nftx_depth=%d\n", c->ftx, c->ftx_depth);
     fprintf(f, "psk=%d\ntelnet_port=%d\nwsjtx_udp=%s\n", c->psk, c->telnet_port, c->wsjtx_udp);
     fprintf(f, "pan_zoom_khz=%d\n", c->pan_zoom_khz);
     fprintf(f, "cw_bands=%s\niq_rate=%d\niq_auto=%d\n", c->cw_bands, c->iq_rate, c->iq_auto);
     fprintf(f, "amp_mhz=%.6f\n", c->amp_mhz);
     fprintf(f, "remote_control=%d\npw_salt=%s\npw_hash=%s\n", c->remote_control, c->pw_salt, c->pw_hash);
     fprintf(f, "standalone=%d\ngui_client_id=%s\n", c->standalone, c->gui_client_id);
+    fprintf(f, "multiflex=%d\n", c->multiflex);
+    fprintf(f, "modules=%s\nsetup_done=%d\n", c->modules, c->setup_done);
     fprintf(f, "manage_slices=%d\nantenna=%s\nkeep_slice=%s\nfreqs=", c->manage_slices, c->antenna,
             c->keep_slice[0] ? c->keep_slice : "none");
     for (int i = 0; i < c->nfreqs; ++i) fprintf(f, "%s%.6f", i ? "," : "", c->freqs[i]);
@@ -694,6 +758,9 @@ int config_to_json(const struct config *c, char *out, size_t len) {
     jbuf_kv_bool(&j, "manage_slices", c->manage_slices);
     jbuf_kv_str(&j, "antenna", c->antenna);
     jbuf_kv_str(&j, "keep_slice", c->keep_slice);
+    jbuf_kv_bool(&j, "multiflex", c->multiflex);
+    jbuf_kv_str(&j, "modules", c->modules);
+    jbuf_kv_bool(&j, "setup_done", c->setup_done);
     jbuf_kv_bool(&j, "standalone", c->standalone);
     jbuf_kv_bool(&j, "narrow_filter", c->narrow_filter);
     jbuf_kv_bool(&j, "light_display", c->light_display);
@@ -726,6 +793,7 @@ int config_to_json(const struct config *c, char *out, size_t len) {
     jbuf_kv_bool(&j, "log_detail", c->log_detail);
     jbuf_kv_str(&j, "save_wspr", c->save_wspr);
     jbuf_kv_bool(&j, "wspr_deep", c->wspr_deep);
+    jbuf_kv_int(&j, "ftx_depth", c->ftx_depth);
     jbuf_kv_str(&j, "wspr60", c->wspr60);
     jbuf_kv_str(&j, "lf630", c->lf630);
     jbuf_kv_str(&j, "lf2200", c->lf2200);

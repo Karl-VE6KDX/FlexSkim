@@ -66,6 +66,7 @@ int main(int argc, char **argv) {
         nap(80);
     }
     nap(1500);
+    ftx_queue_drain();
     ftx_band_stop(b);
     printf("%d decodes\n", ndec);
     return 0;

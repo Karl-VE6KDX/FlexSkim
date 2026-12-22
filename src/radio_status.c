@@ -244,6 +244,21 @@ static double to_c(const struct meter *m) {
     return (!strcasecmp(m->unit, "degF") || !strcasecmp(m->unit, "tempF")) ? (m->value - 32.0) * 5.0 / 9.0 : m->value;
 }
 
+bool rs_get(const char *group, const char *key, char *out, size_t n) {
+    bool found = false;
+    pthread_mutex_lock(&lock);
+    for (int i = 0; i < MAX_GROUPS && !found; ++i) {
+        if (strcmp(groups[i].name, group) != 0) continue;
+        for (int k = 0; k < groups[i].n && !found; ++k)
+            if (!strcmp(groups[i].kv[k].k, key)) {
+                snprintf(out, n, "%s", groups[i].kv[k].v);
+                found = true;
+            }
+    }
+    pthread_mutex_unlock(&lock);
+    return found;
+}
+
 bool rs_temperature(double *deg_c, char *name, size_t name_len) {
     bool found = false;
     double best = -1e9;

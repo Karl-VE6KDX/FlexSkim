@@ -33,6 +33,9 @@ void rs_set_group(const char *group, const char *text, char sep);
 /// Radio uptime in seconds as reported now (from "radio uptime").
 void rs_set_uptime(long long secs);
 
+/// Copies the value of `key` in status group `group` (e.g. "radio", "mf_enable"). False if not reported yet.
+bool rs_get(const char *group, const char *key, char *out, size_t n);
+
 /// Hottest temperature meter (normally PATEMP) in deg C, with its name. False if none reported yet.
 bool rs_temperature(double *deg_c, char *name, size_t name_len);
 

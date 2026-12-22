@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(octoskim VERSION 0.33.1 LANGUAGES C)
+project(octoskim VERSION 0.35.0 LANGUAGES C)
 if(WIN32)
     enable_language(RC)
 endif()
@@ -122,9 +122,9 @@ if(FFTW3_INCLUDE_DIR AND FFTW3F_LIBRARY)
     target_compile_definitions(octoskim_core PUBLIC HAVE_CW)
     target_link_libraries(octoskim_core PUBLIC wsprd)
     set(HAVE_WSPRD ON)
-    # FST4 / FST4W (2200 m, 630 m): WSJT-X 3.0.1's decoder, compiled from its own Fortran (third_party/fst4) with a
-    # small C entry point. Needs gfortran (Debian/Ubuntu/Mint: sudo apt install gfortran); without it OctoSkim builds
-    # without FST4.
+    # FST4 / FST4W (2200 m, 630 m) and, since 0.34.0, FT8 / FT4: WSJT-X 3.0.1's decoders, compiled from its own Fortran
+    # (third_party/fst4) with small C entry points. Needs gfortran (Debian/Ubuntu/Mint: sudo apt install gfortran);
+    # without it OctoSkim builds without FST4 and decodes FT8/FT4 with ft8_lib instead.
     include(CheckLanguage)
     check_language(Fortran)
     if(CMAKE_Fortran_COMPILER)
@@ -138,22 +138,33 @@ if(FFTW3_INCLUDE_DIR AND FFTW3F_LIBRARY)
             ${F4}/prog_args.f90 ${F4}/timer_module.f90 ${F4}/fftw3mod.f90 ${F4}/crc.f90 ${F4}/packjt.f90
             ${F4}/77bit/packjt77.f90 ${F4}/four2a.f90 ${F4}/blanker.f90 ${F4}/polyfit.f90 ${F4}/chkcall.f90
             ${F4}/deg2grid.f90 ${F4}/determ.f90 ${F4}/fmtmsg.f90 ${F4}/ft2/gfsk_pulse.f90 ${F4}/grid2deg.f90
-            ${F4}/indexx.f90 ${F4}/pctile.f90 ${F4}/shell.f90 ${F4}/platanh.f90 ${F4}/normalizebmet.f90
+            ${F4}/indexx.f90 ${F4}/pctile.f90 ${F4}/shell.f90 ${F4}/platanh.f90
             ${F4}/fst4/decode240_101.f90 ${F4}/fst4/decode240_74.f90 ${F4}/fst4/bpdecode240_101.f90
             ${F4}/fst4/osd240_101.f90 ${F4}/fst4/fastosd240_74.f90 ${F4}/fst4/encode240_101.f90
             ${F4}/fst4/encode240_74.f90 ${F4}/fst4/get_crc24.f90 ${F4}/fst4/get_fst4_bitmetrics.f90
             ${F4}/fst4/get_fst4_bitmetrics2.f90 ${F4}/fst4/fst4_baseline.f90 ${F4}/fst4/gen_fst4wave.f90
             ${F4}/fst4/genfst4.f90 ${F4}/fst4_decode.f90 third_party/fst4/fst4_octoskim.f90
+            # FT8 / FT4 (normalizebmet comes from ft8/ft8b.f90, the same code as WSJT-X's lib/normalizebmet.f90)
+            ${F4}/db.f90 ${F4}/nuttal_window.f90 ${F4}/peakup.f90 ${F4}/smo121.f90 ${F4}/stdcall.f90 ${F4}/shmem.f90
+            ${F4}/ft8/ft8_a7.f90 ${F4}/ft8/baseline.f90 ${F4}/ft8/decode174_91.f90 ${F4}/ft8/encode174_91.f90
+            ${F4}/ft8/encode174_91_nocrc.f90 ${F4}/ft8/ft8_a8d.f90 ${F4}/ft8/ft8_downsample.f90 ${F4}/ft8/ft8apset.f90
+            ${F4}/ft8/ft8b.f90 ${F4}/ft8/genft8.f90 ${F4}/ft8/gen_ft8wave.f90 ${F4}/ft8/get_crc14.f90
+            ${F4}/ft8/get_spectrum_baseline.f90 ${F4}/ft8/osd174_91.f90 ${F4}/ft8/subtractft8.f90 ${F4}/ft8/sync8.f90
+            ${F4}/ft8/sync8d.f90 ${F4}/ft8/twkfreq1.f90 ${F4}/ft8_decode.f90
+            ${F4}/ft4/ft4_baseline.f90 ${F4}/ft4/ft4_downsample.f90 ${F4}/ft4/gen_ft4wave.f90 ${F4}/ft4/genft4.f90
+            ${F4}/ft4/get_ft4_bitmetrics.f90 ${F4}/ft4/getcandidates4.f90 ${F4}/ft4/subtractft4.f90
+            ${F4}/ft4/sync4d.f90 ${F4}/ft4_decode.f90
+            third_party/fst4/ft8_octoskim.f90 third_party/fst4/crc14.c
         )
         set_target_properties(fst4 PROPERTIES Fortran_MODULE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/fst4mod)
-        target_include_directories(fst4 PRIVATE ${F4} ${F4}/fst4 third_party/fst4/include)
+        target_include_directories(fst4 PRIVATE ${F4} ${F4}/fst4 ${F4}/ft8 ${F4}/ft4 third_party/fst4/include)
         # WSJT-X's release flags, less -fbounds-check (an out-of-range index would stop all of OctoSkim)
-        target_compile_options(fst4 PRIVATE -O3 -funroll-all-loops -fno-f2c -fno-second-underscore -w)
+        target_compile_options(fst4 PRIVATE $<$<COMPILE_LANGUAGE:Fortran>:-O3 -funroll-all-loops -fno-f2c -fno-second-underscore -w>)
         target_link_libraries(fst4 PUBLIC ${FFTW3F_LIBRARY} m)
         target_sources(octoskim_core PRIVATE src/decoder_fst4.c)
         target_link_libraries(octoskim_core PUBLIC fst4)
-        target_compile_definitions(octoskim_core PUBLIC HAVE_FST4)
-        message(STATUS "FST4/FST4W decoder: on (${CMAKE_Fortran_COMPILER})")
+        target_compile_definitions(octoskim_core PUBLIC HAVE_FST4 HAVE_WSJTX_FTX)
+        message(STATUS "FST4/FST4W and WSJT-X FT8/FT4 decoders: on (${CMAKE_Fortran_COMPILER})")
     else()
         message(WARNING "No Fortran compiler: building without FST4/FST4W. Install it with: sudo apt install gfortran")
         target_sources(octoskim_core PRIVATE src/decoder_fst4_stub.c)
@@ -266,6 +277,16 @@ if(HAVE_WSPRD)
         add_test(NAME ${slot} COMMAND test_decoder_ref fst4 60 Q ${wav} @${CMAKE_CURRENT_SOURCE_DIR}/tests/data/fst4/${slot}.ref)
         set_tests_properties(${slot} PROPERTIES SKIP_RETURN_CODE 77)
     endforeach()
+    # tests/data/ft8/20m_ft8_<slot>.wav: VE6KDX's 20 m FT8 (WSJT-X "Save all", 21-Dec); .ref = the decodes, which match
+    # WSJT-X 3.0.2's own list on the same audio (one SNR 1 dB apart). ft4_ve6kdx.wav: WSJT-X ft4sim at -15 dB.
+    file(GLOB REF_FT8 ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/ft8/20m_ft8_*.wav)
+    foreach(wav ${REF_FT8})
+        get_filename_component(slot ${wav} NAME_WE)
+        add_test(NAME ${slot} COMMAND test_decoder_ref ft8 ${wav} @${CMAKE_CURRENT_SOURCE_DIR}/tests/data/ft8/${slot}.ref)
+        set_tests_properties(${slot} PROPERTIES SKIP_RETURN_CODE 77)
+    endforeach()
+    add_test(NAME ft4_sim COMMAND test_decoder_ref ft4 ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/ft8/ft4_ve6kdx.wav "CQ VE6KDX DO34")
+    set_tests_properties(ft4_sim PROPERTIES SKIP_RETURN_CODE 77)
     add_test(NAME fst4w_120 COMMAND test_decoder_ref fst4 120 W
              ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/fst4/fst4w120_w1aw.wav "W1AW FN31 30")
     add_test(NAME fst4_60 COMMAND test_decoder_ref fst4 60 Q

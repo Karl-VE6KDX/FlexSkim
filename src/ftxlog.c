@@ -23,6 +23,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "prio.h"
 #include "config.h"
 #ifdef HAVE_CW
 #include "cw.h"
@@ -529,13 +530,16 @@ int wspr_threads_for(const struct config *cfg) {
 #else
     n = (int) sysconf(_SC_NPROCESSORS_ONLN);
 #endif
-    n -= 1; // leave one for the radio streams, CW, FT8 and the web page
+    // Half the CPU threads (0.34.1, was all but one): on a PC that also runs SmartSDR, every core busy decoding at the
+    // even minute broke up SmartSDR's audio. Even 8 Deep WSPR bands on 4 threads finish well inside the 2 minutes.
+    n /= 2;
     return n < 1 ? 1 : n > 8 ? 8 : n;
 }
 
 /// WSPR decoder threads (arg NULL) and the one FT8/FT4 worker (arg non-NULL): FT8 slots come every 15 s and must not
 /// wait behind WSPR decodes, which can take many seconds each.
 void *decoder_main(void *arg) {
+    decoder_thread_priority();
     const bool ftx_worker = arg != NULL;
     struct decode_result results[MAX_DECODES];
     struct decode_result good[MAX_DECODES];

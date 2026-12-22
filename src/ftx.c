@@ -4,11 +4,13 @@
 // like the WSPR audio). The band's thread waits for each 7.5 s slot to be complete, takes one FFT of the slot's IQ,
 // moves the 6 kHz above each mode's dial frequency down to 0 Hz and inverse-transforms it to 12 kHz real USB audio
 // (a brick-wall filter in the frequency domain), then runs ft8_lib on it: FT4 on every 7.5 s slot, FT8 on every 15 s.
+#include "prio.h"
 #include "ftx.h"
 
 #include <fftw3.h>
 
-#include "wsprd.h" // wsprd_fftw_lock
+#include "decoder_fst4.h" // WSJT-X's FT8/FT4 decoders (0.34.0)
+#include "wsprd.h"        // wsprd_fftw_lock
 #include <math.h>
 #include <pthread.h>
 #include <stdatomic.h>
@@ -93,6 +95,7 @@ struct ftx_mode {
     double dial_mhz;
     struct hashtab ht;
     monitor_t mon;
+    int wctx; // WSJT-X decoder: this band's FT8 a7 tables
 };
 
 struct ftx_band {
@@ -214,7 +217,16 @@ static void parse_fields(const char *text, const ftx_message_offsets_t *off, cha
     }
 }
 
+#ifdef HAVE_WSJTX_FTX
+static int decode_wsjtx(struct ftx_band *b, struct ftx_mode *m, const float *audio, size_t n, int64_t slot);
+#endif
+
 static int decode_audio(struct ftx_band *b, struct ftx_mode *m, const float *audio, size_t n, int64_t slot) {
+#ifdef HAVE_WSJTX_FTX
+    static int use_ftlib = -1; // OCTOSKIM_FTLIB=1: the old ft8_lib decoder, for comparisons
+    if (use_ftlib < 0) use_ftlib = getenv("OCTOSKIM_FTLIB") != NULL;
+    if (!use_ftlib) return decode_wsjtx(b, m, audio, n, slot);
+#endif
     monitor_reset(&m->mon);
     for (size_t pos = 0; pos + (size_t) m->mon.block_size <= n; pos += (size_t) m->mon.block_size)
         monitor_process(&m->mon, audio + pos);
@@ -272,6 +284,203 @@ static int decode_audio(struct ftx_band *b, struct ftx_mode *m, const float *aud
     return nseen;
 }
 
+#ifdef HAVE_WSJTX_FTX
+/// Sender, grid and CQ from a message as WSJT-X prints it: "CQ K1ABC FN42", "CQ POTA K1ABC FN42", "W9XYZ K1ABC -07",
+/// "W9XYZ <K1ABC> RR73", "K1ABC RR73; W9XYZ <KH1/KH7Z> -08" (DXpedition: the sender is the call in brackets).
+static void parse_text(const char *text, char *call, size_t calln, char *grid, size_t gridn, bool *cq) {
+    char w[8][16];
+    int nw = 0;
+    call[0] = grid[0] = 0;
+    *cq = false;
+    for (const char *p = text; *p && nw < 8;) {
+        while (*p == ' ') ++p;
+        if (!*p) break;
+        const size_t l = strcspn(p, " ");
+        snprintf(w[nw++], sizeof(w[0]), "%.*s", (int) (l < 15 ? l : 15), p);
+        p += l;
+    }
+    if (nw == 0) return;
+    int ic = -1, ig = -1;
+    if (strchr(text, ';')) { // DXpedition mode: the Fox is the bracketed call
+        for (int i = 0; i < nw; ++i)
+            if (w[i][0] == '<') ic = i;
+    } else if (!strcmp(w[0], "CQ")) {
+        *cq = true;
+        // "CQ K1ABC FN42" or "CQ DX K1ABC FN42" (a word of letters only, or 3 digits, between CQ and the call)
+        ic = 1;
+        if (nw >= 3) {
+            bool word = true;
+            for (const char *c = w[1]; *c; ++c) word &= (*c >= 'A' && *c <= 'Z');
+            const bool num = strlen(w[1]) == 3 && w[1][0] >= '0' && w[1][0] <= '9';
+            if (word || num) ic = 2;
+        }
+        ig = ic + 1;
+    } else if (nw >= 2) {
+        ic = 1;
+        ig = 2;
+    }
+    if (ic >= 0 && ic < nw) {
+        const char *c = w[ic];
+        size_t l = strlen(c);
+        if (l >= 2 && c[0] == '<' && c[l - 1] == '>') ++c, l -= 2;
+        snprintf(call, calln, "%.*s", (int) l, c);
+        if (!strcmp(call, "...")) call[0] = 0;
+    }
+    if (ig >= 0 && ig < nw) {
+        const char *g = w[ig];
+        if (strlen(g) == 4 && g[0] >= 'A' && g[0] <= 'R' && g[1] >= 'A' && g[1] <= 'R' && g[2] >= '0' && g[2] <= '9' &&
+            g[3] >= '0' && g[3] <= '9' && strcmp(g, "RR73") != 0)
+            snprintf(grid, gridn, "%s", g);
+    }
+}
+
+/// The same audio through WSJT-X 3.0.1's decoder (0.34.0): about three times the decodes of ft8_lib on VE6KDX's
+/// 20 m recordings (21 against 7, identical to WSJT-X's own list).
+static int decode_wsjtx(struct ftx_band *b, struct ftx_mode *m, const float *audio, size_t n, int64_t slot) {
+    static _Thread_local struct wsjtx_ftx_result res[200];
+    if (!m->wctx) m->wctx = wsjtx_ftx_ctx_new();
+    const int nr = m->proto == FTX_PROTOCOL_FT8 ? wsjtx_ft8_decode(audio, n, m->wctx, slot, res, 200)
+                                                 : wsjtx_ft4_decode(audio, n, slot, res, 200);
+    int kept = 0;
+    for (int i = 0; i < nr; ++i) {
+        const struct wsjtx_ftx_result *r = &res[i];
+        if (r->nap != 0 && r->qual < 0.17f) continue; // WSJT-X shows these with "?": not reported
+        char call[16], grid[8];
+        bool cq;
+        parse_text(r->msg, call, sizeof(call), grid, sizeof(grid), &cq);
+        const struct ftx_decode d = {
+            .band = b->band, .mode = m->name, .slot = slot, .freq_mhz = m->dial_mhz + r->audio_hz / 1e6,
+            .audio_hz = (int) lrint(r->audio_hz), .snr_db = r->snr_db, .dt_s = r->dt_s,
+            .text = r->msg, .call = call, .grid = grid, .cq = cq,
+        };
+        b->cb(&d, b->user);
+        ++kept;
+    }
+    if (getenv("FTX_DEBUG"))
+        fprintf(stderr, "[ft8 %sm] %s slot %lld: WSJT-X decoder, %d decoded (%d kept)\n", b->band, m->name,
+                (long long) slot, nr, kept);
+    return kept;
+}
+#endif
+
+#ifdef HAVE_WSJTX_FTX
+// ---------- decode queue for the IQ bands (0.34.0) ----------
+//
+// WSJT-X's decoder is one for all bands and takes about a second per band and cycle (more on a busy band), while a
+// band's thread must take each 7.5 s chunk out of its 12 s ring within 4.5 s. So the band threads only make the audio
+// and queue it; one worker decodes in order. A band decoded late runs at a lower depth (decoder_fst4.c).
+struct dec_job {
+    struct ftx_band *b;
+    struct ftx_mode *m;
+    float *audio;
+    size_t n;
+    int64_t slot;
+    struct dec_job *next;
+};
+static pthread_mutex_t q_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t q_cond = PTHREAD_COND_INITIALIZER, q_idle = PTHREAD_COND_INITIALIZER;
+static struct dec_job *q_head, *q_tail;
+static int q_len;
+static struct ftx_band *q_busy; // the band being decoded now
+static bool q_started;
+
+static void *q_main(void *arg) {
+    decoder_thread_priority();
+    (void) arg;
+    pthread_mutex_lock(&q_lock);
+    for (;;) {
+        while (!q_head) pthread_cond_wait(&q_cond, &q_lock);
+        struct dec_job *j = q_head;
+        q_head = j->next;
+        if (!q_head) q_tail = NULL;
+        q_len--;
+        q_busy = j->b;
+        pthread_mutex_unlock(&q_lock);
+        decode_audio(j->b, j->m, j->audio, j->n, j->slot);
+        free(j->audio);
+        free(j);
+        pthread_mutex_lock(&q_lock);
+        q_busy = NULL;
+        pthread_cond_broadcast(&q_idle);
+    }
+    return NULL;
+}
+
+/// Queues a copy of the audio for the worker. False if it couldn't (decode it here instead).
+static bool queue_decode(struct ftx_band *b, struct ftx_mode *m, const float *audio, size_t n, int64_t slot) {
+    static int use_ftlib = -1;
+    if (use_ftlib < 0) use_ftlib = getenv("OCTOSKIM_FTLIB") != NULL;
+    if (use_ftlib) return false;
+    struct dec_job *j = calloc(1, sizeof(*j));
+    if (!j || !(j->audio = malloc(n * sizeof(float)))) {
+        free(j);
+        return false;
+    }
+    memcpy(j->audio, audio, n * sizeof(float));
+    j->b = b, j->m = m, j->n = n, j->slot = slot;
+    pthread_mutex_lock(&q_lock);
+    if (!q_started) {
+        pthread_t t;
+        q_started = pthread_create(&t, NULL, q_main, NULL) == 0;
+        if (q_started) pthread_detach(t);
+        else {
+            pthread_mutex_unlock(&q_lock);
+            free(j->audio);
+            free(j);
+            return false;
+        }
+    }
+    // More than a minute of work waiting: drop the oldest job rather than fall further behind.
+    while (q_len >= 24 && q_head) {
+        struct dec_job *o = q_head;
+        q_head = o->next;
+        if (!q_head) q_tail = NULL;
+        q_len--;
+        fprintf(stderr, "[ft8 %sm] decoder too far behind: %s cycle %lld skipped\n", o->b->band, o->m->name,
+                (long long) o->slot);
+        free(o->audio);
+        free(o);
+    }
+    if (q_tail) q_tail->next = j;
+    else q_head = j;
+    q_tail = j;
+    q_len++;
+    pthread_cond_signal(&q_cond);
+    pthread_mutex_unlock(&q_lock);
+    return true;
+}
+
+/// Drops the band's queued jobs and waits until the worker isn't decoding it (before the band is freed).
+static void queue_forget(struct ftx_band *b) {
+    pthread_mutex_lock(&q_lock);
+    struct dec_job **pp = &q_head, *last = NULL;
+    while (*pp) {
+        struct dec_job *j = *pp;
+        if (j->b == b) {
+            *pp = j->next;
+            q_len--;
+            free(j->audio);
+            free(j);
+        } else {
+            last = j;
+            pp = &j->next;
+        }
+    }
+    q_tail = last;
+    while (q_busy == b) pthread_cond_wait(&q_idle, &q_lock);
+    pthread_mutex_unlock(&q_lock);
+}
+
+/// Replays (ftx_replay) end before the worker has finished: wait for an empty queue.
+void ftx_queue_drain(void) {
+    pthread_mutex_lock(&q_lock);
+    while (q_head || q_busy) pthread_cond_wait(&q_idle, &q_lock);
+    pthread_mutex_unlock(&q_lock);
+}
+#else
+void ftx_queue_drain(void) {}
+#endif
+
 /// IQ slot spectrum (in b->spec, length Lfft) -> 12 kHz audio of the 6 kHz above dial_mhz -> decode.
 static void slot_to_audio(struct ftx_band *b, struct ftx_mode *m, size_t Lfft, double secs, fftwf_plan inv,
                           int64_t slot) {
@@ -292,10 +501,14 @@ static void slot_to_audio(struct ftx_band *b, struct ftx_mode *m, size_t Lfft, d
     b->aspec[0][1] = 0; // DC and Nyquist are real
     b->aspec[M / 2][1] = 0;
     fftwf_execute_dft_c2r(inv, b->aspec, b->audio);
+#ifdef HAVE_WSJTX_FTX
+    if (queue_decode(b, m, b->audio, M, slot)) return;
+#endif
     decode_audio(b, m, b->audio, M, slot);
 }
 
 static void *band_main(void *arg) {
+    decoder_thread_priority();
     struct ftx_band *b = arg;
     const double T4 = 7.5;
     double next_t = 0; // PC time of the next 7.5 s chunk to decode (a multiple of 7.5 s)
@@ -414,6 +627,9 @@ void ftx_band_stop(struct ftx_band *b) {
     if (!b) return;
     atomic_store(&b->run, false);
     pthread_join(b->thr, NULL);
+#ifdef HAVE_WSJTX_FTX
+    queue_forget(b);
+#endif
     pthread_mutex_lock(&plan_lock);
     wsprd_fftw_lock();
     fftwf_destroy_plan(b->fwd4);

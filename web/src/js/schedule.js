@@ -76,7 +76,7 @@ function renderSchedTop() {
   b.disabled = !canControl || !manage;
   $("schedToggleTxt").textContent = on && manage ? "Schedule on" : "Schedule off";
   let st, sub = "";
-  if (!manage) { st = "The schedule needs OctoSkim to open its own slices"; sub = `Settings > Bands and slices: "Let OctoSkim open slices on the bands I pick".`; }
+  if (!manage) { st = "The schedule needs OctoSkim to open its own slices"; sub = `Settings > Radio: "OctoSkim runs the radio" or "Share the radio with me".`; }
   else if (!plans.length) { st = "No plans yet"; sub = "Make a plan or two, add when to switch between them, then turn the schedule on."; }
   else if (!on) {
     st = "Off: OctoSkim keeps the bands it has" + (cfg.sched_plan && planMatchesCfg(plans.find(p => p.name === cfg.sched_plan) || { freqs: [] }) ? ` (plan ${cfg.sched_plan})` : "");
@@ -370,8 +370,10 @@ $("peSave").addEventListener("click", async () => {
 });
 
 
-$("mManage").addEventListener("change", showMode);
-$("mExisting").addEventListener("change", showMode);
+document.querySelectorAll('input[name="usemode"]').forEach(r => r.addEventListener("change", showMode));
+$("keepBox").addEventListener("change", showMode);
+$("mfToggle").addEventListener("click", () => setMf(!mfOn()));
+$("useNote").addEventListener("click", e => { const a = e.target.closest("a[data-sec]"); if (a) { e.preventDefault(); showSec(a.dataset.sec); } });
 $("extra").addEventListener("input", updateBandCount);
 $("antenna").addEventListener("change", updateBandCount);
 
@@ -389,6 +391,7 @@ function clearDirty() {
 // Settings: one section at a time, picked from the side menu (remembered on this device).
 let setSec = localStorage.getItem("setSec") || "radio";
 function showSec(sec) {
+  if (sec === "adv") sec = "perf"; // Advanced was split in 0.35.0
   if (!document.querySelector(`#form fieldset[data-sec="${sec}"]`)) sec = "radio";
   setSec = sec; localStorage.setItem("setSec", sec);
   document.querySelectorAll("#form fieldset[data-sec]").forEach(f => f.classList.toggle("hidden", f.dataset.sec !== sec));
@@ -446,19 +449,19 @@ $("form").addEventListener("change", markDirty);
 $("wspr60").addEventListener("change", wspr60Changed);
 $("grid").addEventListener("change", wspr60Changed); // Auto follows the grid
 $("form").addEventListener("submit", e => { e.preventDefault(); saveSettings(); });
-async function saveSettings() {
+async function saveSettings(opt) {
+  opt = opt || {};
   const manage = $("mManage").checked;
   const freqs = freqsFromForm();
   const aprsOn = $("aprs").checked;
-  if (manage && !freqs.length && !cwPicked().length && !aprsOn && !(+$("aprs_hf").value)) { showSec("bands"); $("saveMsg").textContent = "Pick at least one band, or a CW skimmer band."; return false; }
-  if ($("standalone").checked && !manage) { showSec("bands"); $("saveMsg").textContent = "Run without SmartSDR needs \"Let OctoSkim open slices\"."; return false; }
+  if (!opt.setup && manage && !freqs.length && !cwPicked().length && !aprsOn && !(+$("aprs_hf").value)) { showSec("bands"); $("saveMsg").textContent = freqsFromForm(true).length ? "No band is left for the modules that are on (the ticked bands belong to switched-off modules). Tick a band here, or switch a module back on." : "Pick at least one band, or a CW skimmer band."; return false; }
   if (manage && !antCheck().ok) { $("saveMsg").textContent = `The ${radioName()} can listen on ${antCheck().scus} antenna(s) at once (${antCheck().used.join(", ")}). ` + (aprsOn ? `APRS needs ${$("aprs_ant").value} for itself, so put the HF bands on one antenna, or turn APRS off.` : "Use fewer different antennas."); return false; }
   if (manage) {
     // Slices and IQ streams each need a panadapter; bands in an IQ stream take no slice (0.20.0).
     const pl = iqPlan(freqs, antsFromForm());
     const hfMhz = +$("aprs_hf").value, hfIq = hfMhz && pl.iq.some(x => x.band + "m" === bandOf(hfMhz));
     const ap = (aprsOn ? 1 : 0) + (hfMhz && !hfIq ? 1 : 0);
-    if (pl.slices.length + ap > MAX_SLICES || pl.pans + ap > MAX_PANS) { $("saveMsg").textContent = `Too many for the ${radioName()}: ${pl.slices.length} slices${ap ? ` + ${ap} APRS slice${ap > 1 ? "s" : ""}` : ""} + ${pl.iq.length} IQ streams need ${pl.pans + ap} panadapters, it has ${MAX_PANS}.`; return false; }
+    if (pl.slices.length + ap > MAX_SLICES || pl.pans + ap > MAX_PANS) { $("saveMsg").textContent = `Too many for the ${radioName()}: ${pl.slices.length} slices${ap ? ` + ${ap} APRS slice${ap > 1 ? "s" : ""}` : ""} + ${pl.iq.length} IQ streams need ${pl.pans + ap} panadapters, ${keptLetters().length ? `only ${MAX_PANS} are left after the ${keptLetters().length} kept for you (Settings > Radio)` : `it has ${MAX_PANS}`}. Untick a band or two.`; return false; }
     if (freqs.length > 16) { $("saveMsg").textContent = "Tick 16 modes at most."; return false; }
   }
   const p = new URLSearchParams({
@@ -466,12 +469,13 @@ async function saveSettings() {
     call: $("call").value.trim(), grid: $("grid").value.trim(), upload: $("upload").checked ? 1 : 0,
     psk: $("psk").checked ? 1 : 0, telnet_port: $("telnet_on").checked ? (+$("telnet_port").value || 7300) : 0,
     wsjtx_udp: $("wsjtx_on").checked ? ($("wsjtx_udp").value.trim() || "127.0.0.1:2237") : "",
-    cluster: [...document.querySelectorAll(".clHost")].map(el => el.value.trim()).filter(Boolean).join(","), log_detail: $("log_detail").checked ? 1 : 0, save_wspr: $("save_wspr").value, wspr_deep: +$("wspr_deep").value, wspr60: $("wspr60").value, cluster_call: $("cluster_call").value.trim().toUpperCase(), cluster_pan: $("cluster_pan").value,
+    cluster: [...document.querySelectorAll(".clHost")].map(el => el.value.trim()).filter(Boolean).join(","), log_detail: $("log_detail").checked ? 1 : 0, save_wspr: $("save_wspr").value, wspr_deep: +$("wspr_deep").value, ftx_depth: +$("ftx_depth").value, wspr60: $("wspr60").value, cluster_call: $("cluster_call").value.trim().toUpperCase(), cluster_pan: $("cluster_pan").value,
     spot_color: $("spot_color").checked ? 1 : 0, adif_path: $("adif_path").value.trim(), lotw_path: $("lotw_path").value.trim(),
     n1mm_port: $("n1mm_on").checked ? (+$("n1mm_port").value || 12060) : 0,
     first_dax: $("first_dax").value, gain: $("gain").value, wspr_threads: +$("wspr_threads").value,
-    autostart: $("autostart").checked ? 1 : 0, manage_slices: manage ? 1 : 0, antenna: $("antenna").value, keep_slice: $("keep_slice").value || "none", stop_profile: $("stop_profile").value, standalone: $("standalone").checked ? 1 : 0, narrow_filter: $("narrow_filter").checked ? 1 : 0, mute_slices: $("mute_slices").checked ? 1 : 0, slice_agc: $("slice_agc").value, dsp_off: $("dsp_off").checked ? 1 : 0, wnb: $("wnb").checked ? 1 : 0, rfgain: rfgainFromForm(), light_display: $("light_display").checked ? 1 : 0, pan_zoom_khz: +$("pan_zoom_khz").value, remote_control: $("remote_control").checked ? 1 : 0, amp_mhz: $("amp_mhz").value || "0", cw_bands: $("cw_bands").value.replace(/m/gi, "").replace(/\s+/g, ""), iq_rate: $("iq_rate").value, iq_auto: $("iq_auto").checked ? 1 : 0, scp: $("scp").checked ? 1 : 0, ftx: $("ftx").checked ? 1 : 0,
-    freqs: freqs.map(f => f.toFixed(6)).join(","), ants: antsFromForm().join(","),
+    autostart: $("autostart").checked ? 1 : 0, manage_slices: manage ? 1 : 0, antenna: $("antenna").value, keep_slice: useMode() === "share" ? (keptLetters() || "none") : (cfg.keep_slice || "none"), multiflex: mfOn() ? 1 : 0, stop_profile: $("stop_profile").value, standalone: $("standalone").checked ? 1 : 0, narrow_filter: $("narrow_filter").checked ? 1 : 0, mute_slices: $("mute_slices").checked ? 1 : 0, slice_agc: $("slice_agc").value, dsp_off: $("dsp_off").checked ? 1 : 0, wnb: $("wnb").checked ? 1 : 0, rfgain: rfgainFromForm(), light_display: $("light_display").checked ? 1 : 0, pan_zoom_khz: +$("pan_zoom_khz").value, remote_control: $("remote_control").checked ? 1 : 0, amp_mhz: $("amp_mhz").value || "0", cw_bands: $("cw_bands").value.replace(/m/gi, "").replace(/\s+/g, ""), iq_rate: $("iq_rate").value, iq_auto: $("iq_auto").checked ? 1 : 0, scp: $("scp").checked ? 1 : 0, ftx: $("ftx").checked ? 1 : 0,
+    freqs: freqsFromForm(true).map(f => f.toFixed(6)).join(","), ants: antsFromForm(true).join(","),
+    modules: modulesText(), setup_done: opt.setup || cfg.setup_done ? 1 : 0,
     lf630: lfToken("630m"), lf2200: lfToken("2200m"),
     aprs: aprsOn ? 1 : 0, aprs_mhz: $("aprs_mhz").value, aprs_hf: $("aprs_hf").value, aprs_ant: $("aprs_ant").value, igate: $("igate").checked ? 1 : 0,
     igate_call: $("igate_call").value.trim().toUpperCase(), igate_server: $("igate_server").value.trim() || "rotate.aprs2.net:14580",
@@ -479,8 +483,9 @@ async function saveSettings() {
     ag: $("ag").checked ? 1 : 0, ag_host: $("ag_host").value.trim(), ag_map: [["A", $("agA").value], ["B", $("agB").value]].filter(([, v]) => v).map(([p, v]) => p + "=" + v).join(",")
   });
   const r = await post("/api/config", p.toString());
-  $("saveMsg").textContent = r.ok ? (r.warning || "Saved. Reconnecting with the new settings…") : (r.error || "Could not save");
-  if (r.ok) { clearDirty(); await loadConfig(); await checkControl(); decodes.forEach(d => d.km = cfg.grid ? distKm(cfg.grid, d.grid) : null); toast("Settings applied"); }
+  $("saveMsg").textContent = r.ok ? (r.warning || (r.applied === "live" ? "Saved and applied. Nothing had to restart."
+    : r.applied === "restart" ? "Saved. Setting up the slices again with the new settings…" : "Saved.")) : (r.error || "Could not save");
+  if (r.ok) { clearDirty(); await loadConfig(); await checkControl(); decodes.forEach(d => d.km = cfg.grid ? distKm(cfg.grid, d.grid) : null); toast(r.applied === "live" ? "Applied without restarting" : "Settings applied"); }
   return r.ok;
 }
 

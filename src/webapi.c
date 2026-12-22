@@ -342,11 +342,14 @@ void dx_start(const struct config *c) {
     ag_start(c->ag, c->ag_host, c->ag_map, g_dir, ag_usage);
 }
 
-void apply_settings(const struct config *newcfg) {
+int apply_settings(const struct config *saved) {
     pthread_mutex_lock(&g.cfg_lock);
-    const struct config old = g.cfg;
-    g.cfg = *newcfg;
+    const struct config old_saved = g.cfg;
+    g.cfg = *saved;
     pthread_mutex_unlock(&g.cfg_lock);
+    // Services and the restart check go by what actually runs: switched-off modules taken out.
+    const struct config old = config_effective(&old_saved), eff = config_effective(saved);
+    const struct config *newcfg = &eff;
 
     // Uploads: restart the uploader if anything about it changed.
     if (old.upload != newcfg->upload || strcmp(old.call, newcfg->call) || strcmp(old.grid, newcfg->grid) ||
@@ -359,6 +362,7 @@ void apply_settings(const struct config *newcfg) {
     dx_start(newcfg);
     g.verbose = cli_verbose || newcfg->log_detail;
     decoder_wspr_config(newcfg->wspr_deep, NULL);
+    wsjtx_ftx_config(newcfg->ftx_depth);
     fst4_config(NULL, newcfg->call);
     g.api.log_status = g.verbose;
     aprs_apply(newcfg);
@@ -379,6 +383,7 @@ void apply_settings(const struct config *newcfg) {
     a.log_detail = b.log_detail = false;
     memset(a.save_wspr, 0, sizeof(a.save_wspr)), memset(b.save_wspr, 0, sizeof(b.save_wspr));
     a.wspr_deep = b.wspr_deep = false;
+    a.ftx_depth = b.ftx_depth = 0;
     a.psk = b.psk = false;
     a.telnet_port = b.telnet_port = 0;
     a.wsjtx_udp[0] = b.wsjtx_udp[0] = 0;
@@ -403,8 +408,32 @@ void apply_settings(const struct config *newcfg) {
     a.ag = b.ag = false;
     memset(a.ag_host, 0, sizeof(a.ag_host)), memset(b.ag_host, 0, sizeof(b.ag_host));
     memset(a.ag_map, 0, sizeof(a.ag_map)), memset(b.ag_map, 0, sizeof(b.ag_map));
-    if (!memcmp(&a, &b, sizeof(a))) return; // nothing that the radio session uses changed
+    // the module list itself: what it changes in the run is compared above
+    memset(a.modules, 0, sizeof(a.modules)), memset(b.modules, 0, sizeof(b.modules));
+    a.setup_done = b.setup_done = false;
+    if (!memcmp(&a, &b, sizeof(a))) return 0; // nothing that the radio session uses changed
+    // Changes the running session can make in place, as SmartSDR does (0.35.0): a band's antenna, the slices' AGC,
+    // noise tools, WNB, preamp, mute and filter, and the panadapter zoom. Everything else sets up again.
+    if (atomic_load(&g.running) && a.nfreqs == b.nfreqs && !memcmp(a.freqs, b.freqs, sizeof(a.freqs))) {
+        struct config la = a, lb = b;
+        la.nants = lb.nants = 0;
+        memset(la.ants, 0, sizeof(la.ants)), memset(lb.ants, 0, sizeof(lb.ants));
+        memset(la.slice_agc, 0, sizeof(la.slice_agc)), memset(lb.slice_agc, 0, sizeof(lb.slice_agc));
+        memset(la.rfgain, 0, sizeof(la.rfgain)), memset(lb.rfgain, 0, sizeof(lb.rfgain));
+        la.dsp_off = lb.dsp_off = la.wnb = lb.wnb = la.mute_slices = lb.mute_slices = false;
+        la.narrow_filter = lb.narrow_filter = false;
+        la.pan_zoom_khz = lb.pan_zoom_khz = 0;
+        if (!memcmp(&la, &lb, sizeof(la))) {
+            pthread_mutex_lock(&g.cfg_lock);
+            g.live_cfg = eff;
+            g.live_old = old;
+            pthread_mutex_unlock(&g.cfg_lock);
+            atomic_store(&g.live_change, true);
+            return 1;
+        }
+    }
     atomic_store(&g.restart, true);
+    return atomic_load(&g.running) ? 2 : 0;
 }
 /// Blanks a JSON string value ("key":"...") down to its last path part, or entirely if mask is set.
 static void report_redact(char *json, const char *key, bool mask) {
@@ -550,7 +579,7 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
                 if (*q == '"' || *q == '\\' || (unsigned char) *q < 0x20) *q = '?';
             snprintf(temp_json, sizeof(temp_json), "\"radio_temp\":{\"c\":%.1f,\"name\":\"%s\"}", temp_c, temp_name);
         }
-        char extra[2600];
+        char extra[3400];
         snprintf(extra, sizeof(extra),
                  "%s,\"version\":\"" OCTOSKIM_VERSION "\",\"profiles\":\"%s\",\"want_run\":%s,\"radio_model\":\"%s\",\"max_slices\":%d,"
                  "\"upload\":{\"enabled\":%s,\"available\":%s,\"sent\":%lu,\"failed\":%lu,\"queued\":%d}",
@@ -594,6 +623,35 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
                 const size_t l = strlen(extra);
                 snprintf(extra + l, sizeof(extra) - l, ",\"preamp\":{%s},\"preamp_range\":[%d,%d,%d]", atomic_load(&g.running) ? pg : "",
                          g.rfg_lo, g.rfg_hi, g.rfg_step > 0 ? g.rfg_step : 0);
+            }
+            { // the operator's own slices that OctoSkim leaves alone (0.34.1), for Status and the Console rail
+                char ys[700] = "";
+                const int nch = atomic_load(&g.nch);
+                pthread_mutex_lock(&g.disc_lock);
+                if (atomic_load(&g.running) && !g.run_cfg.standalone)
+                    for (int k = 0; k < 16; ++k) {
+                        const struct slice_info *si = &g.slices[k];
+                        if (!si->seen || !si->in_use || g.created[k] || !si->letter || k == g.aprs_idx) continue;
+                        if (g.own_station) { // sharing as a second station: SmartSDR's slices are the other station's
+                            if (!si->client_handle || si->client_handle == g.api.handle) continue;
+                        } else if (g.gui_handle && si->client_handle && si->client_handle != g.gui_handle) continue;
+                        bool ours = false;
+                        for (int i = 0; i < nch && !ours; ++i) ours = g.ch[i].slice_idx == k;
+                        if (ours) continue;
+                        char md[16], an[16];
+                        snprintf(md, sizeof(md), "%s", si->mode);
+                        snprintf(an, sizeof(an), "%s", si->rxant);
+                        for (char *q = md; *q; ++q) if (*q == '"' || *q == '\\' || (unsigned char) *q < 0x20) *q = '?';
+                        for (char *q = an; *q; ++q) if (*q == '"' || *q == '\\' || (unsigned char) *q < 0x20) *q = '?';
+                        const size_t l = strlen(ys);
+                        snprintf(ys + l, sizeof(ys) - l, "%s{\"letter\":\"%c\",\"mhz\":%.6f,\"mode\":\"%s\",\"ant\":\"%s\",\"dax\":%d,\"tx\":%s,\"kept\":%s}",
+                                 l ? "," : "", si->letter, si->dial_hz / 1e6, md, an, si->dax, si->tx ? "true" : "false",
+                                 g.run_cfg.manage_slices && (g.own_station || strchr(g.run_cfg.keep_slice, si->letter)) ? "true" : "false");
+                    }
+                pthread_mutex_unlock(&g.disc_lock);
+                const size_t l = strlen(extra);
+                snprintf(extra + l, sizeof(extra) - l, ",\"yours\":[%s],\"keep_slice\":\"%s\",\"mflex\":%d", ys, g.run_cfg.keep_slice,
+                         !atomic_load(&g.running) ? 0 : (g.own_station && !g.run_cfg.standalone) ? 1 : g.share_bound ? 2 : 0);
             }
             const size_t el = strlen(extra);
             snprintf(extra + el, sizeof(extra) - el,
@@ -844,7 +902,7 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
     if (post && !strcmp(req->path, "/api/config")) {
         static const char *keys[] = {"host",   "station",       "slices", "first_dax", "gain",
                                      "decoders", "wspr_threads", "call",        "grid",   "upload",    "manage_slices",
-                                     "freqs",  "antenna",       "autostart", "keep_slice", "standalone", "ants", "stop_profile", "narrow_filter", "mute_slices", "slice_agc", "dsp_off", "wnb", "rfgain", "light_display", "pan_zoom_khz", "amp_mhz", "remote_control", "cw_bands", "iq_rate", "iq_auto", "scp", "ftx", "psk", "telnet_port", "wsjtx_udp", "plan1", "plan2", "plan3", "plan4", "plan5", "plan6", "plan7", "plan8", "sched_on", "sched", "sched_plan", "adif_path", "lotw_path", "n1mm_port", "cluster", "cluster_call", "cluster_pan", "spot_color", "log_detail", "save_wspr", "wspr_deep", "wspr60", "lf630", "lf2200", "aprs", "aprs_mhz", "aprs_ant", "aprs_hf", "igate", "igate_call", "igate_server", "igate_beacon", "igate_comment", "position", "ag", "ag_host", "ag_map"};
+                                     "freqs",  "antenna",       "autostart", "keep_slice", "multiflex", "standalone", "ants", "stop_profile", "narrow_filter", "mute_slices", "slice_agc", "dsp_off", "wnb", "rfgain", "light_display", "pan_zoom_khz", "amp_mhz", "remote_control", "cw_bands", "iq_rate", "iq_auto", "scp", "ftx", "psk", "telnet_port", "wsjtx_udp", "plan1", "plan2", "plan3", "plan4", "plan5", "plan6", "plan7", "plan8", "sched_on", "sched", "sched_plan", "adif_path", "lotw_path", "n1mm_port", "cluster", "cluster_call", "cluster_pan", "spot_color", "log_detail", "save_wspr", "wspr_deep", "ftx_depth", "wspr60", "lf630", "lf2200", "aprs", "aprs_mhz", "aprs_ant", "aprs_hf", "igate", "igate_call", "igate_server", "igate_beacon", "igate_comment", "position", "ag", "ag_host", "ag_map", "modules", "setup_done"};
         pthread_mutex_lock(&g.cfg_lock);
         struct config c = g.cfg;
         pthread_mutex_unlock(&g.cfg_lock);
@@ -871,15 +929,17 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
             respond_text(resp, 400, "application/json", "{\"ok\":false,\"error\":\"The iGate needs your callsign\"}");
             return;
         }
-        if (c.manage_slices && c.nfreqs == 0 && !c.cw_bands[0] && !c.aprs && c.aprs_hf <= 0) { // CW streams or APRS alone are fine
+        // CW streams or APRS alone are fine; so is nothing yet while finishing the first-start setup
+        if (c.manage_slices && c.nfreqs == 0 && !c.cw_bands[0] && !c.aprs && c.aprs_hf <= 0 && g.cfg.setup_done) {
             respond_text(resp, 400, "application/json", "{\"ok\":false,\"error\":\"Pick at least one band\"}");
             return;
         }
         const bool saved = config_save(&c, g.cfg_path) == 0;
-        apply_settings(&c);
-        respond_text(resp, 200, "application/json",
-                     saved ? "{\"ok\":true}"
-                           : "{\"ok\":true,\"warning\":\"Applied, but the settings file could not be saved\"}");
+        const int how = apply_settings(&c);
+        char body[160];
+        snprintf(body, sizeof(body), "{\"ok\":true,\"applied\":\"%s\"%s}", how == 1 ? "live" : how == 2 ? "restart" : "",
+                 saved ? "" : ",\"warning\":\"Applied, but the settings file could not be saved\"");
+        respond_text(resp, 200, "application/json", body);
         return;
     }
     // Schedule tab "Run this plan now": the plan's bands become the running slices. With sched_off=1 the schedule is
