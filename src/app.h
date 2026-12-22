@@ -212,6 +212,8 @@ struct app {
     char profiles[1024];        // SmartSDR global profiles on the radio, '^'-separated (guarded by disc_lock)
     char profile_now[64];       // current global profile
     bool saved_layout;          // this session saved the "before" layout
+    bool own_station;
+    bool share_bound;           // Share the radio, but the radio refused OctoSkim a station of its own (multiFLEX off)           // this session signed in as station "OctoSkim" (standalone, or Share via multiFLEX)
     uint32_t pans[16];          // panadapters this session opened (and must close), 0 = none
     int npans;
 

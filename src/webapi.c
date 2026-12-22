@@ -605,7 +605,9 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
                     for (int k = 0; k < 16; ++k) {
                         const struct slice_info *si = &g.slices[k];
                         if (!si->seen || !si->in_use || g.created[k] || !si->letter || k == g.aprs_idx) continue;
-                        if (g.gui_handle && si->client_handle && si->client_handle != g.gui_handle) continue;
+                        if (g.own_station) { // sharing as a second station: SmartSDR's slices are the other station's
+                            if (!si->client_handle || si->client_handle == g.api.handle) continue;
+                        } else if (g.gui_handle && si->client_handle && si->client_handle != g.gui_handle) continue;
                         bool ours = false;
                         for (int i = 0; i < nch && !ours; ++i) ours = g.ch[i].slice_idx == k;
                         if (ours) continue;
@@ -617,7 +619,7 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
                         const size_t l = strlen(ys);
                         snprintf(ys + l, sizeof(ys) - l, "%s{\"letter\":\"%c\",\"mhz\":%.6f,\"mode\":\"%s\",\"ant\":\"%s\",\"dax\":%d,\"tx\":%s,\"kept\":%s}",
                                  l ? "," : "", si->letter, si->dial_hz / 1e6, md, an, si->dax, si->tx ? "true" : "false",
-                                 g.run_cfg.manage_slices && strchr(g.run_cfg.keep_slice, si->letter) ? "true" : "false");
+                                 g.run_cfg.manage_slices && (g.own_station || strchr(g.run_cfg.keep_slice, si->letter)) ? "true" : "false");
                     }
                 pthread_mutex_unlock(&g.disc_lock);
                 const size_t l = strlen(extra);
