@@ -1532,8 +1532,10 @@ bool run_session(void) {
     fprintf(stderr, "[setup] following station \"%s\" (handle 0x%08X)\n", g.gui_station, g.gui_handle);
     state_set_radio(g.api.version, g.gui_station);
     flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "client bind client_id=%s", g.gui_uuid);
-    if (flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "client set send_reduced_bw_dax=true") != 0 || code)
-        fprintf(stderr, "[setup] radio refused reduced-bandwidth DAX (0x%08X %s): audio comes as full-rate float\n", code, msg);
+    // No "client set send_reduced_bw_dax" here (0.34.1): after the bind it may change SmartSDR's own client, whose
+    // audio broke up while OctoSkim ran (VE6KDX 22-Dec, even with one IQ stream and nothing to decode). Full-rate
+    // float DAX costs only network, which the PC has plenty of.
+    fprintf(stderr, "[setup] following SmartSDR: DAX audio comes as full-rate float\n");
     flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "sub slice all");
     flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "sub pan all");
     sleep_ms(1000);
