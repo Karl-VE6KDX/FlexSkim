@@ -261,6 +261,17 @@ void udp_register(void) {
     sendto(g.udp_fd, reg, (size_t) n, 0, (struct sockaddr *) &g.radio_addr, sizeof(g.radio_addr));
 }
 
+/// The audio's time offset (PC clock minus sample clock) as used to place samples in a slot. The estimate moves with
+/// every packet: it follows the quickest arrival and creeps up 1 ms/s between quick ones. Placing each packet with
+/// it made the samples slip one place about 12 times a second (a skipped or overwritten sample each time), which
+/// put copies of every strong WSPR signal 12 Hz either side, 15-20 dB down, that wsprd decoded and OctoSkim reported
+/// as extra spots (VE6KDX, 22-Dec: 895 of 9440 spots on 21-Dec were such duplicates). So the samples stay in an
+/// unbroken line and the offset only steps when the estimate has moved more than 20 ms away (rare; WSPR and FT8
+/// don't mind 20 ms) or on the first packet.
+static double hold_offset(double used, double estimate, bool have_used) {
+    return (!have_used || fabs(estimate - used) > 0.020) ? estimate : used;
+}
+
 void *udp_main(void *arg) {
     (void) arg;
     uint8_t buf[2048];
@@ -431,7 +442,9 @@ void *udp_main(void *arg) {
             c->clk_off = fmin(c->clk_off + 0.001 * dur, d);
         }
         if (!ts_ok) c->pc_timed++;
-        double t0 = c->stream_t + c->clk_off;
+        c->clk_used = hold_offset(c->clk_used, c->clk_off, c->clk_used_set);
+        c->clk_used_set = true;
+        double t0 = c->stream_t + c->clk_used;
 
         struct audio_block *blk = rb_producer_slot(&c->rb);
         if (!blk) continue;
@@ -766,8 +779,9 @@ struct ddc {
     double mr, mi, dr, di;   // input mixer phasor and its step
     double or_, oi, odr, odi; // output mixer
     uint64_t in_frames;
-    double off;              // PC time of input frame 0
+    double off;              // PC time of input frame 0: the estimate, moves with every packet
     bool off_set;
+    double off_used;         // the offset the audio is placed with (see hold_offset)
     unsigned renorm;
 };
 
@@ -817,6 +831,7 @@ void wspr_tap(void *user, const float *iq, size_t frames) {
         const double t = now_s() - (double) (d->in_frames + frames) / d->rate;
         if (!d->off_set || fabs(t - d->off) > 1.0) d->off = t, d->off_set = true;
         else d->off = fmin(d->off + 0.001 * (double) frames / d->rate, t);
+        d->off_used = hold_offset(d->off_used, d->off, c->clk_off_set);
         c->clk_off_set = true;
     }
     if (!d->off_set) { d->in_frames += frames; return; }
@@ -847,7 +862,7 @@ void wspr_tap(void *user, const float *iq, size_t frames) {
         if (!blk) {
             blk = rb_producer_slot(&c->rb);
             if (!blk) continue;
-            const double t0 = d->off + ((double) (d->in_frames + i) - d->N / 2.0) / d->rate;
+            const double t0 = d->off_used + ((double) (d->in_frames + i) - d->N / 2.0) / d->rate;
             blk->t0_sec = (int64_t) floor(t0);
             blk->t0_frac = t0 - floor(t0);
             blk->n = 0;

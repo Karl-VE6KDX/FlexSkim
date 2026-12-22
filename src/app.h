@@ -97,6 +97,8 @@ struct channel {
     struct decimator dec;       // UDP thread only
     double next_t;              // Host-clock fallback time base (UDP thread only)
     double clk_off;             // PC clock minus radio clock + smallest network delay, s (UDP thread only)
+    double clk_used;            // the offset the audio is placed with; steps only on a 20 ms move (UDP thread only)
+    bool clk_used_set;
     bool clk_off_set;
     uint64_t packets;
     int last_count;             // VITA 4-bit packet counter of the previous packet, -1 = none yet (UDP thread)

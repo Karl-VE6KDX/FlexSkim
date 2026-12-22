@@ -4,6 +4,10 @@ The version is set once, in `CMakeLists.txt` (`project(octoskim VERSION x.y.z ..
 web page header, in WSPRnet's User-Agent (`OctoSkim-x.y.z`; the spot list's Version column gets `OctoSkim` + the middle number, e.g. `OctoSkim32`) and in the .deb package name. `octoskim --version` prints it.
 Bump the last number for fixes and the middle one for new features.
 
+## 0.35.1 (2026-12-22): no more duplicate WSPR spots
+
+- Strong WSPR stations were also reported 12 Hz either side of their real frequency, 15-20 dB weaker (wspr.rocks counts them as "dupes"; about 9% of spots). OctoSkim placed each audio packet in the slot with a clock offset that moved slightly on every packet, so samples slipped about 12 times a second and made ghost copies that the decoder found. The audio now stays in one unbroken line and the offset only steps when it has drifted 20 ms. Affected slices and IQ bands alike, back to the FlexSkim days.
+
 ## 0.35.0 (2026-12-22): easier to learn, modules, and SmartSDR stays smooth
 
 ### Easier to learn
