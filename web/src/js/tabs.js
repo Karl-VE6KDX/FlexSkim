@@ -45,7 +45,8 @@ function route() {
   if (h.startsWith("settings/")) { showSec(h.slice(9)); h = "settings"; }
   if (h === "decodes" || h === "bands") { wsprSub = h; h = "wspr"; }
   if (h === "ftbands") { ftSub = "bands"; h = "ft8"; }
-  const b = document.querySelector(`#mainNav button[data-tab="${h}"]`) || document.querySelector('#mainNav button[data-tab="wspr"]');
+  let b = document.querySelector(`#mainNav button[data-tab="${h}"]`);
+  if (!b || b.classList.contains("modoff") || b.classList.contains("hidden")) b = firstTab();
   b.click();
 }
 route();
@@ -83,7 +84,7 @@ async function checkControl() {
   // View only: no Settings tab at all (it would look editable). Leave it if it was open.
   const st = document.querySelector('#mainNav button[data-tab="settings"]');
   st.classList.toggle("hidden", !canControl);
-  if (!canControl && st.classList.contains("active")) document.querySelector('#mainNav button[data-tab="wspr"]').click();
+  if (!canControl && st.classList.contains("active")) firstTab().click();
   renderSchedAll(); // the Schedule tab stays visible in view-only mode, with its buttons off
 }
 (async () => {

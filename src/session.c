@@ -1348,7 +1348,7 @@ bool session_ok; // the last session got as far as skimming (resets the retry ba
 
 bool run_session(void) {
     pthread_mutex_lock(&g.cfg_lock);
-    g.run_cfg = g.cfg;
+    g.run_cfg = config_effective(&g.cfg);
     pthread_mutex_unlock(&g.cfg_lock);
     const struct config *cfg = &g.run_cfg;
 
@@ -1521,6 +1521,7 @@ bool run_session(void) {
         snprintf(g.gui_station, sizeof(g.gui_station), "OctoSkim");
         pthread_mutex_unlock(&g.disc_lock);
         g.own_station = true;
+        flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "sub profile all"); // again, now as a station of our own
         if (cfg->standalone) {
             fprintf(stderr, "[setup] signed in as station \"OctoSkim\" (handle 0x%08X), SmartSDR not needed\n",
                     g.gui_handle);

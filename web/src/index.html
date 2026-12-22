@@ -49,7 +49,7 @@
   <div class="pills">
     <span class="pill click" id="pillRadio" data-s="Radio" data-go="status" title="Radio connection (click for Status)"><span class="dot" id="dotRadio"></span><span id="txtRadio">Radio</span></span>
     <span class="pill click" id="pillAudio" data-s="Audio" data-go="status" title="Slices sending audio (click for Status)"><span class="dot" id="dotAudio"></span><span id="txtAudio">Audio</span></span>
-    <span class="pill click" id="pillNet" data-s="WSPRnet" data-go="wspr" title="WSPRnet uploads (click for WSPR)"><span class="dot" id="dotNet"></span><span id="txtNet">WSPRnet</span></span>
+    <span class="pill click" data-mod="wspr" id="pillNet" data-s="WSPRnet" data-go="wspr" title="WSPRnet uploads (click for WSPR)"><span class="dot" id="dotNet"></span><span id="txtNet">WSPRnet</span></span>
     <span class="pill click hidden" id="pillPsk" data-s="PSK" data-go="settings/report"><span class="dot" id="dotPsk"></span><span id="txtPsk">PSKReporter</span></span>
     <span class="pill click hidden" id="pillMf" data-s="multiFLEX" data-go="settings/radio"><span class="dot" id="dotMf"></span><span id="txtMf">multiFLEX</span></span>
     <span class="pill click hidden" id="pillPlan" data-s="Plan" data-go="sched" title="Plan in use (click for Schedule)"><span class="dot ok"></span><span id="txtPlan">Plan</span></span>
@@ -58,17 +58,17 @@
   </div>
   <div class="spacer"></div>
   <div class="clock"><b id="utc">--:--:--</b> UTC<span id="nextWrap" title="Time until the next decodes of each mode running: WSPR every 2 minutes, FT8 every 15 s, FT4 every 7.5 s"></span></div>
-  <span id="viewOnly" class="pill hidden" title="Changes can only be made on the computer running OctoSkim (Settings > Advanced there)">View only</span>
+  <span id="viewOnly" class="pill hidden" title="Changes can only be made on the computer running OctoSkim (Settings > Start-up and devices there)">View only</span>
   <button id="btnRun" class="primary">Start</button>
 </header>
 <nav id="mainNav">
   <button data-tab="console">Console</button>
-  <button data-tab="wspr" class="active">WSPR</button>
-  <button data-tab="cw">CW</button>
-  <button data-tab="ft8">FT8/FT4</button>
-  <button data-tab="aprs">APRS</button>
-  <button data-tab="spots">Spots</button>
-  <button data-tab="sched">Schedule</button>
+  <button data-tab="wspr" data-mod="wspr fst4" class="active">WSPR</button>
+  <button data-tab="cw" data-mod="cw">CW</button>
+  <button data-tab="ft8" data-mod="ft8 fst4">FT8/FT4</button>
+  <button data-tab="aprs" data-mod="aprs">APRS</button>
+  <button data-tab="spots" data-mod="spots">Spots</button>
+  <button data-tab="sched" data-mod="sched">Schedule</button>
   <button data-tab="status">Status</button>
   <button data-tab="settings">Settings</button>
   <a class="navlink" href="/help" target="_blank" rel="noopener" title="Open the OctoSkim guide in a new tab">Help</a>
@@ -76,11 +76,16 @@
 </div>
 <main>
   <p class="msg" id="runmsg">Loading…</p>
+  <div class="gscard hidden" id="gsCard">
+    <div class="gshead"><b>Getting started</b><span class="hint">Each step ticks itself when done.</span><span class="spacer" style="flex:1"></span><a href="#" id="gsSetup">Open the setup</a><button type="button" class="linkbtn" id="gsHide" title="Hide this card">Hide</button></div>
+    <ul id="gsList"></ul>
+  </div>
 
   <div class="subnav" id="wsprSub">
     <button data-sub="bands">Bands</button><button data-sub="decodes">Decodes</button>
   </div>
   <section id="tab-decodes">
+    <p class="intro" data-help="decodes">Every WSPR beacon OctoSkim decoded, newest first. Bands shows one card per band; the same decodes go to WSPRnet if uploads are on.</p>
     <div class="toolbar">
       <select id="fBand"><option value="">All bands</option></select>
       <input id="fCall" placeholder="Call or grid" size="14">
@@ -110,10 +115,12 @@
   </section>
 
   <section id="tab-bands" class="hidden">
+    <p class="intro" data-help="bands">One card per WSPR band: decodes and stations in the last hour, and the farthest station heard.</p>
     <div class="cards" id="cards"></div>
   </section>
 
   <section id="tab-cw" class="hidden">
+    <p class="intro" data-help="cw">CW stations the skimmer copied across the bands ticked under Settings > CW skimmer, with their speed and signal.</p>
     <div class="toolbar">
       <select id="cwBand"><option value="">All bands</option></select>
       <input id="cwCall" placeholder="Call" size="12">
@@ -140,9 +147,11 @@
     <button data-sub="bands">Bands</button><button data-sub="decodes">Decodes</button>
   </div>
   <section id="tab-ftbands" class="hidden">
+    <p class="intro" data-help="ft8">One card per FT8 or FT4 band, with activity over the last hour.</p>
     <div class="cards" id="ftCards"></div>
   </section>
   <section id="tab-ft8" class="hidden">
+    <p class="intro" data-help="ft8">FT8, FT4 and FST4 messages decoded in the last two cycles, newest first, the way WSJT-X shows them.</p>
     <div class="toolbar">
       <select id="ftBand"><option value="">All bands</option></select>
       <select id="ftMode"><option value="">All modes</option><option>FT8</option><option>FT4</option><option>FST4</option></select>
@@ -160,6 +169,7 @@
   </section>
 
   <section id="tab-spots" class="hidden">
+    <p class="intro" data-help="spots">Spots from DX clusters, the RBN and OctoSkim itself, marked with what you still need from your log.</p>
     <div class="toolbar">
       <select id="spBand"><option value="">All bands</option></select>
       <select id="spMode"><option value="">All modes</option><option value="CW">CW</option><option value="DIG">Digital</option><option value="PH">Phone</option><option>FT8</option><option>FT4</option><option>WSPR</option></select>
@@ -211,6 +221,7 @@
   </section>
 
   <section id="tab-aprs" class="hidden">
+    <p class="intro" data-help="aprs">APRS stations heard on 2 m and HF, on the map and in the lists.</p>
     <div class="toolbar">
       <span class="apstat" id="apStat">APRS</span>
       <span class="spacer"></span>
@@ -268,6 +279,7 @@
     </div>
   </section>
   <section id="tab-sched" class="hidden">
+    <p class="intro" data-help="sched">Change band plans on their own by the clock or by sunrise and sunset. Edit a plan here; it never touches the radio until it runs.</p>
     <div class="schedtop">
       <button type="button" id="schedToggle" class="sw-btn" aria-pressed="false"><span class="sw"><i></i></span><span id="schedToggleTxt">Schedule off</span></button>
       <div class="schedstat"><div id="schedStatus"></div><div class="sub" id="schedSub"></div></div>
@@ -312,6 +324,7 @@
   </div>
 
   <section id="tab-status" class="hidden">
+    <p class="intro" data-help="status">How the radio, the audio, this PC and the spot feeds are doing. Look here first when something seems wrong.</p>
     <div class="cards" id="statusCards"><div class="card">Loading...</div></div>
     <details class="raw"><summary>Everything the radio reports (raw values)</summary><div class="cards" id="statusRaw"></div></details>
   </section>
@@ -319,15 +332,19 @@
   <section id="tab-settings" class="hidden">
    <div class="setwrap">
     <nav class="setnav" id="setNav" aria-label="Settings sections">
-      <button type="button" data-sec="radio">Radio<small>Address, SmartSDR</small></button>
-      <button type="button" data-sec="ag">Antenna Genius<small>4O3A antenna switch</small></button>
+      <button type="button" data-sec="radio">Radio<small>Address, how OctoSkim uses it</small></button>
+      <button type="button" data-sec="station">Your station<small>Call, grid, position</small></button>
+      <button type="button" data-sec="modules">Modules<small>What OctoSkim does</small></button>
       <button type="button" data-sec="bands">Bands and slices<small>What OctoSkim skims</small></button>
-      <button type="button" data-sec="cw">CW skimmer<small>Wide IQ streams</small></button>
       <button type="button" data-sec="report">Reporting<small>WSPRnet, PSKReporter, feeds</small></button>
-      <button type="button" data-sec="spots">Spots and log<small>DX clusters, ADIF, LoTW</small></button>
-      <button type="button" data-sec="aprs">APRS<small>2 m, HF, map, iGate</small></button>
+      <button type="button" data-sec="cw" data-mod="cw">CW skimmer<small>Wide IQ streams</small></button>
+      <button type="button" data-sec="spots" data-mod="spots">Spots and log<small>DX clusters, ADIF, LoTW</small></button>
+      <button type="button" data-sec="aprs" data-mod="aprs">APRS<small>2 m, HF, map, iGate</small></button>
+      <button type="button" data-sec="ag" data-mod="ag">Antenna Genius<small>4O3A antenna switch</small></button>
       <button type="button" data-sec="look">Appearance<small>Start page, times</small></button>
-      <button type="button" data-sec="adv">Advanced<small>WSPR decoding, DAX, logging</small></button>
+      <button type="button" data-sec="access">Start-up and devices<small>Auto start, phones, password</small></button>
+      <button type="button" data-sec="perf">Performance<small>Decoding depth, older PCs</small></button>
+      <button type="button" data-sec="trouble">Troubleshooting<small>Support report, log, DAX</small></button>
     </nav>
     <form class="settings" id="form" autocomplete="off">
       <fieldset data-sec="radio">
@@ -350,14 +367,20 @@
         <input type="checkbox" id="standalone" class="hidden" tabindex="-1" aria-hidden="true">
       </fieldset>
 
-      <fieldset data-sec="ag">
-        <legend>Antenna Genius</legend>
-        <div class="row"><span></span><label class="chk"><input type="checkbox" id="ag"> Let OctoSkim pick Antenna Genius antennas for the bands it skims</label></div>
-        <div class="row"><label for="ag_host">Antenna Genius address</label><input id="ag_host" placeholder="found on the network" style="width:180px"></div>
-        <div class="row"><label>Ports not bound to a radio</label><div>Port A <select id="agA"><option value="">leave alone</option><option>ANT1</option><option>ANT2</option></select>
-          &nbsp; Port B <select id="agB"><option value="">leave alone</option><option>ANT1</option><option>ANT2</option></select></div></div>
-        <div class="row"><span></span><div class="hint">In the AG app's Flex settings each AG port is bound to a radio and one of its inputs (SO2R on a 6700 or 8600: port A = ANT1, port B = ANT2). OctoSkim uses the ports bound to this radio: it sets the band of its slices on that input, or, when they span several bands, an antenna that receives all of them. It never changes the TX antenna and leaves a port alone while it transmits. When a SmartSDR slice uses the same input, or OctoSkim stops, the port goes back to following the radio. Two radios on one AG: run an OctoSkim for each, each takes its own port. The ports setting is only for an AG without Flex binding.</div></div>
-        <div id="agLive" class="aglive"></div>
+      <fieldset data-sec="station">
+        <legend>Your station</legend>
+        <div class="row"><label for="call">Your callsign</label><input id="call" name="call" placeholder="VE6KDX"></div>
+        <div class="row"><label for="grid">Your grid</label><input id="grid" name="grid" placeholder="DO34uv" maxlength="6"></div>
+        <div class="row"><span></span><div class="hint">Your call and grid go on every WSPRnet and PSKReporter report, set the distances on every page, and pick the 60 m WSPR frequency.</div></div>
+        <div class="row"><label for="position">Your position</label><input id="position" placeholder="blank = middle of your grid square" maxlength="44" style="width:300px"></div>
+        <div class="row"><span></span><div class="hint">Optional. Puts your pin on the APRS map and makes distances exact. Decimal (<code>45.4215, -75.6972</code>) or degrees, minutes, seconds (<code>45 25 17 N 75 41 50 W</code>). Blank uses the middle of your grid square, which can be a couple of km off.</div></div>
+      </fieldset>
+
+      <fieldset data-sec="modules">
+        <legend>Modules</legend>
+        <p class="hint" style="margin:0 0 10px">Pick what you want OctoSkim to do. A module you switch off disappears from the pages and Settings, and never starts, so it uses no CPU, memory or radio. Its settings are kept for when you switch it back on.</p>
+        <div class="modgrid" id="modGrid"></div>
+        <div class="row" style="margin-top:12px"><span></span><div><button type="button" id="btnSetupAgain">Run the setup again</button> <span class="hint">The short first-start setup: radio, your station, how OctoSkim uses the radio, and modules.</span></div></div>
       </fieldset>
 
       <fieldset data-sec="bands">
@@ -371,10 +394,11 @@
           <p class="hint" style="margin:10px 0 0">Tick WSPR, FT8 or FT4 on a band to skim it, in any mix. Each ticked mode is a slice (20 m WSPR and 20 m FT8 = two slices) unless the band uses an IQ stream. On 2200 m and 630 m, FST4W and FST4 (with their period in seconds) decode from the same slice as WSPR.</p>
           <label class="chk" style="margin-top:8px"><input type="checkbox" id="iq_auto"><span>IQ streams for busy bands: a band with two or more modes ticked uses one IQ stream instead of a slice per mode (marked <span class="iqtag">IQ</span>)</span></label>
           <div class="hint">The stream is sized to just the ticked modes (20 m WSPR + FT8 fits in 48 kHz). Up to 4 IQ streams, shared with the CW skimmer.</div>
-          <p class="count" id="bandCount" style="margin:8px 0 8px"></p>
+          <div class="capbar" id="capBar"></div>
+          <p class="count" id="bandCount" style="margin:4px 0 8px"></p>
           <div class="bands" id="bandGrid"></div>
           <div class="row" style="margin-top:12px"><label for="wspr60">60m WSPR frequency</label><select id="wspr60"><option value="">Auto, by my grid</option><option value="5.2872">5.2872 MHz (Europe, Africa, Asia)</option><option value="5.3647">5.3647 MHz (North and South America)</option></select></div>
-          <div class="row"><span></span><div class="hint">60 m has no worldwide WSPR frequency. Stations in the Americas use 5.3647, the rest of the world 5.2872. Auto picks by the grid square under Reporting. In use: <b id="wspr60Now">–</b> MHz. For both, tick one and type the other under Other dial frequencies.</div></div>
+          <div class="row"><span></span><div class="hint">60 m has no worldwide WSPR frequency. Stations in the Americas use 5.3647, the rest of the world 5.2872. Auto picks by the grid square under Your station. In use: <b id="wspr60Now">–</b> MHz. For both, tick one and type the other under Other dial frequencies.</div></div>
           <div class="row"><label for="extra">Other dial frequencies</label><input id="extra" placeholder="e.g. 5.287200"></div>
           <div class="row"><label for="antenna">Antenna for those</label>
             <select id="antenna" name="antenna"></select></div>
@@ -389,9 +413,9 @@
           <div class="row"><span></span><label class="chk"><input type="checkbox" id="light_display"> Slow panadapter and waterfall updates on OctoSkim's pans (lets the radio send all the audio with 8 slices)</label></div>
           <div class="row"><label for="amp_mhz">Amplifier band data follows</label><select id="amp_mhz"></select></div>
           <div class="row"><span></span><div class="hint">For an amplifier switched by the radio's USB cables set to "TX Slice": this band's slice becomes the TX slice, so the amp follows it. OctoSkim never transmits. "No TX slice" leaves the radio to report any band.</div></div>
-          <div class="row"><label for="stop_profile">When stopping, load profile</label>
+          <div class="row profrow"><label for="stop_profile">When stopping, load profile</label>
             <select id="stop_profile"></select></div>
-          <div class="row"><span></span><div class="hint">Puts SmartSDR back to a saved layout when OctoSkim stops (only when following SmartSDR). "My layout from before OctoSkim started" is saved as "OctoSkim saved layout" on each Start.</div></div>
+          <div class="row profrow"><span></span><div class="hint">Puts SmartSDR back to a saved layout when OctoSkim stops (only when following SmartSDR). "My layout from before OctoSkim started" is saved as "OctoSkim saved layout" on each Start.</div></div>
           <div class="row"><span></span><div class="hint">Each band opens on its own panadapter in DIGU when OctoSkim starts, and closes when it stops. <span id="sliceHint">The radio's slice count is read when OctoSkim connects.</span></div></div>
         </div>
         <div id="existingBox" class="hidden">
@@ -400,7 +424,17 @@
         </div>
       </fieldset>
 
-      <fieldset data-sec="cw">
+      <fieldset data-sec="report">
+        <legend>Reporting</legend>
+        <div class="row"><span></span><label class="chk"><input type="checkbox" id="upload"> Upload WSPR decodes to WSPRnet</label></div>
+        <div class="row"><span></span><label class="chk"><input type="checkbox" id="psk"> Report CW, FT8 and FT4 spots to PSKReporter</label></div>
+        <div class="row"><label for="telnet_port">Telnet spot port</label><div class="inl"><label class="chk"><input type="checkbox" id="telnet_on"> On, port</label><input id="telnet_port" type="number" min="1" max="65535" placeholder="7300" style="width:110px"></div></div>
+        <div class="row"><span></span><div class="hint">CW Skimmer style "DX de" spots (CW, FT8, FT4) for RBN Aggregator, N1MM, Log4OM or a cluster node. In Aggregator, add this PC as a Skimmer on this port.</div></div>
+        <div class="row"><label for="wsjtx_udp">WSJT-X style UDP</label><div class="inl"><label class="chk"><input type="checkbox" id="wsjtx_on"> On, to</label><input id="wsjtx_udp" placeholder="127.0.0.1:2237" style="width:180px"></div></div>
+        <div class="row"><span></span><div class="hint">Every FT8/FT4 decode, as one WSJT-X per band and mode ("OctoSkim 20m FT8"), for RBN Aggregator, GridTracker or JTAlert. Don't run WSJT-X on the same port.</div></div>
+      </fieldset>
+
+      <fieldset data-sec="cw" data-mod="cw">
         <legend>CW skimmer</legend>
           <div class="row"><span></span><div class="hint" style="margin-top:0">Each band ticked here opens one wide DAX IQ stream (no extra slice) and decodes every CW signal in it. <b>This loads the radio:</b> with 8 slices running, IQ streams can make a 6700 drop audio, and WSPR slices then stop decoding. Up to 4 bands; none = off.</div></div>
           <div class="row"><label>Bands to skim</label><div><input type="hidden" id="cw_bands"><div class="bands cwgrid" id="cwGrid"></div><div class="count" id="cwCount" style="margin-top:6px"></div><div class="count" id="cwWarn" style="margin-top:4px;color:var(--warn)"></div></div></div>
@@ -410,19 +444,7 @@
           <div class="row"><span></span><label class="chk"><input type="checkbox" id="scp"> Check CW calls against the Super Check Partial list (downloaded weekly)</label></div>
       </fieldset>
 
-      <fieldset data-sec="report">
-        <legend>Reporting</legend>
-        <div class="row"><label for="call">Your callsign</label><input id="call" name="call" placeholder="VE6KDX"></div>
-        <div class="row"><label for="grid">Your grid</label><input id="grid" name="grid" placeholder="DO34uv" maxlength="6"></div>
-        <div class="row"><span></span><label class="chk"><input type="checkbox" id="upload"> Upload WSPR decodes to WSPRnet</label></div>
-        <div class="row"><span></span><label class="chk"><input type="checkbox" id="psk"> Report CW, FT8 and FT4 spots to PSKReporter</label></div>
-        <div class="row"><label for="telnet_port">Telnet spot port</label><div class="inl"><label class="chk"><input type="checkbox" id="telnet_on"> On, port</label><input id="telnet_port" type="number" min="1" max="65535" placeholder="7300" style="width:110px"></div></div>
-        <div class="row"><span></span><div class="hint">CW Skimmer style "DX de" spots (CW, FT8, FT4) for RBN Aggregator, N1MM, Log4OM or a cluster node. In Aggregator, add this PC as a Skimmer on this port.</div></div>
-        <div class="row"><label for="wsjtx_udp">WSJT-X style UDP</label><div class="inl"><label class="chk"><input type="checkbox" id="wsjtx_on"> On, to</label><input id="wsjtx_udp" placeholder="127.0.0.1:2237" style="width:180px"></div></div>
-        <div class="row"><span></span><div class="hint">Every FT8/FT4 decode, as one WSJT-X per band and mode ("OctoSkim 20m FT8"), for RBN Aggregator, GridTracker or JTAlert. Don't run WSJT-X on the same port.</div></div>
-      </fieldset>
-
-      <fieldset data-sec="spots">
+      <fieldset data-sec="spots" data-mod="spots">
         <legend>Spots and log</legend>
         <div class="row"><label>DX clusters and RBN</label><div class="clgrid" id="clGrid">
           <input class="clHost" placeholder="telnet.reversebeacon.net:7000"><input class="clHost" placeholder="telnet.reversebeacon.net:7001">
@@ -439,7 +461,7 @@
         <div class="row"><span></span><div class="hint">In N1MM Logger+: Config > Configure Ports > Broadcast Data, tick Contacts and add this PC with this port (127.0.0.1:12060 on the same PC). New contacts count straight away.</div></div>
       </fieldset>
 
-      <fieldset data-sec="aprs">
+      <fieldset data-sec="aprs" data-mod="aprs">
         <legend>APRS (2 m and HF)</legend>
         <div class="row"><span></span><label class="chk"><input type="checkbox" id="aprs"> Decode APRS on 2 m (opens one FM slice)</label></div>
         <div class="row"><label for="aprs_mhz">Frequency</label><select id="aprs_mhz"><option value="144.390">144.390 MHz (North America)</option><option value="144.800">144.800 MHz (Europe, Africa, Russia)</option><option value="145.175">145.175 MHz (Australia)</option><option value="144.575">144.575 MHz (New Zealand)</option><option value="144.640">144.640 MHz (China)</option><option value="144.660">144.660 MHz (Japan)</option><option value="145.570">145.570 MHz (Brazil)</option><option value="144.930">144.930 MHz (Argentina)</option></select></div>
@@ -447,14 +469,22 @@
         <div class="row"><span></span><div class="hint">On the FLEX-6700, 2 m is on the <b>XVTR</b> port (the radio refuses 2 m on ANT1/ANT2), so connect the 2 m antenna there. Other models need a 2 m transverter. OctoSkim only listens on this slice; it never transmits. The APRS slice takes one slice and one panadapter, and one of the radio's two receivers (SCUs) for its antenna, so the HF bands must then share the other antenna. If they already use two antennas, the APRS slice is left out (the Status page says so).</div></div>
         <div class="row"><label for="aprs_hf">HF APRS</label><select id="aprs_hf"><option value="0">Off</option><option value="10.1476">30 m, 10.1476 MHz USB (busiest)</option><option value="14.0996">20 m, 14.0996 MHz USB</option><option value="7.0326">40 m, 7.0326 MHz USB</option></select></div>
         <div class="row"><span></span><div class="hint">300 baud AFSK packets (tones 1600 and 1800 Hz above the USB dial), heard from much further away than 2 m. Decoded from that band's IQ stream if one is running, otherwise it opens one USB slice of its own (on the antenna of the other slices on that band, or the default antenna), taking one slice and one panadapter. HF stations go on the same map, marked with the band. Robust Packet (RPR) is a different, closed mode and is not decoded. Doesn't need the 2 m slice.</div></div>
-        <div class="row"><label for="position">Your position</label><input id="position" placeholder="blank = middle of your grid square" maxlength="44" style="width:300px"></div>
-        <div class="row"><span></span><div class="hint">Optional, for your pin on the APRS map, the distances, and the iGate's position. Decimal (<code>45.4215, -75.6972</code>) or degrees, minutes, seconds (<code>45 25 17 N 75 41 50 W</code>). Blank uses the middle of your grid square, which can be a couple of km off.</div></div>
         <div class="row"><span></span><label class="chk"><input type="checkbox" id="igate"> Receive-only iGate: send the packets heard here to APRS-IS (they then show on aprs.fi)</label></div>
         <div class="row"><label for="igate_call">iGate call</label><input id="igate_call" placeholder="call-10" maxlength="12" style="width:140px"></div>
         <div class="row"><label for="igate_server">APRS-IS server</label><input id="igate_server" placeholder="rotate.aprs2.net:14580" style="width:240px"></div>
         <div class="row"><span></span><label class="chk"><input type="checkbox" id="igate_beacon"> Show the iGate on the map: send its position (yours from above, or the middle of your grid square) every 30 minutes</label></div>
         <div class="row"><label for="igate_comment">iGate comment</label><input id="igate_comment" maxlength="40" style="width:260px"></div>
         <div class="row"><span></span><div class="hint">The usual SSID for an iGate is -10 (blank uses your call with -10). The passcode is worked out from the call. Packets that came from the internet, or that ask not to be gated (NOGATE, RFONLY), stay here. Nothing from the internet is ever sent on the air. iGate changes don't restart skimming.</div></div>
+      </fieldset>
+
+      <fieldset data-sec="ag" data-mod="ag">
+        <legend>Antenna Genius</legend>
+        <div class="row"><span></span><label class="chk"><input type="checkbox" id="ag"> Let OctoSkim pick Antenna Genius antennas for the bands it skims</label></div>
+        <div class="row"><label for="ag_host">Antenna Genius address</label><input id="ag_host" placeholder="found on the network" style="width:180px"></div>
+        <div class="row"><label>Ports not bound to a radio</label><div>Port A <select id="agA"><option value="">leave alone</option><option>ANT1</option><option>ANT2</option></select>
+          &nbsp; Port B <select id="agB"><option value="">leave alone</option><option>ANT1</option><option>ANT2</option></select></div></div>
+        <div class="row"><span></span><div class="hint">In the AG app's Flex settings each AG port is bound to a radio and one of its inputs (SO2R on a 6700 or 8600: port A = ANT1, port B = ANT2). OctoSkim uses the ports bound to this radio: it sets the band of its slices on that input, or, when they span several bands, an antenna that receives all of them. It never changes the TX antenna and leaves a port alone while it transmits. When a SmartSDR slice uses the same input, or OctoSkim stops, the port goes back to following the radio. Two radios on one AG: run an OctoSkim for each, each takes its own port. The ports setting is only for an AG without Flex binding.</div></div>
+        <div id="agLive" class="aglive"></div>
       </fieldset>
 
       <fieldset data-sec="look">
@@ -464,26 +494,37 @@
         <div class="row"><label for="timeZone">Times in lists</label><select id="timeZone" data-local="1"><option value="utc">UTC</option><option value="local">Local (this device's clock)</option></select>
           <div class="hint">For every time in the WSPR, FT8/FT4, CW, Spots, APRS and Console lists. The clock in the header stays UTC. Kept by each browser. Doesn't need Save.</div></div>
       </fieldset>
-      <fieldset data-sec="adv">
-        <legend>Advanced</legend>
-        <div class="row"><label for="first_dax">Lowest DAX channel</label><input id="first_dax" name="first_dax" type="number" min="1" max="8" style="width:90px"></div>
-        <div class="row"><label for="gain">DAX audio gain</label><input id="gain" name="gain" type="number" min="0" max="100" style="width:90px"></div>
+
+      <fieldset data-sec="access">
+        <legend>Start-up and other devices</legend>
         <div class="row"><span></span><label class="chk"><input type="checkbox" id="autostart"> Start skimming when OctoSkim starts</label></div>
-        <div class="row"><span></span><label class="chk"><input type="checkbox" id="log_detail"> Detailed log (every radio status line and stream detail, for troubleshooting)</label></div>
-        <div class="row"><label>Support report</label><a class="btn" href="/api/report" download>Save support report</a></div>
-        <div class="row"><span></span><div class="hint">Saves one text file with OctoSkim's version, your radio's model and replies, the settings, what is running and the recent log. If something doesn't work on your radio, send this file. It has no passwords; log files are named but not included.</div></div>
-        <div class="row"><label for="wspr_deep">WSPR decoding</label><select id="wspr_deep"><option value="1">Deep (as WSJT-X Deep, most decodes)</option><option value="0">Normal (as WSJT-X Normal, a third of the CPU)</option></select></div>
-        <div class="row"><label for="wspr_threads">WSPR decoder threads</label><select id="wspr_threads"><option value="0">Auto</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></div>
-        <div class="row"><span></span><div class="hint">How many WSPR bands decode at the same time, each on its own CPU core. Auto uses half your PC's CPU threads (up to 8), so SmartSDR and other programs on the same PC keep their share; even 8 bands at Deep finish well inside the 2 minutes. OctoSkim's decoders also run at a lower priority than other programs. Restarts skimming.</div></div>
-        <div class="row"><span></span><div class="hint">OctoSkim uses WSJT-X's own WSPR decoder. Deep finds a few more weak signals and takes about 9 s of one CPU core per band per 2-minute slot; Normal about 3 s. Pick Normal on a slow PC with many WSPR bands. Takes effect at the next slot.</div></div>
-        <div class="row"><label for="ftx_depth">FT8/FT4 decoding</label><select id="ftx_depth"><option value="3">Deep (as WSJT-X Deep, most decodes)</option><option value="2">Normal (as WSJT-X Normal, far less CPU)</option><option value="1">Fast (as WSJT-X Fast)</option></select></div>
-        <div class="row"><span></span><div class="hint">OctoSkim uses WSJT-X's own FT8 and FT4 decoders, with AP decoding on for your callsign. Deep takes about 1 s of one CPU core per band per 15 s cycle on a quiet band, more on a busy one; Normal about a tenth of that. The bands share one decoder, so when many busy bands queue up, a late band is decoded at Normal or Fast for that cycle to keep up. Takes effect at the next cycle.</div></div>
-        <div class="row"><label for="save_wspr">Save slot audio</label><select id="save_wspr"><option value="">Off</option><option>2200m</option><option>630m</option><option>160m</option><option>80m</option><option>60m</option><option>40m</option><option>30m</option><option>20m</option><option>17m</option><option>15m</option><option>12m</option><option>10m</option><option>6m</option><option value="2m">2m (APRS slice)</option></select></div>
-        <div class="row"><span></span><div class="hint">For testing the decoder: every 2-minute WSPR slot on that band is saved as a WAV (about 2.8 MB each, WSJT-X can open them) in the wspr_slots folder next to the settings file. The newest 180 (6 hours, about 500 MB) are kept. <b>2m (APRS slice)</b> records the APRS slice instead, in 1-minute files (about 1.4 MB each) in wspr_slots/2m/APRS, keeping the last hour. Leave Off otherwise.</div></div>
         <div class="row"><span></span><label class="chk"><input type="checkbox" id="remote_control"> Let other devices (phone, tablet, other PCs) change settings and start or stop</label></div>
         <div class="row"><span></span><div class="hint">Unticked, other devices can still watch every page but can't change anything. This box can only be changed on the computer running OctoSkim.</div></div>
         <div class="row"><label for="pwNew">Password for other devices</label><div class="pwrow"><input type="password" id="pwNew" autocomplete="new-password" placeholder="none"><button type="button" id="pwSet">Set</button><button type="button" id="pwClear" class="hidden">Remove</button><span class="sub" id="pwState"></span></div></div>
         <div class="row"><span></span><div class="hint">Optional. With a password, other devices still watch freely, but the first time one of them changes something it asks for the password and then remembers it. The computer running OctoSkim never asks. View only (above) still wins. Only set or removed on the computer running OctoSkim; it takes effect at once, no Save needed. It keeps casual visitors on your network out; it is not encryption, so don't open OctoSkim to the internet.</div></div>
+      </fieldset>
+
+      <fieldset data-sec="perf">
+        <legend>Performance</legend>
+        <div class="row"><label>Older or busy PC</label><div><button type="button" id="btnOldPc">Set up for an older PC</button> <span class="hint" id="oldPcNote">Normal decoding, 2 decoder threads, slow panadapters and a slow Console waterfall.</span></div></div>
+        <div class="row"><label for="wspr_deep">WSPR decoding</label><select id="wspr_deep"><option value="1">Deep (as WSJT-X Deep, most decodes)</option><option value="0">Normal (as WSJT-X Normal, a third of the CPU)</option></select></div>
+        <div class="row"><span></span><div class="hint">OctoSkim uses WSJT-X's own WSPR decoder. Deep finds a few more weak signals and takes about 9 s of one CPU core per band per 2-minute slot; Normal about 3 s. Pick Normal on a slow PC with many WSPR bands. Takes effect at the next slot.</div></div>
+        <div class="row"><label for="wspr_threads">WSPR decoder threads</label><select id="wspr_threads"><option value="0">Auto</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></div>
+        <div class="row"><span></span><div class="hint">How many WSPR bands decode at the same time, each on its own CPU core. Auto uses half your PC's CPU threads (up to 8), so SmartSDR and other programs on the same PC keep their share; even 8 bands at Deep finish well inside the 2 minutes. OctoSkim's decoders also run at a lower priority than other programs. Restarts skimming.</div></div>
+        <div class="row"><label for="ftx_depth">FT8/FT4 decoding</label><select id="ftx_depth"><option value="3">Deep (as WSJT-X Deep, most decodes)</option><option value="2">Normal (as WSJT-X Normal, far less CPU)</option><option value="1">Fast (as WSJT-X Fast)</option></select></div>
+        <div class="row"><span></span><div class="hint">OctoSkim uses WSJT-X's own FT8 and FT4 decoders, with AP decoding on for your callsign. Deep takes about 1 s of one CPU core per band per 15 s cycle on a quiet band, more on a busy one; Normal about a tenth of that. The bands share one decoder, so when many busy bands queue up, a late band is decoded at Normal or Fast for that cycle to keep up. Takes effect at the next cycle.</div></div>
+      </fieldset>
+
+      <fieldset data-sec="trouble">
+        <legend>Troubleshooting</legend>
+        <div class="row"><label>Support report</label><a class="btn" href="/api/report" download>Save support report</a></div>
+        <div class="row"><span></span><div class="hint">Saves one text file with OctoSkim's version, your radio's model and replies, the settings, what is running and the recent log. If something doesn't work on your radio, send this file. It has no passwords; log files are named but not included.</div></div>
+        <div class="row"><span></span><label class="chk"><input type="checkbox" id="log_detail"> Detailed log (every radio status line and stream detail, for troubleshooting)</label></div>
+        <div class="row"><label for="save_wspr">Save slot audio</label><select id="save_wspr"><option value="">Off</option><option>2200m</option><option>630m</option><option>160m</option><option>80m</option><option>60m</option><option>40m</option><option>30m</option><option>20m</option><option>17m</option><option>15m</option><option>12m</option><option>10m</option><option>6m</option><option value="2m">2m (APRS slice)</option></select></div>
+        <div class="row"><span></span><div class="hint">For testing the decoder: every 2-minute WSPR slot on that band is saved as a WAV (about 2.8 MB each, WSJT-X can open them) in the wspr_slots folder next to the settings file. The newest 180 (6 hours, about 500 MB) are kept. <b>2m (APRS slice)</b> records the APRS slice instead, in 1-minute files (about 1.4 MB each) in wspr_slots/2m/APRS, keeping the last hour. Leave Off otherwise.</div></div>
+        <div class="row"><label for="first_dax">Lowest DAX channel</label><input id="first_dax" name="first_dax" type="number" min="1" max="8" style="width:90px"></div>
+        <div class="row"><span></span><div class="hint">Leave the DAX settings alone unless another program needs the low DAX channels. OctoSkim normally gives slice A channel 1, slice B channel 2 and so on.</div></div>
+        <div class="row"><label for="gain">DAX audio gain</label><input id="gain" name="gain" type="number" min="0" max="100" style="width:90px"></div>
       </fieldset>
 
       <div class="savebar" id="saveBar"><button type="submit" class="primary" id="btnSave">Save and apply</button> <span id="saveMsg">No unsaved changes.</span></div>
@@ -500,6 +541,32 @@
     <div class="dlgfoot"><span class="sub" id="pwMsg"></span><span class="spacer" style="flex:1"></span><button type="button" id="pwCancel">Cancel</button><button type="submit" class="primary">OK</button></div>
   </form>
 </div>
+<div class="modal hidden" id="setupDlg" role="dialog" aria-modal="true" aria-labelledby="wzTitle">
+  <div class="dlg wzdlg">
+    <h3 id="wzTitle">Set up OctoSkim</h3>
+    <div class="wzsteps" id="wzSteps"></div>
+    <div class="wzpage">
+      <p>OctoSkim decodes WSPR, FT8, FT4, FST4, CW and APRS on your FlexRadio and can report what it hears. Four short steps, and you can change everything later in Settings.</p>
+      <label class="wzl" for="wzHost">Radio address</label><input id="wzHost" placeholder="192.168.1.50">
+      <div class="hint" id="wzFound"></div>
+    </div>
+    <div class="wzpage hidden">
+      <label class="wzl" for="wzCall">Your callsign</label><input id="wzCall" placeholder="VE6KDX" maxlength="12">
+      <label class="wzl" for="wzGrid">Your grid square</label><input id="wzGrid" placeholder="DO34uv" maxlength="6">
+      <div class="hint">Used on uploads, for distances, and to dig out replies to you.</div>
+    </div>
+    <div class="wzpage hidden">
+      <label class="wzopt"><input type="radio" name="wzUse" value="share"><span><b>Share the radio with me</b> (most people)<small>You keep using SmartSDR. OctoSkim joins as a second station (multiFLEX) and opens its own slices next to yours.</small></span></label>
+      <label class="wzopt"><input type="radio" name="wzUse" value="own"><span><b>OctoSkim runs the radio</b><small>SmartSDR can be off. OctoSkim uses every slice, for example on a radio that only skims.</small></span></label>
+      <label class="wzopt"><input type="radio" name="wzUse" value="listen"><span><b>I tune the slices, OctoSkim listens</b><small>You open and tune slices in SmartSDR; OctoSkim decodes the digital ones and opens nothing.</small></span></label>
+    </div>
+    <div class="wzpage hidden">
+      <p class="hint" style="margin-top:0">Pick what OctoSkim should do. Modules you leave off stay hidden and never start, which keeps it light on an older PC. Add them later under Settings &gt; Modules.</p>
+      <div class="modgrid" id="wzMods"></div>
+    </div>
+    <div class="dlgfoot"><button type="button" id="wzLater" class="linkbtn">Later</button><span class="sub" id="wzMsg"></span><span class="spacer" style="flex:1"></span><button type="button" id="wzBack">Back</button><button type="button" class="primary" id="wzNext">Next</button></div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 <div class="alertbar" id="alertBar"></div>
 
@@ -515,6 +582,7 @@
 @@include js/spots.js
 @@include js/console.js
 @@include js/aprs.js
+@@include js/guide.js
 @@include js/tabs.js
 </script>
 </body>

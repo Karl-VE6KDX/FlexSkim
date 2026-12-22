@@ -289,6 +289,8 @@ void aprs_apply(const struct config *c);
 void *assembler_main(void *arg);
 bool call_plausible(const char *call);
 extern bool cli_verbose;
+/// The settings with every switched-off module taken out (its slices, streams, uploads and connections).
+struct config config_effective(const struct config *in);
 struct config config_with_plan(const struct config *cfg, const struct plan *p);
 void cw_start_streams(void);
 void cw_stop_streams(void);

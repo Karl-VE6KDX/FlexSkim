@@ -620,6 +620,64 @@ static void plan_aprs_hf(void) {
 
 static void plan_iq_bands_inner(void);
 
+/// Removes the tokens WSPR ("W") or FST4/FST4W ("F...") from an lf630/lf2200 value.
+static void lf_strip(char *v, size_t n, bool keep_w, bool keep_f) {
+    char in[64], out[64] = "";
+    snprintf(in, sizeof(in), "%s", v[0] ? v : "W"); // "" means WSPR only
+    for (char *save = NULL, *t = strtok_r(in, " ,+", &save); t; t = strtok_r(NULL, " ,+", &save)) {
+        const bool is_w = !strcmp(t, "W");
+        if ((is_w && !keep_w) || (!is_w && !keep_f)) continue;
+        snprintf(out + strlen(out), sizeof(out) - strlen(out), "%s%s", out[0] ? "," : "", t);
+    }
+    snprintf(v, n, "%s", out[0] ? out : "-"); // "-" = nothing left on this band
+}
+
+struct config config_effective(const struct config *in) {
+    struct config c = *in;
+    const bool wspr = config_module_on(in, "wspr"), ft = config_module_on(in, "ft8"), fst = config_module_on(in, "fst4");
+    if (!wspr) c.upload = false, c.save_wspr[0] = 0;
+    if (!ft) c.ftx = false, c.wsjtx_udp[0] = 0;
+    if (!wspr || !fst) {
+        lf_strip(c.lf630, sizeof(c.lf630), wspr, fst);
+        lf_strip(c.lf2200, sizeof(c.lf2200), wspr, fst);
+    }
+    if (!wspr || !ft || !fst) {
+        int n = 0;
+        for (int i = 0; i < c.nfreqs; ++i) {
+            const double f = c.freqs[i];
+            const bool lf = f < 0.5;
+            bool keep;
+            if (lf) keep = strcmp(f > 0.40 ? c.lf630 : c.lf2200, "-") != 0;
+            else {
+#ifdef HAVE_CW
+                const int m = ftx_mode_for_dial(f, NULL, 0);
+#else
+                const int m = 0;
+#endif
+                keep = m ? ft : wspr;
+            }
+            if (!keep) continue;
+            char a[sizeof(c.ants[0])];
+            snprintf(a, sizeof(a), "%s", i < c.nants ? c.ants[i] : "");
+            memcpy(c.ants[n], a, sizeof(a));
+            c.freqs[n++] = f;
+        }
+        if (c.nants > n) c.nants = n;
+        c.nfreqs = n;
+    }
+    if (!strcmp(c.lf630, "-")) c.lf630[0] = 0;
+    if (!strcmp(c.lf2200, "-")) c.lf2200[0] = 0;
+    if (!config_module_on(in, "cw")) c.cw_bands[0] = 0, c.scp = false;
+    if (!config_module_on(in, "aprs")) c.aprs = false, c.aprs_hf = 0, c.igate = false;
+    if (!config_module_on(in, "spots")) {
+        c.cluster[0] = c.adif_path[0] = c.lotw_path[0] = 0;
+        c.n1mm_port = 0, c.cluster_pan = 0, c.spot_color = false;
+    }
+    if (!config_module_on(in, "sched")) c.sched_on = false;
+    if (!config_module_on(in, "ag")) c.ag = false;
+    return c;
+}
+
 /// Works out the IQ bands for this session and takes their frequencies out of g.run_cfg's slices.
 void plan_iq_bands(void) {
     plan_iq_bands_inner();
@@ -1014,6 +1072,7 @@ int main(int argc, char **argv) {
     fprintf(stderr, "OctoSkim %s - designed and tested by VE6KDX, code written by Claude (Anthropic) using Claude Code\n", OCTOSKIM_VERSION);
     config_migrate_old(g.cfg_path);
     const bool had_file = config_load(&g.cfg, g.cfg_path) == 0;
+    if (!had_file) g.cfg.setup_done = false; // a new install: the page opens the setup
     const char *env = getenv("SSDR_RADIO_ADDRESS");
     if (env && !g.cfg.host[0]) config_set(&g.cfg, "host", env);
 
@@ -1085,7 +1144,8 @@ int main(int argc, char **argv) {
         wsjtx_ftx_config(g.cfg.ftx_depth);
         if (g.cfg.log_detail) g.verbose = true;
         dxcc_init(dir);
-        dx_start(&g.cfg);
+        const struct config e = config_effective(&g.cfg);
+        dx_start(&e);
     }
 
     signal(SIGINT, on_signal);
@@ -1097,7 +1157,7 @@ int main(int argc, char **argv) {
     signal(SIGPIPE, SIG_IGN);
 #endif
 
-    if (g.cfg.upload) {
+    if (g.cfg.upload && config_module_on(&g.cfg, "wspr")) {
         if (!g.cfg.call[0] || strlen(g.cfg.grid) < 4) {
             fprintf(stderr, "WSPRnet upload needs a callsign and grid (--call, --grid or the web page)\n");
             g.cfg.upload = false;
@@ -1105,8 +1165,11 @@ int main(int argc, char **argv) {
             wsprnet_start(g.cfg.upload_url, g.cfg.call, g.cfg.grid);
         }
     }
-    feeds_start(&g.cfg);
-    aprs_apply(&g.cfg);
+    {
+        const struct config e = config_effective(&g.cfg);
+        feeds_start(&e);
+        aprs_apply(&e);
+    }
     if (g.cfg.http_port > 0 && httpd_start(g.cfg.http_port, web_handler) != 0) {
         // Most likely another OctoSkim is still running (VE6KDX 14-Dec: a hung first copy kept the port, the second ran
         // without a web page and both talked to the radio). Don't run half-working beside it.

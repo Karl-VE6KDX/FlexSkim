@@ -342,11 +342,14 @@ void dx_start(const struct config *c) {
     ag_start(c->ag, c->ag_host, c->ag_map, g_dir, ag_usage);
 }
 
-void apply_settings(const struct config *newcfg) {
+void apply_settings(const struct config *saved) {
     pthread_mutex_lock(&g.cfg_lock);
-    const struct config old = g.cfg;
-    g.cfg = *newcfg;
+    const struct config old_saved = g.cfg;
+    g.cfg = *saved;
     pthread_mutex_unlock(&g.cfg_lock);
+    // Services and the restart check go by what actually runs: switched-off modules taken out.
+    const struct config old = config_effective(&old_saved), eff = config_effective(saved);
+    const struct config *newcfg = &eff;
 
     // Uploads: restart the uploader if anything about it changed.
     if (old.upload != newcfg->upload || strcmp(old.call, newcfg->call) || strcmp(old.grid, newcfg->grid) ||
@@ -405,6 +408,9 @@ void apply_settings(const struct config *newcfg) {
     a.ag = b.ag = false;
     memset(a.ag_host, 0, sizeof(a.ag_host)), memset(b.ag_host, 0, sizeof(b.ag_host));
     memset(a.ag_map, 0, sizeof(a.ag_map)), memset(b.ag_map, 0, sizeof(b.ag_map));
+    // the module list itself: what it changes in the run is compared above
+    memset(a.modules, 0, sizeof(a.modules)), memset(b.modules, 0, sizeof(b.modules));
+    a.setup_done = b.setup_done = false;
     if (!memcmp(&a, &b, sizeof(a))) return; // nothing that the radio session uses changed
     atomic_store(&g.restart, true);
 }
@@ -875,7 +881,7 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
     if (post && !strcmp(req->path, "/api/config")) {
         static const char *keys[] = {"host",   "station",       "slices", "first_dax", "gain",
                                      "decoders", "wspr_threads", "call",        "grid",   "upload",    "manage_slices",
-                                     "freqs",  "antenna",       "autostart", "keep_slice", "multiflex", "standalone", "ants", "stop_profile", "narrow_filter", "mute_slices", "slice_agc", "dsp_off", "wnb", "rfgain", "light_display", "pan_zoom_khz", "amp_mhz", "remote_control", "cw_bands", "iq_rate", "iq_auto", "scp", "ftx", "psk", "telnet_port", "wsjtx_udp", "plan1", "plan2", "plan3", "plan4", "plan5", "plan6", "plan7", "plan8", "sched_on", "sched", "sched_plan", "adif_path", "lotw_path", "n1mm_port", "cluster", "cluster_call", "cluster_pan", "spot_color", "log_detail", "save_wspr", "wspr_deep", "ftx_depth", "wspr60", "lf630", "lf2200", "aprs", "aprs_mhz", "aprs_ant", "aprs_hf", "igate", "igate_call", "igate_server", "igate_beacon", "igate_comment", "position", "ag", "ag_host", "ag_map"};
+                                     "freqs",  "antenna",       "autostart", "keep_slice", "multiflex", "standalone", "ants", "stop_profile", "narrow_filter", "mute_slices", "slice_agc", "dsp_off", "wnb", "rfgain", "light_display", "pan_zoom_khz", "amp_mhz", "remote_control", "cw_bands", "iq_rate", "iq_auto", "scp", "ftx", "psk", "telnet_port", "wsjtx_udp", "plan1", "plan2", "plan3", "plan4", "plan5", "plan6", "plan7", "plan8", "sched_on", "sched", "sched_plan", "adif_path", "lotw_path", "n1mm_port", "cluster", "cluster_call", "cluster_pan", "spot_color", "log_detail", "save_wspr", "wspr_deep", "ftx_depth", "wspr60", "lf630", "lf2200", "aprs", "aprs_mhz", "aprs_ant", "aprs_hf", "igate", "igate_call", "igate_server", "igate_beacon", "igate_comment", "position", "ag", "ag_host", "ag_map", "modules", "setup_done"};
         pthread_mutex_lock(&g.cfg_lock);
         struct config c = g.cfg;
         pthread_mutex_unlock(&g.cfg_lock);
@@ -902,7 +908,8 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
             respond_text(resp, 400, "application/json", "{\"ok\":false,\"error\":\"The iGate needs your callsign\"}");
             return;
         }
-        if (c.manage_slices && c.nfreqs == 0 && !c.cw_bands[0] && !c.aprs && c.aprs_hf <= 0) { // CW streams or APRS alone are fine
+        // CW streams or APRS alone are fine; so is nothing yet while finishing the first-start setup
+        if (c.manage_slices && c.nfreqs == 0 && !c.cw_bands[0] && !c.aprs && c.aprs_hf <= 0 && g.cfg.setup_done) {
             respond_text(resp, 400, "application/json", "{\"ok\":false,\"error\":\"Pick at least one band\"}");
             return;
         }

@@ -109,7 +109,14 @@ struct config {
     char ag_host[128];     ///< its address ("" = find it on the LAN)
     char ag_map[64];       ///< ports without a Flex binding in the AG: "A=ANT1,B=ANT2" ("" = bound ports only)
     char position[48];     ///< exact station position (lat, lon) for the APRS map and iGate; "" = middle of the grid square
+    // Modules (0.35.0): what the operator chose to use. Off = hidden on the page and never started; settings are kept.
+    char modules[96];      ///< "wspr,ft8,fst4,cw,aprs,spots,sched,ag" (any of them, comma separated)
+    bool setup_done;       ///< the first-start setup page was finished (false on a new install)
 };
+/// Every module name, in page order.
+#define CONFIG_MODULES "wspr,ft8,fst4,cw,aprs,spots,sched,ag"
+/// True if module m ("cw") is switched on in c.
+bool config_module_on(const struct config *c, const char *m);
 
 /// Writes plan p as "Name|freqs|ants|cw_bands|iq_rate".
 void config_plan_text(const struct plan *p, char *out, size_t len);

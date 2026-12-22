@@ -105,6 +105,7 @@ async function pollState() {
     state = s;
     skew = s.now - Date.now() / 1000;
     renderHeader();
+    if (typeof renderGs === "function") renderGs();
     { const pg = Object.entries(s.preamp || {}); $("rfgNow").textContent = pg.length ? "Now: " + pg.map(([a, g]) => `${a} ${g > 0 ? "+" : ""}${g} dB`).join(", ") + "." : ""; }
     if (!$("tab-bands").classList.contains("hidden")) renderCards();
     if (s.last_id < lastId) { decodes = []; lastId = 0; } // history cleared

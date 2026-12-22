@@ -93,7 +93,7 @@ void *sched_main(void *arg) {
         pthread_mutex_lock(&g.cfg_lock);
         const struct config cur = g.cfg;
         pthread_mutex_unlock(&g.cfg_lock);
-        if (!cur.sched_on || !cur.manage_slices || !cur.sched[0]) continue;
+        if (!cur.sched_on || !cur.manage_slices || !cur.sched[0] || !config_module_on(&cur, "sched")) continue;
         const int64_t now = (int64_t) time(NULL);
         struct sched_state st;
         sched_eval(&cur, now, &st);

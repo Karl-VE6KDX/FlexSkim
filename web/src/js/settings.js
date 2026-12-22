@@ -1,11 +1,12 @@
 // ---------- settings ----------
 // One slice per frequency: on 630/2200 m the WSPR, FST4W and FST4 chips share the WSPR dial (0.26.0).
-function chipsOn(grid) {
+// all = also the chips of switched-off modules (kept in the settings file; the server leaves them out of the run).
+function chipsOn(grid, all) {
   const seen = new Set();
-  return [...$(grid).querySelectorAll(".mchip.on")].filter(c => !seen.has(c.dataset.f) && seen.add(c.dataset.f));
+  return [...$(grid).querySelectorAll(".mchip.on")].filter(c => (all || !c.classList.contains("modoff")) && !seen.has(c.dataset.f) && seen.add(c.dataset.f));
 }
-function antsFromForm() {
-  const a = chipsOn("bandGrid").map(c => c.closest(".band").querySelector(".bant").value);
+function antsFromForm(all) {
+  const a = chipsOn("bandGrid", all).map(c => c.closest(".band").querySelector(".bant").value);
   for (const t of $("extra").value.split(/[ ,;]+/)) { const x = parseFloat(t); if (x > 0) a.push($("antenna").value); }
   return a;
 }
@@ -16,8 +17,8 @@ function antCheck() {
   const scus = (cfg && cfg.scus) || 2;
   return { used, scus, ok: used.length <= scus };
 }
-function freqsFromForm() {
-  const f = chipsOn("bandGrid").map(c => +c.dataset.f);
+function freqsFromForm(all) {
+  const f = chipsOn("bandGrid", all).map(c => +c.dataset.f);
   for (const t of $("extra").value.split(/[ ,;]+/)) { const x = parseFloat(t); if (x > 0) f.push(x); }
   return f;
 }
@@ -85,7 +86,8 @@ function updateBandCount() {
   const ac = antCheck();
   if (ac.used.length) $("bandCount").textContent += ` · Antennas: ${ac.used.join(", ")} (${ac.used.length} of ${ac.scus} receiver${ac.scus === 1 ? "" : "s"})`;
   if (!ac.ok) $("bandCount").textContent += ". Too many antennas: each receiver listens on one antenna.";
-  $("bandCount").style.color = over || !ac.ok ? "var(--bad)" : "";
+  $("bandCount").style.color = over || !ac.ok ? "var(--bad)" : "var(--muted)";
+  renderCapBar(kept.length, n, Math.max(0, pl.pans - n), over);
   // Tag the band tiles that will come from an IQ stream.
   document.querySelectorAll("#bandGrid .band").forEach(tile => {
     const key = tile.querySelector("b").textContent.replace(/m$/, "");
@@ -94,6 +96,24 @@ function updateBandCount() {
     if (p && !tag) { tag = document.createElement("span"); tag.className = "iqtag"; tile.insertBefore(tag, tile.querySelector(".bant")); }
     if (tag) { tag.textContent = p ? "IQ" : ""; tag.title = p ? `${key} m comes from one IQ stream (no slices): ${p.modes.join(", ")}${p.cw ? ", CW" : ""}` : ""; tag.style.display = p ? "" : "none"; }
   });
+}
+
+// Radio capacity bar (0.35.0): the radio's panadapters (one per slice or IQ stream) as boxes: yours, OctoSkim's
+// slices, OctoSkim's IQ streams, free. Green while there is room, amber when full, red when bands won't fit.
+function renderCapBar(kept, slices, iq, over) {
+  const total = RADIO_SLICES || 8, used = kept + slices + iq, free = Math.max(0, total - used);
+  const box = (cls, t) => `<i class="${cls}" title="${t}"></i>`;
+  let h = "";
+  for (let i = 0; i < kept; i++) h += box("k", "Kept for you");
+  for (let i = 0; i < slices; i++) h += box("s", "An OctoSkim slice");
+  for (let i = 0; i < iq; i++) h += box("q", "An OctoSkim IQ stream");
+  for (let i = 0; i < free; i++) h += box("f", "Free");
+  for (let i = total; i < used; i++) h += box("x", "Won't fit");
+  const st = over ? "over" : free === 0 ? "full" : "room";
+  const word = over ? "Too many: the last bands won't open" : free === 0 ? "Full" : `${free} free`;
+  $("capBar").className = "capbar " + st;
+  $("capBar").innerHTML = `<span class="capl">Radio receivers</span><span class="capboxes">${h}</span><span class="capw">${word}</span>
+    <span class="capkey">${kept ? '<i class="k"></i>yours ' : ""}<i class="s"></i>slices <i class="q"></i>IQ streams <i class="f"></i>free</span>`;
 }
 
 let profileList = "";
@@ -163,8 +183,8 @@ function lfToken(n, grid) {
 const lfText = l => [l.w && "W", l.fw && "FW" + l.fw, l.f && "F" + l.f].filter(Boolean).join(",");
 /// WSPR / FST4W / FST4 chips (with their periods) for a 630 m or 2200 m tile; all carry the WSPR dial.
 function lfChips(f, open, lf) {
-  const per = (key, v) => `<select class="lfper" data-lf="${key}" title="${key === "fw" ? "FST4W" : "FST4"} period (seconds)">${LF_PERIODS[key].map(p => `<option ${p === v ? "selected" : ""}>${p}</option>`).join("")}</select>`;
-  const chip = (key, name, on, tip) => `<label class="mchip ${on ? "on" : ""}" data-f="${f}" data-lf="${key}" title="${tip}"><input type="checkbox" ${on ? "checked" : ""} tabindex="-1">${name}</label>`;
+  const per = (key, v) => `<select class="lfper" data-lf="${key}" data-mod="fst4" title="${key === "fw" ? "FST4W" : "FST4"} period (seconds)">${LF_PERIODS[key].map(p => `<option ${p === v ? "selected" : ""}>${p}</option>`).join("")}</select>`;
+  const chip = (key, name, on, tip) => `<label class="mchip ${on ? "on" : ""}" data-f="${f}" data-lf="${key}" data-mod="${key === "w" ? "wspr" : "fst4"}" title="${tip}"><input type="checkbox" ${on ? "checked" : ""} tabindex="-1">${name}</label>`;
   return chip("w", "WSPR", open && lf.w, `WSPR on ${f} MHz`) +
     chip("fw", "FST4W", open && !!lf.fw, `FST4W beacons on ${f} MHz (uploaded to WSPRnet)`) + per("fw", lf.fw || 120) +
     chip("f", "FST4", open && !!lf.f, `FST4 QSOs on ${f} MHz (PSKReporter and panadapter spots)`) + per("f", lf.f || 60);
@@ -181,7 +201,7 @@ function renderBandGrid(selected, ants) {
       const i = selected.findIndex(x => Math.abs(x - f) < 0.0002);
       if (i >= 0) { any = true; if (ants && ants[i]) ant = ants[i]; }
       if (lf && k === 0) return lfChips(f, i >= 0, lf);
-      return `<label class="mchip ${i >= 0 ? "on" : ""}" data-f="${f}" title="${MODES[k]} on ${f} MHz"><input type="checkbox" ${i >= 0 ? "checked" : ""} tabindex="-1">${MODES[k]}</label>`;
+      return `<label class="mchip ${i >= 0 ? "on" : ""}" data-f="${f}" data-mod="${MODES[k] === "WSPR" ? "wspr" : "ft8"}" title="${MODES[k]} on ${f} MHz"><input type="checkbox" ${i >= 0 ? "checked" : ""} tabindex="-1">${MODES[k]}</label>`;
     }).join("");
     return `<div class="band ${any ? "on" : ""}${lf ? " lf" : ""}" data-band="${n}"><b>${n}</b><span class="mchips">${chips}</span>
       <select class="bant" title="Antenna for ${n}">${antOptions(ant)}</select></div>`;
@@ -201,6 +221,7 @@ function renderBandGrid(selected, ants) {
   }));
   document.querySelectorAll(".bant").forEach(sl => sl.addEventListener("change", () => { updateBandCount(); markDirty(); }));
   document.querySelectorAll("#bandGrid select.lfper").forEach(sl => sl.addEventListener("change", () => { lfRemember(); markDirty(); }));
+  if (typeof applyModules === "function") applyModules();
   const extra = selected.filter(x => !BANDS.some(([, ...fs]) => fs.some(f => f && Math.abs(x - f) < 0.0002)));
   $("extra").value = extra.map(x => x.toFixed(6)).join(", ");
   updateBandCount();
@@ -228,6 +249,7 @@ function mfOn() { return $("mfToggle").classList.contains("on"); }
 function setMf(on) {
   $("mfToggle").classList.toggle("on", on); $("mfToggle").setAttribute("aria-pressed", on ? "true" : "false");
   $("mfTxt").textContent = on ? "multiFLEX on" : "multiFLEX off";
+  if ($("uShare")) document.querySelectorAll(".profrow").forEach(r => r.classList.toggle("hidden", !($("uShare").checked && !on)));
   $("mfNote").textContent = on
     ? "OctoSkim joins the radio as a second station next to SmartSDR (and switches multiFLEX on in the radio if it is off). It never touches your SmartSDR slices, and its panadapters stay out of SmartSDR's window, which keeps SmartSDR light on older PCs. The slices ticked below reserve receivers for you."
     : "OctoSkim joins your SmartSDR station instead. Its panadapters show in SmartSDR (heavier on older PCs). It never closes, retunes or takes the DAX channel of a slice ticked below; Start and Stop close your other slices to make room.";
@@ -238,6 +260,8 @@ function showMode() {
   $("standalone").checked = m === "own";
   $("keepRow").classList.toggle("hidden", m !== "share");
   $("mfRow").classList.toggle("hidden", m !== "share");
+  // loading a profile on Stop only makes sense while following SmartSDR's own station
+  document.querySelectorAll(".profrow").forEach(r => r.classList.toggle("hidden", !(m === "share" && !mfOn())));
   $("manageBox").classList.toggle("hidden", !manage);
   $("existingBox").classList.toggle("hidden", manage);
   const kl = keptLetters().split("").join(", ");
@@ -305,5 +329,7 @@ async function loadConfig() {
   }
   renderSchedAll();
   showMode();
+  loadModules(cfg);
+  if (!cfg.setup_done && canControl !== false && !sessionStorage.getItem("wzLater") && $("setupDlg").classList.contains("hidden")) openSetup();
 }
 

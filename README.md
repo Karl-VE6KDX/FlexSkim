@@ -45,7 +45,7 @@ iPad or iPhone, with times in UTC or local. The built-in **Help** page (also `HE
 
 Tested on FLEX-6700s (SmartSDR v4.x). OctoSkim reads the model when it connects and fits its slices, panadapters and
 IQ streams to it: 8 slices on a 6700, 4 on a 6600/6500/8600/AU-520, 2 on a 6400/6300/8400/AU-510. Other models
-were only tested against a simulated radio, so reports are welcome (Settings > Advanced > Save support report).
+were only tested against a simulated radio, so reports are welcome (Settings > Troubleshooting > Save support report).
 
 ## Install
 

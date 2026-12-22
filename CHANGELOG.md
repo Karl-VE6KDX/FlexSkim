@@ -4,7 +4,22 @@ The version is set once, in `CMakeLists.txt` (`project(octoskim VERSION x.y.z ..
 web page header, in WSPRnet's User-Agent (`OctoSkim-x.y.z`; the spot list's Version column gets `OctoSkim` + the middle number, e.g. `OctoSkim32`) and in the .deb package name. `octoskim --version` prints it.
 Bump the last number for fixes and the middle one for new features.
 
-## 0.34.1 (2026-12-21): who runs the radio, and slices kept for you
+## 0.35.0 (2026-12-22): easier to learn, modules, and SmartSDR stays smooth
+
+### Easier to learn
+- **First-start setup**: a new install opens four short steps: the radio (found radios offered with one click), your call and grid, how OctoSkim uses the radio, and modules. **Later** skips it; **Settings > Modules > Run the setup again** brings it back. A **Getting started** card then ticks off what's left (bands, uploads, first Start) and goes away when done.
+- **Modules** (Settings > Modules): WSPR, FT8 and FT4, FST4 and FST4W, CW skimmer, APRS, Spots and alerts, Schedule, Antenna Genius. A module that is off is hidden everywhere (its page, Settings section, band chips and pill) and never starts: no slices or IQ streams for its modes, no decoder, uploads or connections. Its settings are kept for when you switch it back on. New installs start with WSPR and FT8/FT4; an update switches on every module your settings already use, so nothing disappears.
+- **Settings in setup order**: Radio, Your station (call, grid, position, moved from Reporting and APRS), Modules, Bands and slices, Reporting, the module sections, Appearance, then Advanced split into **Start-up and devices**, **Performance** and **Troubleshooting**.
+- **Set up for an older PC** (Settings > Performance): one button for Normal decoding, 2 WSPR decoder threads, slow panadapters and a slow Console waterfall.
+- **Radio receivers bar** on Bands and slices: one box per panadapter, showing yours, OctoSkim's slices and IQ streams and what's free, green, amber when full, red when bands won't fit. The count line under it is grey unless something won't fit.
+- **Plain words**: slice, panadapter, DAX, IQ stream, multiFLEX, SCU and other terms have a dotted underline that explains them on hover or tap, and a new Help section 16 lists them all. Long hints show their first sentence with **More**. Each Settings section has a **?** to its part of the guide, and each page has a one-line description at the top.
+- Links are readable on the dark background (the "Change under Radio" link was dark blue on grey).
+- Help guide updated for all of the above, with new screenshots.
+
+### Fixes
+- **When stopping, load profile** showed only the saved choice with multiFLEX on: the radio sends its profile list to a station of its own only after it signs in, so OctoSkim now asks again then. The setting is hidden while OctoSkim is its own station, since it can't change SmartSDR's layout from there.
+
+### Who runs the radio, and slices kept for you (tested as 0.34.1, not released on its own)
 
 - **Share the radio with me** now signs OctoSkim in as a second station (multiFLEX) when the radio allows it: SmartSDR no longer draws OctoSkim's panadapters and IQ streams, and OctoSkim never touches any SmartSDR slice. On VE6KDX's i7-4790 this cleared SmartSDR's choppy audio with 4 IQ streams. A **multiFLEX** on/off switch under Share the radio (on by default) switches multiFLEX on in the radio when needed; off, or if the radio refuses, OctoSkim joins your SmartSDR station as before. A green **multiFLEX** pill in the header shows when OctoSkim is its own station (amber "multiFLEX off" when it fell back).
 - Fixed: SmartSDR's audio broke up and its waterfalls skipped while OctoSkim followed it, even with one IQ stream. OctoSkim no longer asks for reduced-bandwidth DAX audio when it shares the radio with SmartSDR.
