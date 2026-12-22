@@ -34,7 +34,71 @@
 <b>Octo<span>Skim</span></b></a><nav><a href="index.html">Home</a><a href="download.html">Download</a><a href="guide.html">User Guide</a><a href="releases.html" class=on>Release Notes</a><a href="support.html">Support</a><a href="about.html">About</a></nav></div></header>
 <main class="wrap">
 <h1>Release notes</h1><p class="lead">What changed in each version. Downloads are on
-<a href="https://github.com/Karl-VE6KDX/OctoSkim/releases">GitHub Releases</a>.</p><div class="rel"><h2>0.33.1 (2026-12-21): Antenna Genius page</h2>
+<a href="https://github.com/Karl-VE6KDX/OctoSkim/releases">GitHub Releases</a>.</p><div class="rel"><h2>0.35.0 (2026-12-22): easier to learn, modules, and SmartSDR stays smooth</h2>
+<p>### Easier to learn</p>
+<ul><li>
+<b>First-start setup</b>: a new install opens four short steps: the radio (found radios offered with one click), your call and grid, how OctoSkim uses the radio, and modules. <b>Later</b> skips it; <b>Settings &gt; Modules &gt; Run the setup again</b> brings it back. A <b>Getting started</b> card then ticks off what&#x27;s left (bands, uploads, first Start) and goes away when done.
+</li><li>
+<b>Modules</b> (Settings &gt; Modules): WSPR, FT8 and FT4, FST4 and FST4W, CW skimmer, APRS, Spots and alerts, Schedule, Antenna Genius. A module that is off is hidden everywhere (its page, Settings section, band chips and pill) and never starts: no slices or IQ streams for its modes, no decoder, uploads or connections. Its settings are kept for when you switch it back on. New installs start with WSPR and FT8/FT4; an update switches on every module your settings already use, so nothing disappears.
+</li><li>
+<b>Settings in setup order</b>: Radio, Your station (call, grid, position, moved from Reporting and APRS), Modules, Bands and slices, Reporting, the module sections, Appearance, then Advanced split into <b>Start-up and devices</b>, <b>Performance</b> and <b>Troubleshooting</b>.
+</li><li>
+<b>Older PC settings</b> switch (Settings &gt; Performance): on = Normal decoding, 2 WSPR decoder threads, slow panadapters and a slow Console waterfall; off = back to the normal settings.
+</li><li>
+<b>Radio receivers bar</b> on Bands and slices: one box per panadapter, showing yours, OctoSkim&#x27;s slices and IQ streams and what&#x27;s free, green, amber when full, red when bands won&#x27;t fit. The count line under it is grey unless something won&#x27;t fit.
+</li><li>
+<b>Plain words</b>: slice, panadapter, DAX, IQ stream, multiFLEX, SCU and other terms have a dotted underline that explains them on hover or tap, and a new Help section 16 lists them all. Long hints show their first sentence with <b>More</b>. Each Settings section has a <b>?</b> to its part of the guide, and each page has a one-line description at the top.
+</li><li>
+Links are readable on the dark background (the &quot;Change under Radio&quot; link was dark blue on grey).
+</li><li>
+Help guide updated for all of the above, with new screenshots.
+ ### Changes without restarting
+</li><li>
+<b>Save and apply no longer closes and reopens every slice for small changes</b>, the way SmartSDR changes one slice without touching the others. A band&#x27;s antenna (when it has a slice of its own), AGC, the noise tools, WNB, preamp, mute, the narrow filter and the panadapter zoom are now changed on the running slices, and every band keeps decoding. Adding or removing a band, IQ stream changes, how OctoSkim uses the radio and a few others still set the slices up again; the Save line says which happened.
+ ### Fixes
+</li><li>
+Windows: Stop sometimes never finished, so OctoSkim stayed &quot;running&quot;. Closing the radio connection now wakes the waiting reader at once.
+</li><li>
+The &quot;too many&quot; message in Share mode now says when receivers you kept for yourself are what&#x27;s short.
+</li><li>
+<b>When stopping, load profile</b> showed only the saved choice with multiFLEX on: the radio sends its profile list to a station of its own only after it signs in, so OctoSkim now asks again then. The setting is hidden while OctoSkim is its own station, since it can&#x27;t change SmartSDR&#x27;s layout from there.
+ ### Who runs the radio, and slices kept for you (tested as 0.34.1, not released on its own)
+</li><li>
+<b>Share the radio with me</b> now signs OctoSkim in as a second station (multiFLEX) when the radio allows it: SmartSDR no longer draws OctoSkim&#x27;s panadapters and IQ streams, and OctoSkim never touches any SmartSDR slice. On VE6KDX&#x27;s i7-4790 this cleared SmartSDR&#x27;s choppy audio with 4 IQ streams. A <b>multiFLEX</b> on/off switch under Share the radio (on by default) switches multiFLEX on in the radio when needed; off, or if the radio refuses, OctoSkim joins your SmartSDR station as before. A green <b>multiFLEX</b> pill in the header shows when OctoSkim is its own station (amber &quot;multiFLEX off&quot; when it fell back).
+</li><li>
+Fixed: SmartSDR&#x27;s audio broke up and its waterfalls skipped while OctoSkim followed it, even with one IQ stream. OctoSkim no longer asks for reduced-bandwidth DAX audio when it shares the radio with SmartSDR.
+</li><li>
+<b>Settings &gt; Radio &gt; How OctoSkim uses the radio</b> replaces &quot;Run without SmartSDR&quot; and the two choices at the top of Bands and slices with three plain ones: <b>OctoSkim runs the radio</b> (SmartSDR can be off), <b>Share the radio with me</b> (OctoSkim opens its slices next to yours) and <b>I tune the slices, OctoSkim listens</b> (you open the slices; was &quot;Skim the slices I open in SmartSDR&quot;). Your settings carry over.
+</li><li>
+<b>Keep these slices for me</b> (with Share the radio with me): tick any of A to H for talking, monitoring or another program. OctoSkim never closes or retunes them, never takes their DAX channel, and plans its slices and IQ streams around their receivers and panadapters (a 6700 with A and B kept leaves 6 for OctoSkim). Replaces &quot;When stopping, keep&quot;, which could keep only slice A. Bands and slices counts against what is left.
+</li><li>
+<b>I tune the slices, OctoSkim listens</b> now decodes only slices in DIGU or USB on a WSPR, FT8, FT4 or FST4 frequency (all of 2200 m and 630 m). An SSB, CW or monitoring slice is left alone, where before it was skimmed as WSPR and had its DAX channel changed. Open, close or retune a slice and OctoSkim follows within 15 seconds (before, only when no slice was skimmed). Letters under &quot;Only these slices&quot; still pick slices by hand.
+</li><li>
+<b>Following SmartSDR, OctoSkim waits for SmartSDR to finish starting</b> (its panadapters and slices steady for 6 s, at most 90 s) before it saves &quot;OctoSkim saved layout&quot; or opens anything. Before, OctoSkim could find the station seconds after SmartSDR connected, take the panadapters SmartSDR was about to open and save an almost empty layout, leaving SmartSDR with noise and no slices.
+</li><li>
+<b>SmartSDR&#x27;s audio no longer breaks up while OctoSkim decodes on the same PC</b>: the decoder threads (WSPR, FT8/FT4, FST4, CW) run at a lower priority than other programs, and Auto WSPR decoder threads now uses half the PC&#x27;s CPU threads (was all but one). Decoding gets the same idle CPU; SmartSDR&#x27;s audio goes first.
+</li><li>
+&quot;My layout from before OctoSkim started&quot; is saved only on the first Start after OctoSkim opens, after closing panadapters an earlier OctoSkim left behind. Before, every Start (Save, a plan switch, a reconnect) saved it again and could save OctoSkim&#x27;s own leftovers into it.
+</li><li>
+Status has a <b>Your slices</b> card and the Console a <b>Yours</b> list: the slices OctoSkim sees but leaves alone.
+</li></ul>
+<h2>0.34.0 (2026-12-21): WSJT-X&#x27;s FT8 and FT4 decoders</h2>
+<ul><li>
+<b>FT8 and FT4 are now decoded by WSJT-X 3.0.1&#x27;s own decoders</b>, compiled into OctoSkim like the WSPR (0.24.0) and FST4 (0.26.0) ones. On 15 minutes of VE6KDX&#x27;s 20 m FT8 audio, saved by WSJT-X, the old decoder (ft8_lib) found 7 messages and WSJT-X 20; OctoSkim now finds the same 20, message for message. On a busy 60 s 20 m IQ recording: FT8 153 decodes (was 71), FT4 48 (was 41).
+</li><li>
+As in WSJT-X: three passes with signal subtraction, OSD, a-priori (AP) decoding with your callsign, and &quot;a7&quot; decodes (a station&#x27;s next message tried from what it sent the period before, kept per band). AP decodes WSJT-X marks with &quot;?&quot; are not reported.
+</li><li>
+<b>Settings &gt; Advanced &gt; FT8/FT4 decoding</b>: Deep (default), Normal or Fast, as WSJT-X&#x27;s Decode menu. All bands share one decoder; a band whose cycle starts decoding late (many busy bands) is decoded at Normal or Fast for that cycle so OctoSkim keeps up. IQ bands queue their cycles for the decoder instead of dropping one while another band decodes.
+</li><li>
+<b>Following SmartSDR:</b> with no slices to skim, OctoSkim keeps looking for them (every 15 s, then less often) instead of stopping. Slices you open after pressing Start are picked up without Stop and Start.
+</li><li>
+Slice cards and the Console say <b>&quot;DAX audio 3&quot;</b> (the slice&#x27;s DAX audio channel), so it isn&#x27;t mistaken for a DAX IQ channel.
+</li><li>
+Builds without a Fortran compiler still decode FT8/FT4 with ft8_lib.
+</li><li>
+Tests: three of VE6KDX&#x27;s 20 m FT8 periods (checked against WSJT-X&#x27;s decodes) and an FT4 simulation.
+</li></ul>
+<h2>0.33.1 (2026-12-21): Antenna Genius page</h2>
 <ul><li>
 <b>Settings &gt; Antenna Genius</b>: its own page with the link, both ports (binding, who is in charge, bands OctoSkim skims there, band and RX/TX antennas now) and a grid of every antenna&#x27;s RX/TX bands from the Antenna Genius, with the bands OctoSkim skims and the antennas in use highlighted. The Antenna Genius settings moved here from Radio.
 </li><li>
@@ -950,7 +1014,7 @@ WSPRnet upload; one log line per decode; fix for decodes with an unresolved (has
 Headless SmartSDR API client: DAX audio from every slice of one station, wsprd decoder, spots on the panadapter.
 </li></ul></div>
 </main>
-<footer><div class="wrap">OctoSkim 0.33.1 · Designed and tested by VE6KDX. Code written by Claude (Anthropic) using Claude Code · Free software under the
+<footer><div class="wrap">OctoSkim 0.35.0 · Designed and tested by VE6KDX. Code written by Claude (Anthropic) using Claude Code · Free software under the
 <a href="https://github.com/Karl-VE6KDX/OctoSkim/blob/main/LICENSE">GNU GPL v3</a> · <a href="https://github.com/Karl-VE6KDX/OctoSkim">Source on GitHub</a><br>
 OctoSkim is not affiliated with or endorsed by FlexRadio. FlexRadio, SmartSDR and FLEX-6000/8000 are trademarks of their owners.</div></footer>
 </body></html>
