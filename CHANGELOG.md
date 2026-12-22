@@ -20,6 +20,8 @@ Bump the last number for fixes and the middle one for new features.
 - **Save and apply no longer closes and reopens every slice for small changes**, the way SmartSDR changes one slice without touching the others. A band's antenna (when it has a slice of its own), AGC, the noise tools, WNB, preamp, mute, the narrow filter and the panadapter zoom are now changed on the running slices, and every band keeps decoding. Adding or removing a band, IQ stream changes, how OctoSkim uses the radio and a few others still set the slices up again; the Save line says which happened.
 
 ### Fixes
+- Windows: Stop sometimes never finished, so OctoSkim stayed "running". Closing the radio connection now wakes the waiting reader at once.
+- The "too many" message in Share mode now says when receivers you kept for yourself are what's short.
 - **When stopping, load profile** showed only the saved choice with multiFLEX on: the radio sends its profile list to a station of its own only after it signs in, so OctoSkim now asks again then. The setting is hidden while OctoSkim is its own station, since it can't change SmartSDR's layout from there.
 
 ### Who runs the radio, and slices kept for you (tested as 0.34.1, not released on its own)

@@ -454,14 +454,14 @@ async function saveSettings(opt) {
   const manage = $("mManage").checked;
   const freqs = freqsFromForm();
   const aprsOn = $("aprs").checked;
-  if (!opt.setup && manage && !freqs.length && !cwPicked().length && !aprsOn && !(+$("aprs_hf").value)) { showSec("bands"); $("saveMsg").textContent = "Pick at least one band, or a CW skimmer band."; return false; }
+  if (!opt.setup && manage && !freqs.length && !cwPicked().length && !aprsOn && !(+$("aprs_hf").value)) { showSec("bands"); $("saveMsg").textContent = freqsFromForm(true).length ? "No band is left for the modules that are on (the ticked bands belong to switched-off modules). Tick a band here, or switch a module back on." : "Pick at least one band, or a CW skimmer band."; return false; }
   if (manage && !antCheck().ok) { $("saveMsg").textContent = `The ${radioName()} can listen on ${antCheck().scus} antenna(s) at once (${antCheck().used.join(", ")}). ` + (aprsOn ? `APRS needs ${$("aprs_ant").value} for itself, so put the HF bands on one antenna, or turn APRS off.` : "Use fewer different antennas."); return false; }
   if (manage) {
     // Slices and IQ streams each need a panadapter; bands in an IQ stream take no slice (0.20.0).
     const pl = iqPlan(freqs, antsFromForm());
     const hfMhz = +$("aprs_hf").value, hfIq = hfMhz && pl.iq.some(x => x.band + "m" === bandOf(hfMhz));
     const ap = (aprsOn ? 1 : 0) + (hfMhz && !hfIq ? 1 : 0);
-    if (pl.slices.length + ap > MAX_SLICES || pl.pans + ap > MAX_PANS) { $("saveMsg").textContent = `Too many for the ${radioName()}: ${pl.slices.length} slices${ap ? ` + ${ap} APRS slice${ap > 1 ? "s" : ""}` : ""} + ${pl.iq.length} IQ streams need ${pl.pans + ap} panadapters, it has ${MAX_PANS}.`; return false; }
+    if (pl.slices.length + ap > MAX_SLICES || pl.pans + ap > MAX_PANS) { $("saveMsg").textContent = `Too many for the ${radioName()}: ${pl.slices.length} slices${ap ? ` + ${ap} APRS slice${ap > 1 ? "s" : ""}` : ""} + ${pl.iq.length} IQ streams need ${pl.pans + ap} panadapters, ${keptLetters().length ? `only ${MAX_PANS} are left after the ${keptLetters().length} kept for you (Settings > Radio)` : `it has ${MAX_PANS}`}. Untick a band or two.`; return false; }
     if (freqs.length > 16) { $("saveMsg").textContent = "Tick 16 modes at most."; return false; }
   }
   const p = new URLSearchParams({
