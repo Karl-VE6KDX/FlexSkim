@@ -1540,10 +1540,15 @@ bool run_session(void) {
     wait_smartsdr_settled();
     if (session_should_end()) goto out;
 
-    if (cfg->manage_slices && !strcmp(cfg->stop_profile, SAVED_LAYOUT_KEY)) {
-        // Remember the SmartSDR layout as it is now, to put it back on Stop.
+    // Panadapters a killed OctoSkim left behind go first, so they are not saved into the layout below.
+    close_orphan_iq_pans();
+    static bool layout_saved_once;
+    if (cfg->manage_slices && !strcmp(cfg->stop_profile, SAVED_LAYOUT_KEY) && !layout_saved_once) {
+        // Remember the SmartSDR layout as it is now, to put it back on Stop. Only on the first Start after OctoSkim
+        // opens (0.34.1): a later Start (Save, a plan switch, a reconnect) could save what an earlier run left.
         const int rc = flex_api_call(&g.api, &code, msg, sizeof(msg), 5000, "profile global save \"%s\"", SAVED_LAYOUT);
         g.saved_layout = rc == 0 && code == 0;
+        layout_saved_once = g.saved_layout;
         fprintf(stderr, g.saved_layout ? "[profile] saved your layout as \"%s\"\n"
                                        : "[profile] could not save your layout as \"%s\"\n", SAVED_LAYOUT);
     }
