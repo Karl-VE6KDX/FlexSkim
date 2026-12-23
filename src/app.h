@@ -282,7 +282,7 @@ static inline const char *chan_name(const struct channel *c) {
 #define MIN_FILL 0.70 // WSPR still decodes with over a quarter of the 5 ms audio packets missing, a little weaker
 
 struct iq_plan {
-    char band[4];
+    char band[8];
     bool cw, w, f8, f4, ant_set, ap;
     double wmhz, f8mhz, f4mhz, apmhz; // ap: HF APRS from this stream (0.30.0)
     char ant[8];

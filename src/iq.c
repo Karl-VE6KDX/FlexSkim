@@ -23,6 +23,8 @@ static const struct {
     double centre;
     double low;      // bottom of the band (where the CW is busiest)
 } centres[] = {
+    {"2200", 0.13675, 0.1357}, // 0.36.0, CW only (VE6KDX): 24 kHz centred on the band (135.7-137.8 kHz) and its WSPR slice
+    {"630", 0.4755, 0.472},    // 0.36.0, CW only: 24 kHz centred on the band (472-479 kHz) and its WSPR slice
     {"160", 1.880, 1.800},  // 1.795-1.965: CW 1.800-1.840, WSPR 1.8366
     {"80", 3.575, 3.500},   // 3.490-3.660: CW 3.500-3.600, WSPR 3.5686
     {"60", 5.360, 5.3515},  // 0.28.0: digital modes only (WSPR 5.3647 / 5.2872, FT8 5.357); no CW skimming on 60 m

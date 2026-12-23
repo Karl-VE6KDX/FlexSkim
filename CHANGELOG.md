@@ -4,6 +4,11 @@ The version is set once, in `CMakeLists.txt` (`project(octoskim VERSION x.y.z ..
 web page header, in WSPRnet's User-Agent (`OctoSkim-x.y.z`; the spot list's Version column gets `OctoSkim` + the middle number, e.g. `OctoSkim32`) and in the .deb package name. `octoskim --version` prints it.
 Bump the last number for fixes and the middle one for new features.
 
+## 0.36.0 (2026-12-23): CW skimming on 630 m and 2200 m
+
+- New: tick 630m or 2200m under Settings > CW skimmer to copy CW on the LF bands too (VE6KDX's request). Each band gets a narrow 24 kHz IQ stream that covers the whole band (472-479 kHz, 135.7-137.8 kHz) on the panadapter of the band's WSPR slice, so it costs no extra receiver and listens on the same antenna (often an RX-only loop). WSPR, FST4W and FST4 on those slices carry on unchanged. Spots go to the CW page, the panadapter, PSKReporter and the telnet port like the other CW bands. It counts as one of the 4 IQ streams.
+- Includes 0.35.1 (no more duplicate WSPR spots).
+
 ## 0.35.1 (2026-12-22): no more duplicate WSPR spots
 
 - Strong WSPR stations were also reported 12 Hz either side of their real frequency, 15-20 dB weaker (wspr.rocks counts them as "dupes"; about 9% of spots). OctoSkim placed each audio packet in the slot with a clock offset that moved slightly on every packet, so samples slipped about 12 times a second and made ghost copies that the decoder found. The audio now stays in one unbroken line and the offset only steps when it has drifted 20 ms. Affected slices and IQ bands alike, back to the FlexSkim days.

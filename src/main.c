@@ -709,6 +709,15 @@ static void plan_iq_bands_inner(void) {
         snprintf(p->band, sizeof(p->band), "%s", t);
         p->cw = true;
         snprintf(p->ant, sizeof(p->ant), "%s", cfg->antenna[0] ? cfg->antenna : "ANT1");
+        // 630 m / 2200 m CW (0.36.0): listen on the antenna of the band's WSPR slice (often an RX-only loop), whose
+        // panadapter the stream shares. Those slices stay slices: their FST4/FST4W decoders need the slice audio.
+        const double lo = iq_band_low(t);
+        if (lo > 0 && lo < 1.0)
+            for (int i = 0; i < cfg->nfreqs; ++i)
+                if (cfg->freqs[i] >= lo - 0.003 && cfg->freqs[i] <= lo + 0.010) {
+                    snprintf(p->ant, sizeof(p->ant), "%s", config_band_ant(cfg, i));
+                    break;
+                }
     }
     if (!cfg->iq_auto || !cfg->manage_slices) return;
     // Count the ticked modes per band.

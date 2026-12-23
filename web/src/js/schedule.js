@@ -405,7 +405,7 @@ document.querySelectorAll("#setNav [data-sec]").forEach(b => b.addEventListener(
 showSec(setSec);
 
 // CW skimmer bands: tick up to 4. The hidden #cw_bands keeps the "20,17,15,10" text the settings file uses.
-const CW_BANDS = ["160", "80", "40", "30", "20", "17", "15", "12", "10", "6"], CW_MAX = 4;
+const CW_BANDS = ["2200", "630", "160", "80", "40", "30", "20", "17", "15", "12", "10", "6"], CW_MAX = 4;
 function cwPicked() { return $("cw_bands").value.split(",").map(x => x.trim().replace(/m$/i, "")).filter(x => CW_BANDS.includes(x)); }
 // Amber note when IQ streams and WSPR slices are both on: measured on VE6KDX's 6700 (13-Dec), 8 slices + 4 IQ streams at
 // 96 kHz lost ~15% of the audio in 85 ms blocks and WSPR fell from 25-30 decodes a slot to about 2; 8 slices + 1 IQ

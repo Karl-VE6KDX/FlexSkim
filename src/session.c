@@ -1034,7 +1034,13 @@ static void setup_iq(void) {
         if (pl->ap) lo = lo ? fmin(lo, pl->apmhz + 0.0012) : pl->apmhz + 0.0012, hi = fmax(hi, pl->apmhz + 0.0022);
         int rate;
         double half, centre;
-        if (pl->cw) {
+        if (pl->cw && low < 1.0) {
+            // 630 m / 2200 m (0.36.0): the whole band fits in the narrowest stream; centre it on the band, which also
+            // keeps the band's WSPR slice (whose panadapter it shares) well inside the edges.
+            rate = 24000;
+            half = rate * 0.45 / 1e6;
+            centre = iq_band_centre(t);
+        } else if (pl->cw) {
             // From the band's bottom edge (3 kHz below), where the CW is busiest, at the width set in Settings, or
             // wider if a ticked mode would fall outside.
             rate = cfg->iq_rate;
