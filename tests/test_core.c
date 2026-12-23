@@ -8,7 +8,9 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "config.h"
 #include "resample.h"
+#include "sched.h"
 #include "ring_buffer.h"
 #include "slot_timer.h"
 #include "spots.h"
@@ -174,7 +176,42 @@ static void test_ag(void) {
     puts("antenna genius ok");
 }
 
+/// Time slots with two band sets taking turns (0.37.0).
+static void test_turns(void) {
+    static struct config c;
+    config_defaults(&c);
+    assert(config_set(&c, "plan1", "Night|0.474200,1.836600|RX_B,ANT1||96000") == 0);
+    assert(config_set(&c, "plan2", "Night set 2|0.474200,10.138700|RX_B,ANT1||96000") == 0);
+    assert(config_set(&c, "plan3", "Day|14.095600,14.095600|ANT1,ANT2|20/ANT1,20/ANT2|96000") == 0);
+    assert(config_set(&c, "plan12", "Spare|7.038600||40|48000") == 0 && c.nplans == 12);
+    assert(config_set(&c, "sched", "00:00>Night|Night set 2|6,12:00>Day") == 0);
+    assert(config_set(&c, "sched", "00:00>Night|Night set 2|5") != 0);  // odd minutes: not between WSPR slots
+    assert(config_set(&c, "sched", "00:00>Night|Night|6") != 0);        // the same set twice
+    assert(config_set(&c, "cw_bands", "20/ANT1,20/ANT2,40") == 0 && !strcmp(c.cw_bands, "20/ANT1,20/ANT2,40"));
+    assert(config_set(&c, "cw_bands", "20/BOGUS!") != 0);
+    snprintf(c.grid, sizeof(c.grid), "DO34");
+    const int64_t day = 1797984000; // a UTC midnight
+    struct sched_state st;
+    sched_eval(&c, day + 60, &st); // 00:01: set 1
+    assert(st.slot_set[0] == 0 && st.slot_set[1] == 1 && st.swap_min == 6 && st.set == 0 && st.active == 0);
+    assert(st.swap_next == day + 360);
+    sched_eval(&c, day + 361, &st); // 00:06:01: set 2
+    assert(st.set == 1 && st.active == 1 && st.swap_t == day + 360 && st.swap_next == day + 720);
+    sched_eval(&c, day + 725, &st); // 00:12:05: set 1 again
+    assert(st.set == 0 && st.active == 0);
+    sched_eval(&c, day + 11 * 3600 + 59 * 60, &st); // 11:59: 719 min in = turn 119, set 2; no turn after noon
+    assert(st.set == 1 && st.swap_next == 0);
+    sched_eval(&c, day + 12 * 3600 + 5, &st); // 12:00:05: Day, no swap
+    assert(st.active == 2 && st.swap_min == 0 && st.slot_set[1] == -1);
+    // A slot starting on an odd minute: the first turn runs to the even minute after its start plus the swap time.
+    assert(config_set(&c, "sched", "00:03>Night|Night set 2|4") == 0);
+    sched_eval(&c, day + 3 * 60 + 30, &st);
+    assert(st.set == 0 && st.swap_next == day + 4 * 60 + 240);
+    puts("time slots ok");
+}
+
 int main(void) {
+    test_turns();
     test_ag();
     test_vita();
     test_ring();

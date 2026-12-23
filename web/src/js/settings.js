@@ -322,7 +322,7 @@ async function loadConfig() {
   renderBandGrid(cfg.freqs, cfg.ants);
   renderAmp(cfg.amp_mhz || 0);
   renderCwGrid();
-  if ($("planEd").classList.contains("hidden")) {
+  if (!schedSaveTimer) { // keep edits that are still being saved
     clearTimeout(schedSaveTimer);
     plans = (cfg.plans || []).map(p => p.text).filter(Boolean).map(planParse);
     sched = schedParse(cfg.sched);

@@ -279,7 +279,7 @@
     </div>
   </section>
   <section id="tab-sched" class="hidden">
-    <p class="intro" data-help="sched">Change band plans on their own by the clock or by sunrise and sunset. Edit a plan here; it never touches the radio until it runs.</p>
+    <p class="intro" data-help="sched">Antennas by time: each time slot picks the bands and antennas to skim, by the clock or by sunrise and sunset, and can take turns between two band sets every few minutes. Editing here never touches the radio until the slot runs.</p>
     <div class="schedtop">
       <button type="button" id="schedToggle" class="sw-btn" aria-pressed="false"><span class="sw"><i></i></span><span id="schedToggleTxt">Schedule off</span></button>
       <div class="schedstat"><div id="schedStatus"></div><div class="sub" id="schedSub"></div></div>
@@ -292,36 +292,22 @@
       <div class="tlaxis" id="tlAxis"></div>
       <div class="tllegend" id="tlLegend"></div>
     </div>
-    <div class="schedcols">
-      <div class="card">
-        <div class="chead"><h4>Plans</h4><span class="spacer" style="flex:1"></span><button type="button" class="small" id="planNew">+ New plan</button></div>
-        <div class="sub chint">A plan is a set of bands, modes, antennas and CW skimmer bands. Making or changing a plan here never touches the radio; only "Run now" and the schedule do.</div>
-        <div id="planList"></div>
-      </div>
-      <div class="card">
-        <div class="chead"><h4>When to switch</h4><span class="spacer" style="flex:1"></span><button type="button" class="small" id="schedAdd">+ Add a change</button></div>
-        <div class="sub chint">Each line switches to a plan at a UTC time, or at sunrise or sunset at your grid. Switches happen just after an even minute, so WSPR loses one slot at most.</div>
-        <table class="res" id="schedTable"><tbody></tbody></table>
-        <div class="sub" id="schedInfo" style="margin-top:10px"></div>
-      </div>
+    <div class="card">
+      <div class="chead"><h4>Time slots</h4><span class="sub" style="margin-left:10px">UTC, or tied to sunrise and sunset at your grid</span></div>
+      <div class="slottabs" id="slotTabs"></div>
+      <p class="sub hidden" id="slotNone">No time slots yet. "+ Add time slot" starts one from the bands running now; then tick the bands and antennas it should use. A slot can also take turns between two band sets every few minutes.</p>
+      <div id="slotEd" class="hidden"></div>
+    </div>
+    <div class="card hidden" id="cmpCard">
+      <div class="chead"><h4>Antenna comparison</h4><span class="sub" style="margin-left:10px">WSPR, last hour, bands heard on two antennas</span></div>
+      <div id="cmpBody"></div><div class="sub" id="cmpMerged" style="margin-top:6px"></div>
+    </div>
+    <div class="card hidden" id="looseCard">
+      <div class="chead"><h4>Band sets not on a time slot</h4></div>
+      <div class="sub chint">Kept from before, or a Set 2 after "No swap". Add one as a time slot, run it now, or delete it.</div>
+      <div id="looseList"></div>
     </div>
   </section>
-
-  <div class="modal hidden" id="planEd" role="dialog" aria-modal="true" aria-labelledby="peTitle">
-    <div class="dlg">
-      <div class="chead"><h3 id="peTitle">New plan</h3><span class="spacer" style="flex:1"></span><button type="button" class="small" id="peCopy" title="Fill in the bands, modes and CW bands OctoSkim is running now">Copy what's running now</button> <button type="button" class="small" id="peClear">Clear</button></div>
-      <div class="row"><label for="peName">Name</label><input id="peName" maxlength="23" placeholder="e.g. Day, Night, Grey line" style="max-width:260px"></div>
-      <h4 class="sect">Slices</h4>
-      <div class="sub">Tick WSPR, FT8 or FT4 on a band to skim it. Bands with two or more modes ticked share one IQ stream (<span class="iqtag">IQ</span>) when "IQ streams for busy bands" is on in Settings.</div>
-      <div class="bands" id="peGrid"></div>
-      <div class="row" style="margin-top:10px"><label for="peExtra">Other dial frequencies</label><input id="peExtra" placeholder="e.g. 5.364700"></div>
-      <h4 class="sect">CW skimmer</h4>
-      <div class="row"><label>Bands</label><div><div class="bands cwgrid" id="peCw"></div></div></div>
-      <div class="row"><label for="peIq">IQ stream width</label><select id="peIq"><option value="192000">192 kHz</option><option value="96000">96 kHz</option><option value="48000">48 kHz</option><option value="24000">24 kHz</option></select></div>
-      <p class="count" id="peCount"></p>
-      <div class="dlgfoot"><span class="sub" id="peMsg"></span><span class="spacer" style="flex:1"></span><button type="button" id="peCancel">Cancel</button><button type="button" class="primary" id="peSave">Save plan</button></div>
-    </div>
-  </div>
 
   <section id="tab-status" class="hidden">
     <p class="intro" data-help="status">How the radio, the audio, this PC and the spot feeds are doing. Look here first when something seems wrong.</p>

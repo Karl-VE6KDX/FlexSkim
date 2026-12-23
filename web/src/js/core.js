@@ -186,16 +186,19 @@ function renderHeader() {
   const sc = s.sched;
   $("pillPlan").classList.toggle("hidden", !sc || !sc.on || !sc.plan);
   if (sc && sc.on && sc.plan) {
-    $("txtPlan").textContent = `Plan ${sc.plan}` + (sc.next && sc.next !== sc.plan ? ` → ${sc.next} ${hmLocal(sc.next_t)}` : "");
-    $("pillPlan").title = `Plan in use. Next change: ${sc.next ? sc.next + " at " + hmLocal(sc.next_t) + " your time, " + hmUtc(sc.next_t) + " UTC" : "none"}. Click for the Schedule.`;
+    const ss = sc.slot_sets || [], sw = sc.swap_min > 0 && ss[1] && ss.includes(sc.plan);
+    $("txtPlan").textContent = sw ? `${ss[0]}: Set ${sc.set + 1}` + (sc.swap_next ? ` → Set ${2 - sc.set} ${hmLocal(sc.swap_next)}` : "")
+      : `${sc.plan}` + (sc.next && sc.next !== sc.plan ? ` → ${sc.next} ${hmLocal(sc.next_t)}` : "");
+    $("pillPlan").title = (sw ? `Time slot ${ss[0]}, Set ${sc.set + 1} on now; the sets swap every ${sc.swap_min} min. ` : `Band set in use. `) +
+      `Next time slot: ${sc.next ? sc.next + " at " + hmLocal(sc.next_t) + " your time, " + hmUtc(sc.next_t) + " UTC" : "none"}. Click for the Schedule.`;
   }
   schedSun = sc;
   // The schedule switched plans: show the new bands in Settings (unless something there is being edited).
-  if (cfg && sc && sc.plan !== (cfg.sched_plan || "") && !dirty && !cfgLoading && $("planEd").classList.contains("hidden")) { cfgLoading = true; loadConfig().finally(() => { cfgLoading = false; }); }
+  if (cfg && sc && sc.plan !== (cfg.sched_plan || "") && !dirty && !cfgLoading && !schedSaveTimer) { cfgLoading = true; loadConfig().finally(() => { cfgLoading = false; }); }
   // Sun times or the plan in use changed (or arrived after the page loaded): redraw the whole Schedule page, unless
   // something on it is being edited.
   const sunKey = sc ? [sc.sunrise, sc.sunset, sc.plan, sc.on].join("|") : "";
-  const editing = document.activeElement && document.activeElement.closest && document.activeElement.closest("#tab-sched, #planEd") && /INPUT|SELECT/.test(document.activeElement.tagName);
+  const editing = document.activeElement && document.activeElement.closest && document.activeElement.closest("#tab-sched") && /INPUT|SELECT/.test(document.activeElement.tagName);
   if (sunKey !== lastSunKey && !editing) { lastSunKey = sunKey; renderSchedAll(); }
   else if (!$("tab-sched").classList.contains("hidden")) { renderSchedTop(); renderTimeline(); }
   const tn = s.telnet;

@@ -86,6 +86,8 @@ struct lfjob {
 };
 
 struct channel {
+    _Atomic bool paused;        // being retuned to another band (0.37.0): the threads leave it alone
+    bool idle;                  // a WSPR-from-IQ channel whose stream has no WSPR in this band set
     char letter;                // Slice letter as shown in SmartSDR (A..H)
     int slice_idx;              // Radio's slice index
     int dax_ch;
@@ -135,7 +137,7 @@ struct channel {
 
     int iq_idx;                 // WSPR from IQ stream iq_idx (no slice; slice_idx = -1), else -1
     char iq_ant[8];             // that stream's antenna (Status page)
-    char iq_band[4];            // its band ("20")
+    char iq_band[8];            // its band ("20")
     struct ddc *ddc;            // IQ -> 12 kHz WSPR audio (IQ UDP thread)
     uint64_t iq_rem;            // audio samples not yet counted as a packet
 
@@ -145,6 +147,7 @@ struct channel {
     int64_t job_dial_hz;
     bool job_ready;
     bool job_busy;
+    float *job_orphan;          // job_buf a retune left with the running WSPR decode, which frees it (0.37.0)
 };
 
 struct slice_info {
@@ -176,6 +179,11 @@ struct app {
     _Atomic bool restart;       // settings changed or Start pressed: end the session and start a new one
     _Atomic bool live_change;   // settings changed that the running session applies in place (0.35.0): live_cfg
     struct config live_cfg;     // the new settings (switched-off modules taken out), under cfg_lock
+    // Band sets taking turns in a time slot (0.37.0): the scheduler asks the session to retune in place.
+    _Atomic bool swap_req;      // swap_cfg is waiting for the session
+    struct config swap_cfg;     // the new band set's settings (modules taken out), under cfg_lock
+    _Atomic uint64_t swaps_done, swaps_restarted; // turns made in place / that needed a full set-up
+    _Atomic uint64_t udp_gen, asm_gen, iq_gen;    // loop counters of the audio, assembler and IQ threads (channel_pause)
     struct config live_old;     // the settings they replace, the same way
 
     // Session
@@ -284,6 +292,7 @@ static inline const char *chan_name(const struct channel *c) {
 struct iq_plan {
     char band[8];
     bool cw, w, f8, f4, ant_set, ap;
+    bool ant_named; // CW band with its antenna named in cw_bands ("20/ANT2")
     double wmhz, f8mhz, f4mhz, apmhz; // ap: HF APRS from this stream (0.30.0)
     char ant[8];
 };
@@ -322,6 +331,8 @@ void on_ftx_decode(const struct ftx_decode *d, void *user);
 void on_slot_complete(int64_t slot_start, const float *buf, size_t n, double fill, void *user);
 void on_status(uint32_t from, int ntok, char **tok, void *user);
 void plan_iq_bands(void);
+/// The receivers a config needs, without touching the session: IQ streams into list, the rest left as cfg's slices.
+void plan_receivers(struct config *cfg, struct iq_plan *list, int *nlist, double *aprs_slice_mhz);
 void post_spot(const struct spot *sp_in);
 bool run_session(void);
 void save_slot_audio(int64_t dial, int64_t slot, const float *audio, size_t naudio, const char *sub, int period);

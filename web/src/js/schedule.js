@@ -1,7 +1,7 @@
 // ---------- Schedule tab: plans and when to switch ----------
 // Plans and the schedule are saved on their own (POST /api/config with only the plan keys, which never restarts the
 // radio session). Only "Run now" and the schedule itself change what the radio does.
-let plans = [], sched = [], schedSun = null, peIdx = -1, peCw = [], schedSaveTimer = null;
+let plans = [], sched = [], schedSun = null, schedSaveTimer = null;
 const PLAN_COLORS = ["#4aa3ff", "#f0a040", "#3fb950", "#c678dd", "#2fd6e6", "#e06c75", "#d7ba7d", "#9aa7b4"];
 const planColor = name => { const i = plans.findIndex(p => p.name === name); return i < 0 ? "#56606b" : PLAN_COLORS[i % 8]; };
 const hmUtc = t => new Date(t * 1000).toISOString().slice(11, 16);
@@ -17,7 +17,7 @@ const planText = p => [p.name, p.freqs.map(f => f.toFixed(6)).join(","), p.ants.
   .concat(p.lf630 !== undefined ? [p.lf630, p.lf2200 || ""] : []).join("|");
 /// A plan's 630 m / 2200 m modes: its own, or Settings' for plans saved before 0.28.1.
 const planLf = (p, n) => lfParse(p[LF_KEYS[n]] !== undefined ? p[LF_KEYS[n]] : cfg && cfg[LF_KEYS[n]]);
-const cwOf = p => (p.cw_bands || "").split(",").map(x => x.trim().replace(/m$/i, "")).filter(x => CW_BANDS.includes(x));
+const cwOf = p => [...new Set((p.cw_bands || "").split(",").map(x => x.trim().split("/")[0].replace(/m$/i, "")).filter(x => CW_BANDS.includes(x)))]; // "20/ANT2" names the band's antenna (0.37.0)
 function planGroups(p) {
   const by = {};
   for (const f of p.freqs) {
@@ -43,19 +43,20 @@ function planMatchesCfg(p) {
 }
 function schedParse(text) {
   return (text || "").split(",").filter(Boolean).map(e => {
-    const [when, plan] = e.split(">");
-    const m = /^(sunrise|sunset)([+-]\d+)?$/.exec(when);
-    return m ? { kind: m[1], off: +(m[2] || 0), time: "", plan } : { kind: "utc", time: when, off: 0, plan };
+    const [when, rhs] = e.split(">"), [plan, plan2, n] = (rhs || "").split("|"); // "when>Set 1|Set 2|minutes" (0.37.0)
+    const m = /^(sunrise|sunset)([+-]\d+)?$/.exec(when), sw = { plan2: plan2 || "", swap: plan2 ? +n || 0 : 0 };
+    return m ? { kind: m[1], off: +(m[2] || 0), time: "", plan, ...sw } : { kind: "utc", time: when, off: 0, plan, ...sw };
   });
 }
 const schedText = () => sched.filter(e => e.plan && plans.some(p => p.name === e.plan) && (e.kind !== "utc" || /^\d\d:\d\d$/.test(e.time)))
-  .map(e => (e.kind === "utc" ? e.time : e.kind + (e.off ? (e.off > 0 ? "+" : "") + e.off : "")) + ">" + e.plan).join(",");
+  .map(e => (e.kind === "utc" ? e.time : e.kind + (e.off ? (e.off > 0 ? "+" : "") + e.off : "")) + ">" + e.plan +
+    (e.swap && e.plan2 && e.plan2 !== e.plan && plans.some(p => p.name === e.plan2) ? `|${e.plan2}|${e.swap}` : "")).join(",");
 
 /// Saves the plans, the schedule and the on/off switch, and nothing else.
 async function saveSched(extra) {
-  clearTimeout(schedSaveTimer);
+  clearTimeout(schedSaveTimer); schedSaveTimer = null;
   const p = new URLSearchParams({ sched: schedText(), sched_on: cfg && cfg.sched_on ? 1 : 0, ...(extra || {}) });
-  for (let i = 0; i < 8; ++i) p.set("plan" + (i + 1), plans[i] ? planText(plans[i]) : "");
+  for (let i = 0; i < MAX_PLAN_SLOTS; ++i) p.set("plan" + (i + 1), plans[i] ? planText(plans[i]) : "");
   $("schedSaved").textContent = "Saving…";
   const r = await post("/api/config", p.toString());
   if (!r.ok) { $("schedSaved").textContent = ""; toast(r.error || "Could not save the schedule"); return false; }
@@ -67,7 +68,7 @@ async function saveSched(extra) {
 }
 const saveSchedSoon = () => { clearTimeout(schedSaveTimer); $("schedSaved").textContent = "Unsaved…"; schedSaveTimer = setTimeout(saveSched, 700); };
 
-function renderSchedAll() { renderSchedTop(); renderTimeline(); renderPlanList(); renderSched(); renderPlanNote(); }
+function renderSchedAll() { renderSchedTop(); renderTimeline(); renderSlots(); renderPlanNote(); if (!$("tab-sched").classList.contains("hidden")) renderCompare(); }
 
 function renderSchedTop() {
   const sc = schedSun || {}, on = !!(cfg && cfg.sched_on), manage = !!(cfg && cfg.manage_slices);
@@ -77,12 +78,14 @@ function renderSchedTop() {
   $("schedToggleTxt").textContent = on && manage ? "Schedule on" : "Schedule off";
   let st, sub = "";
   if (!manage) { st = "The schedule needs OctoSkim to open its own slices"; sub = `Settings > Radio: "OctoSkim runs the radio" or "Share the radio with me".`; }
-  else if (!plans.length) { st = "No plans yet"; sub = "Make a plan or two, add when to switch between them, then turn the schedule on."; }
+  else if (!sched.length) { st = "No time slots yet"; sub = "Add a time slot or two, tick the bands and antennas for each, then turn the schedule on."; }
   else if (!on) {
     st = "Off: OctoSkim keeps the bands it has" + (cfg.sched_plan && planMatchesCfg(plans.find(p => p.name === cfg.sched_plan) || { freqs: [] }) ? ` (plan ${cfg.sched_plan})` : "");
-    sub = schedText() ? "Turn it on to switch plans automatically." : `Add a change under "When to switch", then turn it on.`;
+    sub = schedText() ? "Turn it on to follow the time slots automatically." : `Add a time slot, then turn it on.`;
   } else {
-    st = sc.due && sc.due !== sc.plan ? `Switching to ${sc.due} at the next even minute` : `Running plan ${sc.plan || sc.due || "?"}`;
+    const ss = sc.slot_sets || [], inSwap = sc.swap_min > 0 && ss[1];
+    st = sc.due && sc.due !== sc.plan && !(inSwap && ss.includes(sc.plan)) ? `Switching to ${sc.due} at the next even minute`
+      : inSwap ? `Running ${ss[0]}: Set ${sc.set + 1}${sc.swap_next ? `, Set ${2 - sc.set} at ${hmLocal(sc.swap_next)}` : ""}` : `Running ${sc.plan || sc.due || "?"}`;
     sub = sc.next && sc.next !== sc.due ? `Next: ${sc.next} at ${hmLocal(sc.next_t)} your time (${hmUtc(sc.next_t)} UTC${/^sun/.test(sc.next_when || "") ? ", " + (/[+-]/.test(sc.next_when) ? sc.next_when.replace(/([+-])/, " $1") + " min" : sc.next_when) : ""}).` : "No other change due.";
   }
   $("schedStatus").textContent = st; $("schedSub").textContent = sub;
@@ -92,13 +95,13 @@ function renderSchedTop() {
 function schedEvents(t0, t1) {
   const sc = schedSun || {}, ev = [];
   const u0 = Math.floor(t0 / 86400) * 86400;
-  for (let d = -2; d <= 2; ++d) for (const e of sched) {
-    if (!plans.some(p => p.name === e.plan)) continue;
+  for (let d = -2; d <= 2; ++d) sched.forEach((e, i) => {
+    if (!plans.some(p => p.name === e.plan)) return;
     let t;
-    if (e.kind === "utc") { const m = /^(\d\d):(\d\d)$/.exec(e.time); if (!m) continue; t = u0 + d * 86400 + (+m[1]) * 3600 + (+m[2]) * 60; }
-    else { const base = e.kind === "sunrise" ? sc.sunrise : sc.sunset; if (!base) continue; t = base + d * 86400 + e.off * 60; }
-    if (t > t0 - 3 * 86400 && t < t1 + 86400) ev.push({ t, plan: e.plan });
-  }
+    if (e.kind === "utc") { const m = /^(\d\d):(\d\d)$/.exec(e.time); if (!m) return; t = u0 + d * 86400 + (+m[1]) * 3600 + (+m[2]) * 60; }
+    else { const base = e.kind === "sunrise" ? sc.sunrise : sc.sunset; if (!base) return; t = base + d * 86400 + e.off * 60; }
+    if (t > t0 - 3 * 86400 && t < t1 + 86400) ev.push({ t, plan: e.plan, i, swap: e.swap && e.plan2 ? e.swap : 0 });
+  });
   return ev.sort((a, b) => a.t - b.t);
 }
 function renderTimeline() {
@@ -108,16 +111,16 @@ function renderTimeline() {
   const sc = schedSun || {}, on = !!(cfg && cfg.sched_on && cfg.manage_slices);
   const ev = schedEvents(t0, t1);
   let html = "";
-  if (!ev.length) html = `<div class="empty">${plans.length ? `No changes yet: add one under "When to switch"` : "No plans yet"}</div>`;
+  if (!ev.length) html = `<div class="empty">No time slots yet: press "+ Add time slot"</div>`;
   else {
     let cur = null;
-    for (const e of ev) if (e.t <= t0) cur = e.plan;
-    const pts = [{ t: t0, plan: cur || ev[ev.length - 1].plan }, ...ev.filter(e => e.t > t0 && e.t < t1)];
+    for (const e of ev) if (e.t <= t0) cur = e;
+    const pts = [{ ...(cur || ev[ev.length - 1]), t: t0 }, ...ev.filter(e => e.t > t0 && e.t < t1)];
     pts.forEach((p, i) => {
       const end = i + 1 < pts.length ? pts[i + 1].t : t1;
-      if (i + 1 < pts.length && pts[i + 1].plan === p.plan) { pts[i + 1].t = p.t; return; }
+      if (i + 1 < pts.length && pts[i + 1].plan === p.plan && pts[i + 1].i === p.i) { pts[i + 1].t = p.t; return; }
       const w = (end - p.t) / 864;
-      html += `<div class="seg" style="left:${pos(p.t)};width:${w.toFixed(3)}%;background:${planColor(p.plan)}" title="${esc(p.plan)}: ${hmLocal(p.t)} to ${hmLocal(end)} your time">${w > 5 ? esc(p.plan) : ""}</div>`;
+      html += `<div class="seg${p.swap ? " swap" : ""}${p.i === selSlot ? " sel" : ""}" data-slot="${p.i}" style="left:${pos(p.t)};width:${w.toFixed(3)}%;background:${planColor(p.plan)}" title="${esc(p.plan)}: ${hmLocal(p.t)} to ${hmLocal(end)} your time${p.swap ? `, Set 1 and Set 2 swap every ${p.swap} min` : ""}">${w > 5 ? esc(p.plan) : ""}</div>`;
     });
   }
   // night at your grid
@@ -130,6 +133,7 @@ function renderTimeline() {
   }
   html += `<div class="now" style="left:${pos(now)}" title="Now"></div>`;
   $("tl").innerHTML = html;
+  $("tl").querySelectorAll(".seg[data-slot]").forEach(s => s.addEventListener("click", () => { selSlot = +s.dataset.slot; selSet = 0; renderSlotsAll(); }));
   $("tl").classList.toggle("off", !on);
   let ax = "";
   for (let h = 0; h <= 24; h += 3) {
@@ -139,106 +143,421 @@ function renderTimeline() {
   }
   $("tlAxis").innerHTML = ax;
   const used = [...new Set(ev.map(e => e.plan))];
-  $("tlLegend").innerHTML = used.map(n => `<span><i style="background:${planColor(n)}"></i>${esc(n)}</span>`).join("") +
+  if (ev.some(e => e.swap)) used.push("");
+  $("tlLegend").innerHTML = used.map(n => n ? `<span><i style="background:${planColor(n)}"></i>${esc(n)}</span>` : `<span><i class="swapkey"></i>Swaps between two sets</span>`).join("") +
     (sc.sunrise ? `<span>☀ Sunrise ${hmLocal(sc.sunrise)}, sunset ${hmLocal(sc.sunset)} your time${cfg && cfg.grid ? " at " + esc(cfg.grid) : ""} (yellow lines; night shaded)</span>` : `<span>Sunrise and sunset need your grid (Settings > Reporting)</span>`);
   $("tlNote").textContent = on ? "your time, UTC below" : "Schedule off: this is what it would do";
 }
 
-function renderPlanList() {
-  const running = cfg && cfg.sched_plan;
-  $("planList").innerHTML = plans.length ? plans.map((p, i) => {
-    const pl = iqPlan(p.freqs, p.ants, cwOf(p));
-    const isRun = running === p.name, same = isRun && planMatchesCfg(p);
-    const badge = !isRun ? "" : same ? `<span class="badge">Running now</span>`
-      : `<span class="badge chgd" title="The running bands differ from this plan (changed in Settings, or the plan was edited since). Run now uses the saved plan.">Running, differs</span>`;
-    const inSched = sched.some(e => e.plan === p.name);
-    return `<div class="plan" style="border-left-color:${PLAN_COLORS[i % 8]}">
-      <div class="ptop"><b>${esc(p.name)}</b>${badge}
-        <span class="pbtn"><button type="button" class="small" data-ed="${i}">Edit</button><button type="button" class="small" data-run="${i}" title="Use this plan's bands on the radio now">Run now</button><button type="button" class="small danger" data-del="${i}" title="Delete this plan">Delete</button></span></div>
-      <div class="psum">${planSummaryHtml(p)}</div>
-      <div class="pmeta">${pl.slices.length} slice${pl.slices.length === 1 ? "" : "s"}${pl.iq.length ? ` + ${pl.iq.length} IQ stream${pl.iq.length === 1 ? "" : "s"}` : ""} · ${pl.pans} of ${MAX_PANS} panadapters${inSched ? "" : " · not in the schedule"}</div></div>`;
-  }).join("") : `<p class="sub">No plans yet. Press "+ New plan". In the editor, "Copy what's running now" starts from your current bands.</p>`;
-  $("planList").querySelectorAll("[data-ed]").forEach(b => b.addEventListener("click", () => openPlanEd(+b.dataset.ed)));
-  $("planList").querySelectorAll("[data-run]").forEach(b => b.addEventListener("click", () => runPlan(+b.dataset.run)));
-  $("planList").querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => {
-    const p = plans[+b.dataset.del], uses = sched.filter(e => e.plan === p.name).length;
-    if (!confirm(`Delete plan "${p.name}"?` + (uses ? `\n\nIts ${uses} line${uses === 1 ? "" : "s"} in "When to switch" go too.` : ""))) return;
-    plans.splice(+b.dataset.del, 1); sched = sched.filter(e => e.plan !== p.name);
-    if (!schedText() && cfg) cfg.sched_on = false;
-    saveSched(); renderSchedAll();
-  }));
-  $("planNew").disabled = !canControl || plans.length >= 8;
-  $("planNew").title = plans.length >= 8 ? "8 plans at most" : "";
-  if (!canControl) $("planList").querySelectorAll("button").forEach(b => b.disabled = true);
+
+// ---------- Time slots: antennas by time (0.37.0, replaces the plan list and "When to switch") ----------
+// A time slot is one line of the schedule: when it starts, its band set (Set 1), and optionally a second band set
+// that takes turns with the first every few minutes ("when>Set1|Set2|minutes"). Each set is a plan in the settings
+// file. The matrix ticks which antennas each band listens on; a band ticked on two antennas runs side by side, one
+// receiver per antenna, and WSPRnet gets the better copy of each spot.
+const SET_COL = ["#2bb3a3", "#e8b45a"], SWAPS = [0, 4, 6, 8, 10], MAX_PLAN_SLOTS = 16;
+const MX_BANDS = ["2200", "630", "160", "80", "60", "40", "30", "20", "17", "15", "12", "10", "6"];
+let selSlot = 0, selSet = 0, cmpData = null, cmpAt = 0;
+const defAnt = () => (cfg && cfg.antenna) || "ANT1";
+const set2Name = name => `${name.slice(0, 17)} set 2`;
+const bandRow = b => BANDS.find(x => x[0] === b + "m");
+const isLf = b => b === "630" || b === "2200";
+const cwTokens = p => (p.cw_bands || "").split(",").map(t => t.trim()).filter(Boolean).map(t => { const [b, a] = t.replace(/m(?=\/|$)/i, "").split("/"); return { b, a: (a || "").toUpperCase() }; }).filter(t => CW_BANDS.includes(t.b));
+
+/// A plan as a matrix: bands -> antennas and modes. Frequencies that aren't on a band chip stay as they are (extra).
+function setModel(p) {
+  const M = { bands: {}, extra: [], iq_rate: p.iq_rate || 96000, w60: 0, lf630: p.lf630, lf2200: p.lf2200 };
+  const band = b => M.bands[b] || (M.bands[b] = { ants: [], m: {}, lf: isLf(b) ? planLf(p, b + "m") : null });
+  p.freqs.forEach((f, i) => {
+    const ant = p.ants[i] || defAnt(), b = bandKeyOf(f);
+    if (!b || !MX_BANDS.includes(b)) { M.extra.push([f, ant]); return; }
+    const x = band(b);
+    if (!x.ants.includes(ant)) x.ants.push(ant);
+    const m = modeOfFreq(f); x.m[m] = true;
+    if (b === "60" && m === "WSPR") M.w60 = f;
+  });
+  for (const t of cwTokens(p)) {
+    const x = band(t.b), ant = t.a || x.ants[0] || defAnt();
+    if (!x.ants.includes(ant)) x.ants.push(ant);
+    x.m.CW = true;
+  }
+  return M;
+}
+/// The matrix back to a plan (frequencies in band order, one per mode and antenna; CW bands name their antenna).
+function modelPlan(name, M) {
+  const freqs = [], ants = [], cw = [];
+  for (const b of MX_BANDS) {
+    const x = M.bands[b]; if (!x || !x.ants.length) continue;
+    const row = bandRow(b);
+    for (const ant of x.ants) {
+      if (isLf(b)) { if (x.lf && (x.lf.w || x.lf.fw || x.lf.f)) freqs.push(row[1]), ants.push(ant); }
+      else MODES.forEach((m, k) => { const f = b === "60" && k === 0 ? (M.w60 || row[1]) : row[k + 1]; if (x.m[m] && f) freqs.push(f), ants.push(ant); });
+      if (x.m.CW) cw.push(`${b}/${ant}`);
+    }
+  }
+  for (const [f, a] of M.extra) freqs.push(f), ants.push(a);
+  const lfOut = b => M.bands[b] && M.bands[b].lf ? lfText(M.bands[b].lf) : (M[LF_KEYS[b + "m"]] !== undefined ? M[LF_KEYS[b + "m"]] : (cfg && cfg[LF_KEYS[b + "m"]]) || "");
+  return { name, freqs, ants, cw_bands: cw.join(","), iq_rate: M.iq_rate, lf630: lfOut("630"), lf2200: lfOut("2200") };
+}
+const bandOn = (M, b) => !!(M.bands[b] && M.bands[b].ants.length);
+const bandHasModes = x => x.lf ? (x.lf.w || x.lf.fw || x.lf.f || x.m.CW) : (x.m.WSPR || x.m.FT8 || x.m.FT4 || x.m.CW);
+
+/// Receivers a plan needs, worked out the way the engine does (plan_iq_inner in main.c): CW bands and bands with two
+/// or more modes on one antenna get an IQ stream (4 at most), everything else a slice. Each needs a panadapter,
+/// except a CW-only stream that shares its band's slice on the same antenna.
+function rxPlan(p) {
+  const auto = !cfg || cfg.iq_auto !== false, iq = [], slices = [], taken = [];
+  for (const t of cwTokens(p)) {
+    if (iq.length >= IQ_MAX) break;
+    let ant = t.a || defAnt();
+    if (!t.a && isLf(t.b)) { const i = p.freqs.findIndex(f => bandKeyOf(f) === t.b); if (i >= 0) ant = p.ants[i] || defAnt(); }
+    iq.push({ band: t.b, ant, cw: true, named: !!t.a, modes: [], set: false });
+  }
+  p.freqs.forEach((f, i) => {
+    const ant = p.ants[i] || defAnt(), b = bandKeyOf(f);
+    if (!auto || !b || isLf(b) || !IQ_BANDS.includes(b)) { slices.push({ f, ant, b }); return; }
+    const same = p.freqs.filter((g, k) => bandKeyOf(g) === b && (p.ants[k] || defAnt()) === ant).length;
+    let q = iq.find(x => x.band === b && x.ant === ant);
+    if (!q) { const c = iq.find(x => x.band === b && x.cw && !x.named); if (c && !c.set && !taken.includes(b)) q = c; }
+    if (!q && same < 2) { slices.push({ f, ant, b }); return; }
+    if (!q) { if (iq.length >= IQ_MAX) { slices.push({ f, ant, b }); return; } q = { band: b, ant, cw: false, modes: [], set: true }; iq.push(q); }
+    q.modes.push(modeOfFreq(f)); if (q.cw && !q.set) q.ant = ant; q.set = true; taken.push(b);
+  });
+  const shared = iq.filter(q => q.cw && !q.modes.length && slices.some(s => s.b === q.band && s.ant === q.ant)).length;
+  return { iq, slices, pans: slices.length + iq.length - shared, ants: [...new Set([...slices.map(s => s.ant), ...iq.map(q => q.ant)])] };
+}
+/// Antennas taken by things outside the band sets: SmartSDR's own slices (shared radio) and the 2 m APRS slice.
+function fixedAnts() {
+  const a = ((state && state.yours) || []).map(y => y.ant).filter(Boolean);
+  if (cfg && cfg.aprs && (!cfg.modules || /aprs/.test(cfg.modules))) a.push(cfg.aprs_ant || "XVTR");
+  return [...new Set(a)];
+}
+/// SCU per antenna on a 6700-style radio: RX_A only on SCU A, RX_B only on SCU B, ANT1/ANT2 on whichever is free.
+function scuOf(used) {
+  const scus = (cfg && cfg.scus) || 2, scu = {}, letters = "AB".slice(0, scus).split("");
+  if (scus >= 2) { if (used.includes("RX_A")) scu.RX_A = "A"; if (used.includes("RX_B")) scu.RX_B = "B"; }
+  const free = letters.filter(x => !Object.values(scu).includes(x));
+  used.filter(a => !scu[a]).forEach(a => { if (free.length) scu[a] = free.shift(); });
+  return { scu, ok: used.length <= scus && used.every(a => scu[a]), scus };
+}
+function planCheck(p) {
+  const r = rxPlan(p), used = [...new Set([...r.ants, ...fixedAnts()])], s = scuOf(used);
+  const cw = cwTokens(p).length;
+  let why = "";
+  if (r.slices.length > MAX_SLICES || r.pans > MAX_PANS) why = `the ${radioName()} has ${MAX_PANS} receivers${keptText()} (one per slice, one per IQ stream)`;
+  else if (!s.ok) why = `the ${radioName()} listens on ${s.scus} antenna${s.scus === 1 ? "" : "s"} at once${fixedAnts().length ? ` (${fixedAnts().join(", ")} already in use)` : ""}`;
+  else if (cw > IQ_MAX) why = `${IQ_MAX} CW bands at most`;
+  else if (p.freqs.length > 16) why = "16 frequencies per set at most";
+  return { r, used, scu: s.scu, ok: !why, why };
+}
+const keptText = () => { const k = (cfg && cfg.keep_slice && cfg.keep_slice !== "none" && !cfg.standalone) ? cfg.keep_slice.length : 0; return k ? ` left after the ${k} kept for you` : ""; };
+
+// ----- slots on screen -----
+const slotEntries = () => sched.map((e, i) => ({ e, i, min: slotMinute(e) })).sort((a, b) => a.min - b.min);
+function slotMinute(e) { // minutes after 00:00 UTC, for ordering the tabs
+  if (e.kind === "utc") { const m = /^(\d\d):(\d\d)$/.exec(e.time); return m ? +m[1] * 60 + +m[2] : 0; }
+  const sc = schedSun || {}, base = e.kind === "sunrise" ? sc.sunrise : sc.sunset;
+  return base ? (((Math.floor((base + e.off * 60) / 60)) % 1440) + 1440) % 1440 : (e.kind === "sunrise" ? 360 : 1080) + e.off;
+}
+function whenText(e) {
+  if (e.kind === "utc") { const m = /^(\d\d):(\d\d)$/.exec(e.time); if (!m) return ""; const d = new Date(); d.setUTCHours(+m[1], +m[2], 0, 0); return `${e.time} UTC (${hmLocal(d / 1000)} your time)`; }
+  const sc = schedSun || {}, base = e.kind === "sunrise" ? sc.sunrise : sc.sunset;
+  const rel = `${e.kind === "sunrise" ? "Sunrise" : "Sunset"}${e.off ? ` ${e.off > 0 ? "+" : "−"} ${Math.abs(e.off)} min` : ""}`;
+  return base ? `${rel} (today ${hmLocal(base + e.off * 60)} your time)` : rel;
+}
+/// The slot's start and end today (or the run that is on now), from the same events the timeline uses.
+function slotSpan(i) {
+  const now = Date.now() / 1000 + skew, ev = schedEvents(now - 86400, now + 2 * 86400);
+  let pick = -1;
+  for (let k = 0; k < ev.length; ++k) if (ev[k].i === i && (ev[k].t <= now || pick < 0)) { pick = k; if (ev[k].t > now) break; }
+  if (pick < 0) return null;
+  let end = null;
+  for (let k = pick + 1; k < ev.length; ++k) if (ev[k].plan !== ev[pick].plan || ev[k].i !== i) { end = ev[k].t; break; }
+  return { t0: ev[pick].t, t1: end || ev[pick].t + 86400 };
+}
+/// Turn start times inside a slot: Set 1 from the start, then a swap every N minutes from the first even minute.
+function slotTurns(t0, t1, swap, max) {
+  const out = [{ t: t0, set: 0 }];
+  if (!swap) return out;
+  const even = Math.ceil(t0 / 120) * 120;
+  for (let k = 1; out.length < max; ++k) { const t = even + k * swap * 60; if (t >= t1) break; out.push({ t, set: k % 2 }); }
+  return out;
 }
 
+function slotPlans(e) {
+  const p1 = plans.find(p => p.name === e.plan), p2 = e.swap ? plans.find(p => p.name === e.plan2) : null;
+  return [p1, p2];
+}
+function renderSlots() {
+  const ents = slotEntries();
+  if (selSlot >= sched.length) selSlot = Math.max(0, sched.length - 1);
+  const sc = schedSun || {};
+  $("slotTabs").innerHTML = ents.map(({ e, i }) => {
+    const live = cfg && cfg.sched_on && sc.slot === i;
+    return `<button type="button" class="slottab${i === selSlot ? " on" : ""}" data-slot="${i}" style="border-left-color:${planColor(e.plan)}">
+      <b>${esc(e.plan)}</b>${live ? `<span class="badge">On now</span>` : ""}<span>${esc(whenText(e))}</span><span>${e.swap ? `Swaps every ${e.swap} min` : "One band set"}</span></button>`;
+  }).join("") + `<button type="button" class="slottab add" id="slotAdd"${!canControl || plans.length >= MAX_PLAN_SLOTS || sched.length >= 12 ? " disabled" : ""}>+ Add time slot</button>`;
+  $("slotTabs").querySelectorAll("[data-slot]").forEach(b => b.addEventListener("click", () => { selSlot = +b.dataset.slot; selSet = 0; renderSlotsAll(); }));
+  $("slotAdd").addEventListener("click", addSlot);
+  $("slotEd").classList.toggle("hidden", !sched.length);
+  $("slotNone").classList.toggle("hidden", !!sched.length);
+  if (sched.length) renderSlotEd();
+  renderLoose();
+}
+function renderSlotsAll() { renderSlots(); renderTimeline(); }
+
+function renderSlotEd() {
+  const e = sched[selSlot], [p1, p2] = slotPlans(e);
+  if (!p1) { $("slotEd").innerHTML = `<p class="sub">This slot's band set "${esc(e.plan)}" is missing.</p>`; return; }
+  if (!e.swap) selSet = 0;
+  const P = [p1, p2], M = P.map(p => p ? setModel(p) : { bands: {}, extra: [] });
+  const cur = M[selSet], other = e.swap ? M[1 - selSet] : { bands: {} };
+  const chk = P.map(p => p ? planCheck(p) : null), ck = chk[selSet];
+  const span = slotSpan(selSlot), sc = schedSun || {};
+  const dis = canControl ? "" : " disabled";
+  const ants = antList().filter(a => a !== "XVTR");
+  for (const b of MX_BANDS) for (const a of (cur.bands[b] || { ants: [] }).ants) if (!ants.includes(a)) ants.push(a);
+  const antNote = a => ({ ANT1: "SCU A or B", ANT2: "SCU A or B", RX_A: "SCU A only", RX_B: "SCU B only" })[a] || "";
+  // band headers: two-part bar (in Set 1 / in Set 2) and the automatic tag
+  const key = (m, b) => ((m.bands[b] || {}).ants || []).slice().sort().join("+");
+  const tag = b => {
+    if (((cur.bands[b] || {}).ants || []).length > 1) return ["SIDE BY SIDE", "#c9a6ff"];
+    if (!e.swap || (!bandOn(M[0], b) && !bandOn(M[1], b))) return ["", ""];
+    if (!bandOn(M[1], b)) return ["SET 1 ONLY", SET_COL[0]];
+    if (!bandOn(M[0], b)) return ["SET 2 ONLY", SET_COL[1]];
+    return key(M[0], b) === key(M[1], b) ? ["STAYS", "var(--text)"] : ["MOVES ANT", SET_COL[1]];
+  };
+  const head = MX_BANDS.map(b => {
+    const [t, c] = tag(b), in1 = bandOn(M[0], b), in2 = e.swap && bandOn(M[1], b);
+    return `<div class="mxh"><b>${b} m</b><span class="bar2" title="${in1 && in2 ? "In both sets" : in1 ? "Set 1 only" : in2 ? "Set 2 only" : "Not used"}"><i class="${in1 ? "h1" : ""}"></i><i class="${in2 ? "h2" : ""}"></i></span><span class="mxtag" style="color:${c}">${t}</span></div>`;
+  }).join("");
+  const rows = ants.map(a => `<div class="mxa"><b>${esc(a)}</b><span>${antNote(a)}</span></div>` + MX_BANDS.map(b => {
+    const on = ((cur.bands[b] || {}).ants || []).includes(a);
+    const lab = on ? (ck.scu[a] && ((cfg && cfg.scus) || 2) > 1 ? "SCU " + ck.scu[a] : "On") : "·";
+    return `<button type="button" class="mxc${on ? (selSet ? " on2" : " on") : ""}" data-b="${b}" data-a="${esc(a)}" aria-pressed="${on}" aria-label="${b} m on ${esc(a)}"${dis}>${lab}</button>`;
+  }).join("")).join("");
+  // modes per band (this set)
+  const modeRow = `<div class="mxa"><b>Modes</b><span>this set</span></div>` + MX_BANDS.map(b => {
+    const x = cur.bands[b];
+    if (!x || !x.ants.length) return `<div class="mxm"></div>`;
+    const row = bandRow(b), list = isLf(b) ? [["w", "WSPR"], ["fw", "FST4W"], ["f", "FST4"]] : MODES.map((m, k) => row[k + 1] ? [m, m] : null).filter(Boolean);
+    if (CW_BANDS.includes(b)) list.push(["CW", "CW"]);
+    return `<div class="mxm">${list.map(([k, n]) => { const on = k === "CW" ? !!x.m.CW : isLf(b) ? !!x.lf[k] : !!x.m[k]; return `<button type="button" class="mmode${on ? " on" + (selSet ? "2" : "") : ""}" data-b="${b}" data-m="${k}" title="${n} on ${b} m"${dis}>${n}</button>`; }).join("")}</div>`;
+  }).join("");
+  // turns
+  const now = Date.now() / 1000 + skew, allDay = span && span.t1 - span.t0 >= 86400 - 60;
+  let turns = span ? slotTurns(span.t0, span.t1, e.swap, 400) : [{ t: 0, set: 0 }];
+  const curTurn = span && now >= span.t0 && now < span.t1 ? Math.max(0, turns.findIndex((t, k) => k + 1 >= turns.length || turns[k + 1].t > now)) : 0;
+  const moreTurns = turns.length - curTurn > 10;
+  turns = turns.slice(curTurn, curTurn + 10);
+  const turnHtml = e.swap ? turns.map(t => `<div class="turn s${t.set + 1}${t.set !== selSet ? " dim" : ""}"><b>Set ${t.set + 1}</b><span>${t.t ? hmLocal(t.t) : ""}</span></div>`).join("")
+    : `<div class="turn s1"><b>Set 1</b><span>${span && !allDay ? `${hmLocal(span.t0)} to ${hmLocal(span.t1)}` : "the whole slot"}</span></div>`;
+  const turnNote = e.swap ? `Set 1 and Set 2 take turns every ${e.swap} minutes${span && !allDay ? ` from ${hmLocal(span.t0)} until ${hmLocal(span.t1)} your time` : ", all day"}. Turns change on an even minute, in the gap between WSPR slots, so each set gets ${e.swap / 2} whole WSPR slot${e.swap === 2 ? "" : "s"} a turn, the changed bands included.${moreTurns ? ` The ${curTurn ? "next" : "first"} 10 turns are shown.` : ""}`
+    : "This slot runs one band set the whole time. Pick a swap time to add a second set that takes turns with it.";
+  // the three summary cards
+  const r = ck.r, nb = MX_BANDS.filter(b => bandOn(cur, b)).length;
+  const scuTxt = ck.used.length ? ck.used.map(a => ((cfg && cfg.scus) || 2) > 1 && ck.scu[a] ? `${a} on SCU ${ck.scu[a]}` : a).join(" · ") : "No antenna in use";
+  const scuNote = !ck.ok && ck.why.includes("antenna") ? `Too many antennas: ${ck.why}.` : `${radioName() === "radio" ? "The radio" : "The " + radioName()} listens on ${(cfg && cfg.scus) || 2} antenna${((cfg && cfg.scus) || 2) === 1 ? "" : "s"} at once, one per SCU.${fixedAnts().length ? ` ${fixedAnts().join(", ")} is taken by ${(state && state.yours && state.yours.length) ? "your SmartSDR slices" : "APRS"}.` : ""}`;
+  const rxTxt = `${r.pans} of ${MAX_PANS} in use`;
+  const rxNote = ck.ok || ck.why.includes("antenna") ? `${nb} band${nb === 1 ? "" : "s"}: ${r.slices.length} slice${r.slices.length === 1 ? "" : "s"}${r.iq.length ? ` + ${r.iq.length} IQ stream${r.iq.length === 1 ? "" : "s"} (${r.iq.map(q => `${q.band} m${q.ant !== defAnt() || r.ants.length > 1 ? " " + q.ant : ""}`).join(", ")})` : ""}.${keptText() ? " Slices you keep are not counted." : ""}` : `Too many: ${ck.why}.`;
+  let swTxt = "No swap", swNote = "Bands stay put for the whole slot.", swWarn = "";
+  if (e.swap && p2) {
+    const both = MX_BANDS.filter(b => bandOn(M[0], b) && bandOn(M[1], b) && key(M[0], b) === key(M[1], b) && JSON.stringify(M[0].bands[b].m) === JSON.stringify(M[1].bands[b].m));
+    const ch = MX_BANDS.filter(b => (bandOn(M[0], b) || bandOn(M[1], b)) && !both.includes(b));
+    const r1 = chk[0].r, r2 = chk[1].r;
+    swTxt = `${ch.length} band${ch.length === 1 ? "" : "s"} change, ${both.length} stay`;
+    swNote = `On air through every swap: ${both.map(b => b + " m").join(", ") || "none"}. Swapped: ${ch.filter(b => bandOn(M[0], b)).join(", ") || "none"} ⇄ ${ch.filter(b => bandOn(M[1], b)).join(", ") || "none"}.`;
+    if (r1.slices.length !== r2.slices.length || r1.iq.length !== r2.iq.length)
+      swWarn = `Set 1 needs ${r1.slices.length} slices + ${r1.iq.length} IQ, Set 2 ${r2.slices.length} + ${r2.iq.length}. With different counts every swap sets the radio up again (about 10 seconds without decoding). With the same counts, OctoSkim just retunes the receivers that change.`;
+  }
+  const iqSel = `<select id="slIq" title="IQ stream width for this set"${dis}>${[192000, 96000, 48000, 24000].map(v => `<option value="${v}"${v === (+P[selSet].iq_rate || 96000) ? " selected" : ""}>${v / 1000} kHz</option>`).join("")}</select>`;
+  const nameOk = sched.filter(x => x.plan === e.plan).length > 1 ? `<div class="sub">This band set is also used by another time slot: changes here change both.</div>` : "";
+  $("slotEd").innerHTML = `
+    <div class="slhead">
+      <label>Name <input id="slName" maxlength="23" value="${esc(e.plan)}"${dis}></label>
+      <label>Starts <select id="slKind"${dis}><option value="utc"${e.kind === "utc" ? " selected" : ""}>At UTC</option><option value="sunrise"${e.kind === "sunrise" ? " selected" : ""}>Sunrise</option><option value="sunset"${e.kind === "sunset" ? " selected" : ""}>Sunset</option></select></label>
+      ${e.kind === "utc" ? `<input id="slTime" value="${esc(e.time || "00:00")}" placeholder="hh:mm" maxlength="5" style="width:72px" title="UTC time, 24-hour (e.g. 23:30)"${dis}>`
+        : `<span><input id="slOff" type="number" min="-720" max="720" step="5" value="${e.off}" style="width:72px" title="Minutes after; a minus sign for before (e.g. -60)"${dis}> <span class="sub">min</span></span>`}
+      <span class="sub">${esc(whenText(e))}${span && !allDay ? `, runs until ${hmLocal(span.t1)}` : span ? ", the only slot: runs all day" : ""}</span>
+      <span class="spacer" style="flex:1"></span>
+      <button type="button" class="small" id="slRun" title="Put this set's bands on the radio now"${dis}>Run set ${selSet + 1} now</button>
+      <button type="button" class="small danger" id="slDel" title="Delete this time slot"${dis}>Delete slot</button>
+    </div>${nameOk}
+    <div class="slsets">
+      <div class="chips"><span class="sub">Editing</span>${[0, 1].map(k => `<button type="button" class="pchip${k === selSet ? " on" + (k ? "2" : "") : ""}" data-set="${k}"${k && !e.swap ? " disabled title=\"Pick a swap time first\"" : ""}>Set ${k + 1}${k && !e.swap ? " (off)" : ""}</button>`).join("")}</div>
+      <div class="chips"><span class="sub">Swap every</span>${(SWAPS.includes(e.swap || 0) ? SWAPS : SWAPS.concat([e.swap]).sort((a, b) => a - b)).map(m => `<button type="button" class="pchip${m === (e.swap || 0) ? " on" : ""}" data-swap="${m}"${dis}>${m ? m + " min" : "No swap"}</button>`).join("")}</div>
+    </div>
+    <div class="turns">${turnHtml}</div><div class="sub">${turnNote}</div>
+    <div class="mxwrap"><div class="mx" style="grid-template-columns:110px repeat(${MX_BANDS.length},minmax(58px,1fr))"><div class="mxa"><span>Antenna \\ band</span></div>${head}${rows}${modeRow}</div>
+      <div class="mxlegend"><span><span class="bar2"><i class="h1"></i><i class="h2"></i></span><b>STAYS</b> in both sets, on air the whole time</span><span><span class="bar2"><i class="h1"></i><i></i></span><b>SET 1 ONLY</b></span><span><span class="bar2"><i></i><i class="h2"></i></span><b>SET 2 ONLY</b></span><span><b>SIDE BY SIDE</b>: one band on two antennas (WSPRnet gets the better copy)</span><span><b>MOVES ANT</b>: the band changes antenna at each swap</span></div>
+      <div class="mxtools"><button type="button" class="small" id="slCopy" title="Fill this set with the bands OctoSkim runs now"${dis}>Copy what's running now</button>${e.swap ? `<button type="button" class="small" id="slDup"${dis}>Copy Set ${2 - selSet} into Set ${selSet + 1}</button>` : ""}<button type="button" class="small" id="slClear"${dis}>Clear this set</button><span class="spacer" style="flex:1"></span><label class="sub">IQ stream width ${iqSel}</label></div>
+    </div>
+    <div class="mxcards">
+      <div class="card"><div class="sub">Antenna inputs (SCUs) in Set ${selSet + 1}</div><div class="big"${ck.why.includes("antenna") ? ' style="color:var(--warn)"' : ""}>${esc(scuTxt)}</div><div class="sub">${esc(scuNote)}</div></div>
+      <div class="card"><div class="sub">Receivers in Set ${selSet + 1}</div><div class="big"${!ck.ok && !ck.why.includes("antenna") ? ' style="color:var(--warn)"' : ""}>${rxTxt}</div><div class="sub">${esc(rxNote)}</div></div>
+      <div class="card"><div class="sub">At each swap</div><div class="big">${swTxt}</div><div class="sub">${esc(swNote)}</div>${swWarn ? `<div class="sub" style="color:var(--warn);margin-top:6px">${esc(swWarn)}</div>` : ""}</div>
+    </div>`;
+  const ed = $("slotEd");
+  ed.querySelectorAll(".mxc").forEach(c => c.addEventListener("click", () => editSet(M => toggleCell(M, c.dataset.b, c.dataset.a))));
+  ed.querySelectorAll(".mmode").forEach(c => c.addEventListener("click", () => editSet(M => toggleMode(M, c.dataset.b, c.dataset.m))));
+  ed.querySelectorAll("[data-set]").forEach(c => c.addEventListener("click", () => { selSet = +c.dataset.set; renderSlotEd(); }));
+  ed.querySelectorAll("[data-swap]").forEach(c => c.addEventListener("click", () => setSwap(+c.dataset.swap)));
+  $("slName").addEventListener("change", () => renameSlot($("slName").value.trim()));
+  $("slKind").addEventListener("change", () => { e.kind = $("slKind").value; if (e.kind === "utc" && !e.time) e.time = "00:00"; renderSlotsAll(); saveSchedSoon(); });
+  if ($("slTime")) $("slTime").addEventListener("change", () => {
+    const m = /^(\d{1,2}):?(\d{2})$/.exec($("slTime").value.trim());
+    if (!m || +m[1] > 23 || +m[2] > 59) { toast("UTC time as hh:mm, 24-hour (e.g. 06:30)"); $("slTime").value = e.time; return; }
+    e.time = m[1].padStart(2, "0") + ":" + m[2]; renderSlotsAll(); saveSchedSoon();
+  });
+  if ($("slOff")) $("slOff").addEventListener("change", () => { e.off = Math.max(-720, Math.min(720, Math.round(+$("slOff").value || 0))); renderSlotsAll(); saveSchedSoon(); });
+  $("slRun").addEventListener("click", () => runPlan(plans.indexOf(P[selSet])));
+  $("slDel").addEventListener("click", deleteSlot);
+  $("slCopy").addEventListener("click", () => cfg && editSet(() => setModel({ freqs: cfg.freqs || [], ants: cfg.ants || [], cw_bands: cfg.cw_bands || "", iq_rate: +cfg.iq_rate || 96000, lf630: cfg.lf630 || "", lf2200: cfg.lf2200 || "" }), true));
+  if ($("slDup")) $("slDup").addEventListener("click", () => editSet(() => setModel(P[1 - selSet]), true));
+  $("slClear").addEventListener("click", () => editSet(M => { M.bands = {}; M.extra = []; return M; }, true));
+  $("slIq").addEventListener("change", () => editSet(M => { M.iq_rate = +$("slIq").value; return M; }));
+}
+
+/// Changes the set being edited through its matrix model; refuses what the radio can't run.
+function editSet(fn, replace) {
+  const e = sched[selSlot], name = selSet ? e.plan2 : e.plan, k = plans.findIndex(p => p.name === name);
+  if (k < 0) return;
+  const M = setModel(plans[k]), out = fn(M) || M;
+  if (replace) out.iq_rate = out.iq_rate || plans[k].iq_rate;
+  const p = modelPlan(name, out);
+  const ck = planCheck(p);
+  if (!ck.ok) { toast(`No room: ${ck.why}`); return; }
+  if (!p.freqs.length && !cwTokens(p).length && !replace) { toast("A set needs at least one band"); }
+  plans[k] = p;
+  renderSlotsAll(); saveSchedSoon();
+}
+function toggleCell(M, b, a) {
+  let x = M.bands[b];
+  if (x && x.ants.includes(a)) { x.ants = x.ants.filter(y => y !== a); if (!x.ants.length) delete M.bands[b]; return M; }
+  if (!x) { // a new band: the modes it has in Settings, else WSPR
+    x = M.bands[b] = { ants: [], m: {}, lf: isLf(b) ? lfParse(cfg && cfg[LF_KEYS[b + "m"]]) : null };
+    const row = bandRow(b), have = (cfg && cfg.freqs || []).filter(f => bandKeyOf(f) === b);
+    if (!isLf(b)) { for (const f of have) x.m[modeOfFreq(f)] = true; if (!have.length) x.m.WSPR = true; }
+    if (b === "60" && row) M.w60 = M.w60 || row[1];
+  }
+  x.ants.push(a);
+  return M;
+}
+function toggleMode(M, b, m) {
+  const x = M.bands[b]; if (!x) return M;
+  if (m === "CW") x.m.CW = !x.m.CW;
+  else if (isLf(b)) x.lf[m] = x.lf[m] ? 0 : (m === "w" ? true : m === "fw" ? 120 : 60);
+  else x.m[m] = !x.m[m];
+  if (!bandHasModes(x)) delete M.bands[b];
+  return M;
+}
+function setSwap(m) {
+  const e = sched[selSlot];
+  if (m && !e.plan2) {
+    let n = set2Name(e.plan);
+    if (!plans.some(p => p.name === n)) {
+      if (plans.length >= MAX_PLAN_SLOTS) { toast(`${MAX_PLAN_SLOTS} band sets at most`); return; }
+      const p1 = plans.find(p => p.name === e.plan);
+      plans.push({ ...p1, name: n, freqs: p1.freqs.slice(), ants: p1.ants.slice() });
+    }
+    e.plan2 = n;
+  }
+  e.swap = m;
+  if (!m) selSet = 0; else if (!e.swapSeen) { selSet = 1; e.swapSeen = true; }
+  renderSlotsAll(); saveSched();
+}
+function renameSlot(name) {
+  const e = sched[selSlot], old = e.plan;
+  if (name === old) return;
+  if (!PLAN_NAME_RE.test(name) || /\|/.test(name)) { toast("A name: letters, digits, spaces and - _ . ' / (23 at most)"); renderSlotEd(); return; }
+  if (plans.some(p => p.name === name)) { toast(`There is already a band set called ${name}`); renderSlotEd(); return; }
+  const extra = {}, ren = (a, b) => { const p = plans.find(x => x.name === a); if (p) p.name = b; sched.forEach(x => { if (x.plan === a) x.plan = b; if (x.plan2 === a) x.plan2 = b; }); if (cfg && cfg.sched_plan === a) extra.sched_plan = b; };
+  ren(old, name);
+  if (e.plan2 === set2Name(old) && !plans.some(p => p.name === set2Name(name))) ren(e.plan2, set2Name(name));
+  renderSlotsAll(); saveSched(extra);
+}
+function addSlot(fromPlan) {
+  if (plans.length >= MAX_PLAN_SLOTS && !fromPlan) { toast(`${MAX_PLAN_SLOTS} band sets at most`); return; }
+  if (sched.length >= 12) { toast("12 time slots at most"); return; }
+  let name = typeof fromPlan === "string" ? fromPlan : "";
+  if (!name) {
+    for (let k = 1; ; ++k) { name = `Slot ${k}`; if (!plans.some(p => p.name === name)) break; }
+    const base = cfg ? { freqs: (cfg.freqs || []).slice(), ants: (cfg.ants || []).slice(), cw_bands: cfg.cw_bands || "", iq_rate: +cfg.iq_rate || 96000, lf630: cfg.lf630 || "", lf2200: cfg.lf2200 || "" } : { freqs: [], ants: [], cw_bands: "", iq_rate: 96000 };
+    plans.push({ name, ...base });
+  }
+  const used = new Set(sched.map(slotMinute));
+  let h = 12; while (used.has(h * 60) && h < 23) ++h;
+  sched.push({ kind: "utc", time: String(h).padStart(2, "0") + ":00", off: 0, plan: name, plan2: "", swap: 0 });
+  selSlot = sched.length - 1; selSet = 0;
+  renderSlotsAll(); saveSched();
+  toast(typeof fromPlan === "string" ? `${name} is now a time slot at ${sched[selSlot].time} UTC` : `New time slot at ${sched[selSlot].time} UTC, starting from the bands running now`);
+}
+function deleteSlot() {
+  const e = sched[selSlot];
+  const others = sched.filter((x, i) => i !== selSlot);
+  const gone = [e.plan, e.plan2].filter(n => n && !others.some(x => x.plan === n || x.plan2 === n));
+  if (!confirm(`Delete time slot "${e.plan}"?` + (gone.length ? `\n\nIts band set${gone.length > 1 ? "s" : ""} (${gone.join(", ")}) go${gone.length > 1 ? "" : "es"} too.` : ""))) return;
+  sched.splice(selSlot, 1);
+  plans = plans.filter(p => !gone.includes(p.name));
+  if (!schedText() && cfg && cfg.sched_on) { cfg.sched_on = false; toast("No time slots left, so the schedule is off"); }
+  selSlot = 0; selSet = 0;
+  renderSchedAll(); saveSched();
+}
+/// Band sets kept from older versions (or a set 2 after "No swap") that no time slot uses.
+function renderLoose() {
+  const used = new Set(sched.flatMap(e => [e.plan, e.swap ? e.plan2 : ""]));
+  const loose = plans.map((p, i) => ({ p, i })).filter(x => !used.has(x.p.name));
+  $("looseCard").classList.toggle("hidden", !loose.length);
+  $("looseList").innerHTML = loose.map(({ p, i }) => `<div class="plan" style="border-left-color:${PLAN_COLORS[i % 8]}"><div class="ptop"><b>${esc(p.name)}</b>
+    <span class="pbtn"><button type="button" class="small" data-lslot="${i}"${!canControl ? " disabled" : ""}>Add as time slot</button><button type="button" class="small" data-lrun="${i}"${!canControl ? " disabled" : ""}>Run now</button><button type="button" class="small danger" data-ldel="${i}"${!canControl ? " disabled" : ""}>Delete</button></span></div>
+    <div class="psum">${planSummaryHtml(p)}</div></div>`).join("");
+  $("looseList").querySelectorAll("[data-lslot]").forEach(b => b.addEventListener("click", () => addSlot(plans[+b.dataset.lslot].name)));
+  $("looseList").querySelectorAll("[data-lrun]").forEach(b => b.addEventListener("click", () => runPlan(+b.dataset.lrun)));
+  $("looseList").querySelectorAll("[data-ldel]").forEach(b => b.addEventListener("click", () => {
+    const p = plans[+b.dataset.ldel];
+    if (!confirm(`Delete band set "${p.name}"?`)) return;
+    plans.splice(+b.dataset.ldel, 1); sched.forEach(e => { if (e.plan2 === p.name) e.plan2 = ""; });
+    renderSchedAll(); saveSched();
+  }));
+}
+
+/// The antenna comparison from side-by-side and moving bands (last hour of WSPR decodes).
+async function renderCompare(force) {
+  const now = Date.now();
+  if (force || now - cmpAt > 30000) {
+    cmpAt = now;
+    try { cmpData = await (await fetch("/api/compare")).json(); } catch (e) { cmpData = null; }
+  }
+  const c = (cmpData && cmpData.compare) || [];
+  $("cmpCard").classList.toggle("hidden", !c.length && !(cmpData && cmpData.merged));
+  $("cmpBody").innerHTML = c.length ? `<table class="res"><thead><tr><th>Band</th><th>Antennas</th><th>Stations</th><th>Heard on both</th><th>Only on one</th><th>SNR on both</th><th>Same slot</th></tr></thead><tbody>` +
+    c.map(x => `<tr><td>${esc(x.band)} m</td><td>${esc(x.a)} / ${esc(x.b)}</td><td>${x.stations_a} / ${x.stations_b}</td><td>${x.both}</td><td>${x.only_a} / ${x.only_b}</td>
+      <td>${x.both ? `${x.diff > 0 ? esc(x.a) + " +" + x.diff : x.diff < 0 ? esc(x.b) + " +" + (-x.diff) : "even"} dB` : "–"}</td><td>${x.same_slot ? `${x.same_slot} spots, ${x.same_diff > 0 ? esc(x.a) + " +" + x.same_diff : x.same_diff < 0 ? esc(x.b) + " +" + (-x.same_diff) : "even"} dB` : "–"}</td></tr>`).join("") + `</tbody></table>`
+    : `<p class="sub">No band has run on two antennas in the last hour.</p>`;
+  $("cmpMerged").textContent = cmpData && cmpData.merged ? `${cmpData.merged} duplicate WSPR spot${cmpData.merged === 1 ? "" : "s"} merged (the better copy went to WSPRnet).` : "";
+}
 async function runPlan(i) {
   const p = plans[i], on = !!(cfg && cfg.sched_on);
-  let q = `Run plan "${p.name}" now?\n\nOctoSkim re-opens its slices on this plan's bands, so decoding pauses for a few seconds.`;
+  if (!p) return;
+  let q = `Run band set "${p.name}" now?\n\nOctoSkim re-opens its slices on these bands, so decoding pauses for a few seconds.`;
   if (on) q += `\n\nThe schedule will be turned off, or it would switch back at the next even minute. Turn it on again when you want it.`;
   if (dirty) q += `\n\nUnsaved changes on the Settings page will be dropped.`;
   if (!confirm(q)) return;
   const r = await post("/api/plan/run", new URLSearchParams({ name: p.name, sched_off: on ? 1 : 0 }).toString());
-  if (!r.ok) { toast(r.error || "Could not start the plan"); return; }
+  if (!r.ok) { toast(r.error || "Could not start the band set"); return; }
   clearDirty(); await loadConfig();
-  toast(state && state.want_run ? `Plan ${p.name} is starting` : `Plan ${p.name} set: press Start to skim`);
+  toast(state && state.want_run ? `${p.name} is starting` : `${p.name} set: press Start to skim`);
   pollState();
 }
 
-function renderSched() {
-  const opts = sel => plans.map(p => `<option ${p.name === sel ? "selected" : ""}>${esc(p.name)}</option>`).join("");
-  const sc = schedSun || {};
-  const whenTxt = e => {
-    if (e.kind === "utc") { const m = /^(\d\d):(\d\d)$/.exec(e.time); if (!m) return ""; const d = new Date(); d.setUTCHours(+m[1], +m[2], 0, 0); return `${hmLocal(d / 1000)} your time`; }
-    const base = e.kind === "sunrise" ? sc.sunrise : sc.sunset; return base ? `today ${hmLocal(base + e.off * 60)} your time` : "";
-  };
-  $("schedTable").querySelector("tbody").innerHTML = sched.length ? sched.map((e, i) => `<tr data-i="${i}">
-    <td style="width:128px"><select data-k="kind"><option value="utc" ${e.kind === "utc" ? "selected" : ""}>At UTC</option><option value="sunrise" ${e.kind === "sunrise" ? "selected" : ""}>Sunrise</option><option value="sunset" ${e.kind === "sunset" ? "selected" : ""}>Sunset</option></select></td>
-    <td style="width:190px">${e.kind === "utc" ? `<input data-k="time" value="${esc(e.time || "00:00")}" placeholder="hh:mm" maxlength="5" style="width:72px" title="UTC time, 24-hour (e.g. 23:30)">`
-      : `<input data-k="off" type="number" min="-720" max="720" step="5" value="${e.off}" style="width:72px" title="Minutes after; a minus sign for before (e.g. -60)"> <span class="sub">min</span>`}<div class="when">${whenTxt(e)}</div></td>
-    <td><span class="pdot" style="background:${planColor(e.plan)}"></span><select data-k="plan">${opts(e.plan)}</select></td>
-    <td style="width:40px;text-align:right"><button type="button" class="small danger" data-rm="${i}" title="Remove this change">×</button></td></tr>`).join("")
-    : `<tr><td class="sub">No changes yet.${plans.length ? ' Press "+ Add a change".' : ""}</td></tr>`;
-  $("schedTable").querySelectorAll("tr[data-i]").forEach(tr => {
-    const e = sched[+tr.dataset.i];
-    tr.querySelectorAll("[data-k]").forEach(el => el.addEventListener("change", () => {
-      const k = el.dataset.k;
-      if (k === "time") {
-        const m = /^(\d{1,2}):?(\d{2})$/.exec(el.value.trim());
-        if (!m || +m[1] > 23 || +m[2] > 59) { toast("UTC time as hh:mm, 24-hour (e.g. 06:30)"); el.value = e.time; return; }
-        el.value = m[1].padStart(2, "0") + ":" + m[2];
-      }
-      e[k] = k === "off" ? Math.max(-720, Math.min(720, Math.round(+el.value || 0))) : el.value;
-      if (k === "kind" && e.kind === "utc" && !e.time) e.time = "00:00";
-      renderSchedAll(); saveSchedSoon();
-    }));
-  });
-  $("schedTable").querySelectorAll("[data-rm]").forEach(b => b.addEventListener("click", () => {
-    sched.splice(+b.dataset.rm, 1);
-    if (!schedText() && cfg && cfg.sched_on) { cfg.sched_on = false; toast("No changes left, so the schedule is off"); }
-    renderSchedAll(); saveSched();
-  }));
-  $("schedAdd").disabled = !canControl || !plans.length || sched.length >= 12;
-  if (!canControl) $("schedTable").querySelectorAll("input, select, button").forEach(el => el.disabled = true);
-  const parts = [];
-  if (sched.length >= 12) parts.push("12 changes at most.");
-  if (!sc.sunrise) parts.push("Sunrise and sunset need your grid (Settings > Reporting).");
-  $("schedInfo").textContent = parts.join(" ");
-}
-$("schedAdd").addEventListener("click", () => {
-  if (!plans.length) { toast("Make a plan first"); return; }
-  const used = new Set(sched.map(e => e.plan));
-  sched.push({ kind: "utc", time: "12:00", off: 0, plan: (plans.find(p => !used.has(p.name)) || plans[0]).name });
-  renderSchedAll(); saveSched();
-});
 $("schedToggle").addEventListener("click", async () => {
   if (!cfg) return;
   const on = !cfg.sched_on;
-  if (on && !schedText()) { toast(`Add a change under "When to switch" first`); return; }
+  if (on && !schedText()) { toast(`Add a time slot first`); return; }
   cfg.sched_on = on;
   renderSchedAll();
   if (!(await saveSched())) { cfg.sched_on = !on; renderSchedAll(); return; }
-  toast(on ? "Schedule on: OctoSkim switches plans by itself" : "Schedule off: OctoSkim keeps the bands it has");
+  toast(on ? "Schedule on: OctoSkim follows the time slots by itself" : "Schedule off: OctoSkim keeps the bands it has");
 });
 
 /// The note at the top of Settings > Bands and slices when a plan put the bands there.
@@ -247,128 +566,10 @@ function renderPlanNote() {
   if (!sp || !p || !cfg.manage_slices) { el.classList.add("hidden"); return; }
   const sc = schedSun || {};
   el.innerHTML = cfg.sched_on
-    ? `These bands come from plan <b>${esc(sp)}</b> on the <a href="#sched" data-go="sched">schedule</a>. Changes saved here last until its next switch${sc.next && sc.next !== sp ? ` (${esc(sc.next)} at ${hmLocal(sc.next_t)} your time)` : ""}. To change the plan itself, edit it on the Schedule tab.`
-    : `These are plan <b>${esc(sp)}</b>'s bands${planMatchesCfg(p) ? "" : ", changed since"}. Plans are kept on the <a href="#sched" data-go="sched">Schedule</a> tab.`;
+    ? `These bands come from band set <b>${esc(sp)}</b> on the <a href="#sched" data-go="sched">schedule</a>. Changes saved here last until its next switch or swap${sc.next && sc.next !== sp ? ` (${esc(sc.next)} at ${hmLocal(sc.next_t)} your time)` : ""}. To change the set itself, edit its time slot on the Schedule tab.`
+    : `These are band set <b>${esc(sp)}</b>'s bands${planMatchesCfg(p) ? "" : ", changed since"}. Time slots are kept on the <a href="#sched" data-go="sched">Schedule</a> tab.`;
   el.classList.remove("hidden");
 }
-
-// ----- plan editor (its own band grid: nothing here touches Settings or the radio) -----
-let peLf = {}; // 630 m / 2200 m modes in the editor, kept while a tile is unticked
-function peFreqs() {
-  const f = chipsOn("peGrid").map(c => +c.dataset.f);
-  for (const t of $("peExtra").value.split(/[ ,;]+/)) { const x = parseFloat(t); if (x > 0) f.push(x); }
-  return f;
-}
-function peAnts() {
-  const a = chipsOn("peGrid").map(c => c.closest(".band").querySelector(".bant").value);
-  for (const t of $("peExtra").value.split(/[ ,;]+/)) { const x = parseFloat(t); if (x > 0) a.push((cfg && cfg.antenna) || "ANT1"); }
-  return a;
-}
-function renderPeGrid(selected, ants) {
-  const def = (cfg && cfg.antenna) || "ANT1";
-  $("peGrid").innerHTML = BANDS.map(([n, ...fs]) => {
-    let ant = def, any = false;
-    const chips = fs.map((f, k) => {
-      if (!f) return "";
-      const i = selected.findIndex(x => Math.abs(x - f) < 0.0002);
-      if (i >= 0) { any = true; if (ants && ants[i]) ant = ants[i]; }
-      if (LF_KEYS[n] && k === 0) return lfChips(f, i >= 0, peLf[n]);
-      return `<label class="mchip ${i >= 0 ? "on" : ""}" data-f="${f}" title="${MODES[k]} on ${f} MHz"><input type="checkbox" ${i >= 0 ? "checked" : ""} tabindex="-1">${MODES[k]}</label>`;
-    }).join("");
-    return `<div class="band ${any ? "on" : ""}${LF_KEYS[n] ? " lf" : ""}" data-band="${n}"><b>${n}</b><span class="mchips">${chips}</span>
-      <select class="bant" title="Antenna for ${n}">${antOptions(ant)}</select></div>`;
-  }).join("");
-  $("peGrid").querySelectorAll(".mchip input").forEach(inp => inp.addEventListener("change", () => {
-    const c = inp.closest(".mchip");
-    if (inp.checked) {
-      const pl = iqPlan(peFreqs(), peAnts(), peCw);
-      if (pl.slices.length > MAX_SLICES || pl.pans > MAX_PANS) { inp.checked = false; toast(`No room: the ${radioName()} has ${MAX_PANS} panadapters (one per slice, one per IQ stream)`); return; }
-    }
-    c.classList.toggle("on", inp.checked);
-    const tile = c.closest(".band"); tile.classList.toggle("on", !!tile.querySelector(".mchip.on"));
-    if (c.dataset.lf) peLfRemember();
-    peUpdate();
-  }));
-  $("peGrid").querySelectorAll(".bant").forEach(sl => sl.addEventListener("change", peUpdate));
-  $("peGrid").querySelectorAll("select.lfper").forEach(sl => sl.addEventListener("change", peLfRemember));
-  const extra = selected.filter(x => !BANDS.some(([, ...fs]) => fs.some(f => f && Math.abs(x - f) < 0.0002)));
-  $("peExtra").value = extra.map(x => x.toFixed(6)).join(", ");
-}
-function renderPeCw() {
-  $("peCw").innerHTML = CW_BANDS.map(b => {
-    const on = peCw.includes(b), off = !on && peCw.length >= CW_MAX;
-    return `<label class="band${on ? " on" : ""}${off ? " off" : ""}" data-cw="${b}"><input type="checkbox"${on ? " checked" : ""}${off ? " disabled" : ""}> ${b}m</label>`;
-  }).join("");
-  $("peCw").querySelectorAll("input").forEach(inp => inp.addEventListener("change", () => {
-    const b = inp.closest("[data-cw]").dataset.cw;
-    peCw = peCw.filter(x => x !== b);
-    if (inp.checked && peCw.length < CW_MAX) peCw.push(b);
-    peCw.sort((x, y) => +y - +x);
-    renderPeCw(); peUpdate();
-  }));
-}
-function peUpdate() {
-  const fs = peFreqs(), ants = peAnts(), pl = iqPlan(fs, ants, peCw);
-  const by = {}; pl.slices.forEach(f => { const m = modeOfFreq(f); by[m] = (by[m] || 0) + 1; });
-  const mix = MODES.filter(m => by[m]).map(m => `${by[m]} ${m}`).join(", ");
-  let t = `${pl.slices.length} slice${pl.slices.length === 1 ? "" : "s"}${mix ? ` (${mix})` : ""}`;
-  if (pl.iq.length) t += ` + ${pl.iq.length} IQ stream${pl.iq.length === 1 ? "" : "s"} (${pl.iq.map(p => `${p.band} m ${[...p.modes, ...(p.cw ? ["CW"] : [])].join("+")}`).join(", ")})`;
-  t += ` = ${pl.pans} of ${MAX_PANS} panadapters`;
-  const used = [...new Set([...pl.sliceAnts.slice(0, MAX_SLICES), ...pl.iq.map(p => p.ant)].filter(Boolean))], scus = (cfg && cfg.scus) || 2;
-  if (used.length) t += ` · Antennas: ${used.join(", ")}`;
-  const bad = pl.slices.length > MAX_SLICES || pl.pans > MAX_PANS || used.length > scus;
-  if (used.length > scus) t += ` (the radio listens on ${scus} at once)`;
-  $("peCount").textContent = t; $("peCount").style.color = bad ? "var(--bad)" : "";
-  document.querySelectorAll("#peGrid .band").forEach(tile => {
-    const key = tile.querySelector("b").textContent.replace(/m$/, "");
-    const p = pl.iq.find(x => x.band === key && x.modes.length);
-    let tag = tile.querySelector(".iqtag");
-    if (p && !tag) { tag = document.createElement("span"); tag.className = "iqtag"; tile.insertBefore(tag, tile.querySelector(".bant")); }
-    if (tag) { tag.textContent = p ? "IQ" : ""; tag.style.display = p ? "" : "none"; }
-  });
-  $("peMsg").textContent = "";
-  return { pl, bad, fs, ants };
-}
-function peLfRemember() { for (const n in LF_KEYS) if (document.querySelector(`#peGrid .band[data-band="${n}"] .mchip.on`)) peLf[n] = lfParse(lfToken(n, "peGrid")); }
-function peFill(p) { peLf = {}; for (const n in LF_KEYS) peLf[n] = planLf(p, n); peCw = cwOf(p); renderPeGrid(p.freqs, p.ants); renderPeCw(); $("peIq").value = String(p.iq_rate || 96000); peUpdate(); }
-function openPlanEd(i) {
-  peIdx = i;
-  const p = i >= 0 ? plans[i] : { name: "", freqs: [], ants: [], cw_bands: "", iq_rate: +(cfg && cfg.iq_rate) || 96000 };
-  $("peTitle").textContent = i >= 0 ? `Edit plan ${p.name}` : "New plan";
-  $("peName").value = p.name;
-  peFill(p);
-  $("planEd").classList.remove("hidden");
-  $("peName").focus();
-}
-const closePlanEd = () => $("planEd").classList.add("hidden");
-$("planNew").addEventListener("click", () => { if (plans.length >= 8) { toast("8 plans at most"); return; } openPlanEd(-1); });
-$("peCancel").addEventListener("click", closePlanEd);
-$("planEd").addEventListener("keydown", e => { if (e.key === "Escape") closePlanEd(); });
-$("peCopy").addEventListener("click", () => cfg && peFill({ freqs: cfg.freqs || [], ants: cfg.ants || [], cw_bands: cfg.cw_bands || "", iq_rate: cfg.iq_rate, lf630: cfg.lf630 || "", lf2200: cfg.lf2200 || "" }));
-$("peClear").addEventListener("click", () => peFill({ freqs: [], ants: [], cw_bands: "", iq_rate: +$("peIq").value }));
-$("peExtra").addEventListener("input", peUpdate);
-$("peSave").addEventListener("click", async () => {
-  const name = $("peName").value.trim(), { bad, fs, ants } = peUpdate();
-  const msg = t => { $("peMsg").textContent = t; $("peMsg").style.color = "var(--bad)"; };
-  if (!PLAN_NAME_RE.test(name)) return msg("Give the plan a name: letters, digits, spaces and - _ . ' / (23 at most).");
-  if (plans.some((p, k) => p.name === name && k !== peIdx)) return msg(`There is already a plan called ${name}.`);
-  if (!fs.length && !peCw.length) return msg("Tick at least one band.");
-  if (fs.length > 16) return msg("16 modes at most.");
-  if (bad) return msg("Too much for the radio: see the line above.");
-  const lfOf = n => { const on = document.querySelector(`#peGrid .band[data-band="${n}"] .mchip.on`); const l = on ? lfParse(lfToken(n, "peGrid")) : peLf[n]; return lfText(l); };
-  const p = { name, freqs: fs, ants: ants.slice(0, fs.length), cw_bands: peCw.join(","), iq_rate: +$("peIq").value || 96000, lf630: lfOf("630m"), lf2200: lfOf("2200m") };
-  const extra = {};
-  if (peIdx >= 0) {
-    const old = plans[peIdx].name;
-    if (old !== name) { sched.forEach(e => { if (e.plan === old) e.plan = name; }); if (cfg && cfg.sched_plan === old) extra.sched_plan = name; }
-    plans[peIdx] = p;
-  } else plans.push(p);
-  if (!(await saveSched(extra))) return;
-  closePlanEd(); renderSchedAll();
-  const running = cfg && cfg.sched_plan === name && !planMatchesCfg(p);
-  toast(running ? `Plan ${name} saved. It's the plan in use: "Run now" puts the changes on the radio.` : `Plan ${name} saved`);
-});
-
 
 document.querySelectorAll('input[name="usemode"]').forEach(r => r.addEventListener("change", showMode));
 $("keepBox").addEventListener("change", showMode);
@@ -397,6 +598,9 @@ function showSec(sec) {
   document.querySelectorAll("#form fieldset[data-sec]").forEach(f => f.classList.toggle("hidden", f.dataset.sec !== sec));
   document.querySelectorAll("#setNav [data-sec]").forEach(b => b.classList.toggle("on", b.dataset.sec === sec));
   if (sec === "ag") pollAgLive();
+  // A new section starts at its top: one left scrolled half-way down a long section hid its first settings under the header
+  const f = document.querySelector(`#form fieldset[data-sec="${sec}"]`), hdr = document.getElementById("topbar");
+  if (f && f.getBoundingClientRect().top < (hdr ? hdr.getBoundingClientRect().bottom : 0)) window.scrollTo(0, Math.max(0, window.scrollY + f.getBoundingClientRect().top - (hdr ? hdr.offsetHeight : 0) - 12));
 }
 document.querySelectorAll("#setNav [data-sec]").forEach(b => b.addEventListener("click", () => {
   showSec(b.dataset.sec);
@@ -406,7 +610,9 @@ showSec(setSec);
 
 // CW skimmer bands: tick up to 4. The hidden #cw_bands keeps the "20,17,15,10" text the settings file uses.
 const CW_BANDS = ["2200", "630", "160", "80", "40", "30", "20", "17", "15", "12", "10", "6"], CW_MAX = 4;
-function cwPicked() { return $("cw_bands").value.split(",").map(x => x.trim().replace(/m$/i, "")).filter(x => CW_BANDS.includes(x)); }
+// A token may name the band's antenna ("20/ANT2", from a time slot's matrix, 0.37.0): kept as it is.
+function cwTokensRaw() { return $("cw_bands").value.split(",").map(x => x.trim()).filter(Boolean); }
+function cwPicked() { return [...new Set(cwTokensRaw().map(x => x.split("/")[0].replace(/m$/i, "")).filter(x => CW_BANDS.includes(x)))]; }
 // Amber note when IQ streams and WSPR slices are both on: measured on VE6KDX's 6700 (13-Dec), 8 slices + 4 IQ streams at
 // 96 kHz lost ~15% of the audio in 85 ms blocks and WSPR fell from 25-30 decodes a slot to about 2; 8 slices + 1 IQ
 // stream kept 99%.
@@ -434,9 +640,10 @@ function renderCwGrid() {
   cwLoadWarn();
   $("cwGrid").querySelectorAll("input").forEach(inp => inp.addEventListener("change", () => {
     const b = inp.closest("[data-cw]").dataset.cw;
-    let p = cwPicked().filter(x => x !== b);
-    if (inp.checked && p.length < CW_MAX) p.push(b);
-    p.sort((x, y) => +y - +x); // low bands first, like the WSPR grid
+    const key = t => t.split("/")[0].replace(/m$/i, "");
+    let p = cwTokensRaw().filter(t => CW_BANDS.includes(key(t)) && key(t) !== b);
+    if (inp.checked && new Set(p.map(key)).size < CW_MAX) p.push(b);
+    p.sort((x, y) => +key(y) - +key(x)); // low bands first, like the WSPR grid
     $("cw_bands").value = p.join(",");
     renderCwGrid(); markDirty();
     if ($("bandGrid").children.length) updateBandCount();

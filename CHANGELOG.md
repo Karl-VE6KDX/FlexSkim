@@ -4,6 +4,20 @@ The version is set once, in `CMakeLists.txt` (`project(octoskim VERSION x.y.z ..
 web page header, in WSPRnet's User-Agent (`OctoSkim-x.y.z`; the spot list's Version column gets `OctoSkim` + the middle number, e.g. `OctoSkim32`) and in the .deb package name. `octoskim --version` prints it.
 Bump the last number for fixes and the middle one for new features.
 
+## 0.37.0 (2026-12-23): antennas by time
+
+The Schedule page is now **antennas by time** (VE6KDX's design).
+- **Time slots** replace "plans" and "when to switch". Each slot starts at a UTC time or at sunrise or sunset, and has an **antenna matrix**: one row per antenna (ANT1, ANT2, RX_A, RX_B on a 6700), one column per band, tick where each band listens. Modes per band sit under the matrix (WSPR, FT8, FT4, CW; WSPR, FST4W, FST4, CW on 630 and 2200 m).
+- **Two band sets that take turns**: give a slot a swap time (4, 6, 8 or 10 min) and Set 1 and Set 2 alternate for as long as the slot lasts, so more bands get skimmed than the radio has receivers. Set 1 is teal, Set 2 amber, everywhere on the page. Each band shows automatically whether it STAYS, is in SET 1 ONLY or SET 2 ONLY, runs SIDE BY SIDE or MOVES ANT.
+- **Turns retune in place**: a fraction of a second after the even minute, before any WSPR transmission starts, OctoSkim retunes only the receivers that change (frequency, antenna, panadapter centre and IQ stream width) without closing anything. Bands in both sets are not touched, and the changed bands still get their whole slot. A WSPR decode of the slot that just ended carries on with its own copy of the audio. If the two sets need different numbers of slices or IQ streams, a turn sets the radio up again instead (the page warns about this).
+- **Side by side**: tick a band on two antennas and it gets a receiver on each SCU. WSPRnet gets one spot per station: the better copy (spots are held 30 s to compare). The new **Antenna comparison** card shows, per band, stations heard on each antenna, on both and on only one, and the average dB difference, also within the same slot.
+- **The radio's limits are checked as you tick**: receivers (slices plus IQ streams, less any slices you keep) and antennas per SCU, including your SmartSDR slices and the 2 m APRS slice. A tick that won't fit is refused.
+- CW bands can name their antenna (`cw_bands=20/ANT2,630/RX_B`); a band can be in the list twice, once per antenna.
+- Up to 16 band sets (was 8). Old plans carry over: those in the schedule become one-set time slots, the rest are listed under "Band sets not on a time slot".
+- The header pill shows the slot and set ("Night: Set 2 → Set 1 04:30").
+- **Easier to see and click** (VE6KDX): tick boxes and round choices are drawn in OctoSkim's own style, larger (22 px) with a clear blue tick, instead of the browser's small white ones; "How OctoSkim uses the radio" is three cards like the setup page; buttons, drop-downs, text boxes and the band mode chips are taller.
+- Fix: IQ stream band names were cut to 3 characters inside the engine ("220" for 2200 m).
+
 ## 0.36.0 (2026-12-23): CW skimming on 630 m and 2200 m
 
 - New: tick 630m or 2200m under Settings > CW skimmer to copy CW on the LF bands too (VE6KDX's request). Each band gets a narrow 24 kHz IQ stream that covers the whole band (472-479 kHz, 135.7-137.8 kHz) on the panadapter of the band's WSPR slice, so it costs no extra receiver and listens on the same antenna (often an RX-only loop). WSPR, FST4W and FST4 on those slices carry on unchanged. Spots go to the CW page, the panadapter, PSKReporter and the telnet port like the other CW bands. It counts as one of the 4 IQ streams.

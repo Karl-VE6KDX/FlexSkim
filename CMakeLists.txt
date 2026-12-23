@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(octoskim VERSION 0.36.0 LANGUAGES C)
+project(octoskim VERSION 0.37.0 LANGUAGES C)
 if(WIN32)
     enable_language(RC)
 endif()
@@ -31,6 +31,7 @@ add_library(octoskim_core STATIC
     src/slot_timer.c
     src/resample.c
     src/wsprnet.c
+    src/compare.c
     src/config.c
     src/json.c
     src/state.c
