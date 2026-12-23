@@ -13,6 +13,7 @@ function modeOfFreq(f) {
   for (const b of BANDS) { if (Math.abs(f - b[2]) < 0.0002) return "FT8"; if (b[3] && Math.abs(f - b[3]) < 0.0002) return "FT4"; }
   return "WSPR";
 }
+let lastNoteKey = "";
 let MAX_SLICES = 8;
 let canControl = true, isLocal = true; // false on other devices in view-only mode (see checkControl)
 const radioName = () => (cfg && cfg.radio_model) || "radio";
@@ -193,6 +194,8 @@ function renderHeader() {
       `Next time slot: ${sc.next ? sc.next + " at " + hmLocal(sc.next_t) + " your time, " + hmUtc(sc.next_t) + " UTC" : "none"}. Click for the Schedule.`;
   }
   schedSun = sc;
+  const noteKey = sc ? `${sc.on}/${sc.swap_next}/${sc.next_t}` : "";
+  if (cfg && noteKey !== lastNoteKey) { lastNoteKey = noteKey; renderPlanNote(); } // the next turn's time in Bands and slices
   // The schedule switched plans: show the new bands in Settings (unless something there is being edited).
   if (cfg && sc && sc.plan !== (cfg.sched_plan || "") && !dirty && !cfgLoading && !schedSaveTimer) { cfgLoading = true; loadConfig().finally(() => { cfgLoading = false; }); }
   // Sun times or the plan in use changed (or arrived after the page loaded): redraw the whole Schedule page, unless

@@ -1,26 +1,33 @@
 // ---------- settings ----------
-// One slice per frequency: on 630/2200 m the WSPR, FST4W and FST4 chips share the WSPR dial (0.26.0).
-// all = also the chips of switched-off modules (kept in the settings file; the server leaves them out of the run).
-function chipsOn(grid, all) {
-  const seen = new Set();
-  return [...$(grid).querySelectorAll(".mchip.on")].filter(c => (all || !c.classList.contains("modoff")) && !seen.has(c.dataset.f) && seen.add(c.dataset.f));
+// Settings > Bands and slices is the same antenna x band matrix as a time slot on the Schedule page (0.37.0): bandsM is
+// its model (setModel in schedule.js). Frequencies off the band chips stay in "Other dial frequencies".
+// all = also the modes of switched-off modules (kept in the settings file; the server leaves them out of the run).
+let bandsM = null;
+/// Is a frequency's mode in a module that is on? 630/2200 m: WSPR or one of FST4W/FST4 on the same dial.
+function freqModOn(f) {
+  const b = bandKeyOf(f), x = b && bandsM && bandsM.bands[b];
+  if (x && x.lf) return (x.lf.w && modOn("wspr")) || ((x.lf.fw || x.lf.f) && modOn("fst4"));
+  return modOn(modeOfFreq(f) === "WSPR" ? "wspr" : "ft8");
+}
+function bandsPlan() { return bandsM ? modelPlan("", bandsM) : { freqs: [], ants: [], cw_bands: "" }; }
+function extraFreqs() { return $("extra").value.split(/[ ,;]+/).map(parseFloat).filter(x => x > 0); }
+function freqsFromForm(all) {
+  const p = bandsPlan();
+  return p.freqs.filter(f => all || freqModOn(f)).concat(extraFreqs());
 }
 function antsFromForm(all) {
-  const a = chipsOn("bandGrid", all).map(c => c.closest(".band").querySelector(".bant").value);
-  for (const t of $("extra").value.split(/[ ,;]+/)) { const x = parseFloat(t); if (x > 0) a.push($("antenna").value); }
-  return a;
+  const p = bandsPlan();
+  return p.ants.filter((a, i) => all || freqModOn(p.freqs[i])).concat(extraFreqs().map(() => $("antenna").value));
+}
+/// What the radio will run from the form, worked out as the engine does (rxPlan in schedule.js).
+function formPlan() {
+  return rxPlan({ freqs: freqsFromForm(), ants: antsFromForm(), cw_bands: modOn("cw") ? $("cw_bands").value : "" });
 }
 function antCheck() {
-  const pl = iqPlan(freqsFromForm(), antsFromForm());
+  const pl = formPlan();
   const aprsAnt = $("aprs") && $("aprs").checked ? [$("aprs_ant").value || "XVTR"] : [];
-  const used = [...new Set([...pl.sliceAnts.slice(0, MAX_SLICES), ...pl.iq.map(p => p.ant), ...aprsAnt].filter(Boolean))];
-  const scus = (cfg && cfg.scus) || 2;
-  return { used, scus, ok: used.length <= scus };
-}
-function freqsFromForm(all) {
-  const f = chipsOn("bandGrid", all).map(c => +c.dataset.f);
-  for (const t of $("extra").value.split(/[ ,;]+/)) { const x = parseFloat(t); if (x > 0) f.push(x); }
-  return f;
+  const used = [...new Set([...pl.ants, ...aprsAnt].filter(Boolean))], s = scuOf(used);
+  return { used, scus: s.scus, ok: s.ok };
 }
 
 function renderAmp(sel) {
@@ -33,69 +40,61 @@ function renderAmp(sel) {
   el.innerHTML = opts;
   el.value = sel > 0 ? (hit !== undefined ? hit : +sel).toFixed(6) : "0";
 }
-// Which ticked frequencies OctoSkim takes from an IQ stream and which get a slice (same rule as plan_iq_bands in
-// main.c): a CW band takes every mode ticked on it; another band with 2+ modes ticked gets its own stream while
-// fewer than 4 streams are used; the rest are slices. Each slice and each stream needs a panadapter (the radio has as
-// many as slices: 2, 4 or 8), except a CW-only stream on a band that also has a slice, which shares that slice's.
 let IQ_MAX = 4, MAX_PANS = 8;
 const IQ_BANDS = ["160", "80", "60", "40", "30", "20", "17", "15", "12", "10", "6"]; // CW bands + 60 m (digital only, 0.28.0)
 function bandKeyOf(f) {
   for (const b of BANDS) if (b.slice(1).some(x => x && Math.abs(x - f) < 0.0002)) return b[0].replace(/m$/, "");
   return bandOf(f) === "60m" ? "60" : null; // 60m WSPR may be on either dial (5.2872 / 5.3647)
 }
-function iqPlan(freqs, ants, cwList) {
-  const auto = $("iq_auto") ? $("iq_auto").checked : true;
-  const iq = (cwList || cwPicked()).map(b => ({ band: b, cw: true, modes: [], ant: ($("antenna") && $("antenna").value) || "ANT1", antSet: false }));
-  const slices = [], sliceAnts = [];
-  freqs.forEach((f, i) => {
-    const b = auto ? bandKeyOf(f) : null;
-    let p = b ? iq.find(x => x.band === b) : null;
-    const same = b ? freqs.filter(x => bandKeyOf(x) === b).length : 0;
-    if (b && !p && same >= 2 && IQ_BANDS.includes(b) && iq.length < IQ_MAX) { p = { band: b, cw: false, modes: [], ant: ants[i], antSet: true }; iq.push(p); }
-    if (!p || !IQ_BANDS.includes(b)) { slices.push(f); sliceAnts.push(ants[i]); return; }
-    if (!p.antSet) { p.ant = ants[i]; p.antSet = true; }
-    p.modes.push(modeOfFreq(f));
-  });
-  const shared = iq.filter(p => p.cw && !p.modes.length && slices.some(f => bandOf(f) === p.band + "m")).length;
-  return { iq, slices, sliceAnts, pans: slices.length + iq.length - shared };
-}
+/// While the schedule is on, it picks the bands: this page then shows the band set running now and edits nothing.
+const schedDrives = () => !!(cfg && cfg.sched_on && cfg.manage_slices && cfg.sched && modOn("sched"));
 function updateBandCount() {
+  if (!bandsM) return;
   renderAmp();
-  const fs = freqsFromForm(), pl = iqPlan(fs, antsFromForm());
-  // 630/2200 m slices can also run FST4W/FST4: name them by band ("630m WSPR+FST4W"), not as plain WSPR slices
+  const pl = formPlan(), ro = schedDrives() || canControl === false;
+  // the matrix, with an IQ or SIDE BY SIDE tag over each band
+  const ck = planCheck(bandsPlan());
+  const head = b => {
+    const x = bandsM.bands[b], q = pl.iq.find(y => y.band === b && y.modes.length);
+    if (x && x.ants.length > 1) return ["SIDE BY SIDE", "#c9a6ff"];
+    return q ? ["IQ STREAM", "var(--accent)"] : ["", ""];
+  };
+  $("bandGrid").innerHTML = mxHtml(bandsM, { ck, set: 0, dis: ro ? " disabled" : "", head, modeSub: ro ? "running now" : "" }) +
+    `<div class="hint" style="margin-top:8px">${ro ? "Shown only: the schedule picks these bands." : "Click a box to skim that band on that antenna, then its modes below."} <b>SIDE BY SIDE</b>: one band on two antennas (WSPRnet gets the better copy). <b>IQ STREAM</b>: the band's modes come from one IQ stream instead of a slice each.</div>`;
+  if (!ro) mxBind($("bandGrid"), editBands);
+  // the count line: 630/2200 m slices can also run FST4W/FST4, so name them by band ("630m WSPR+FST4W")
   const byMode = {}, lfNames = [];
-  pl.slices.forEach(f => {
-    const b = bandOf(f);
-    if (LF_KEYS[b] && document.querySelector(`#bandGrid .band[data-band="${b}"]`)) {
-      const st = lfParse(lfToken(b));
-      lfNames.push(b + " " + [st.w && "WSPR", st.fw && "FST4W", st.f && "FST4"].filter(Boolean).join("+"));
-      return;
-    }
-    const m = modeOfFreq(f); byMode[m] = (byMode[m] || 0) + 1;
+  pl.slices.forEach(sl => {
+    const x = isLf(sl.b) && bandsM.bands[sl.b];
+    if (x && x.lf) { lfNames.push(sl.b + "m " + [x.lf.w && "WSPR", x.lf.fw && "FST4W", x.lf.f && "FST4"].filter(Boolean).join("+")); return; }
+    const m = modeOfFreq(sl.f); byMode[m] = (byMode[m] || 0) + 1;
   });
   const mix = MODES.filter(m => byMode[m]).map(m => `${byMode[m]} ${m}`).concat(lfNames).join(", ");
   const n = pl.slices.length;
   let t = `${n} slice${n === 1 ? "" : "s"}${mix ? ` (${mix})` : ""}`;
-  // name every IQ stream, CW-only ones too: they come from the CW skimmer section (8600M tester, 21-Dec)
+  // name every IQ stream, CW-only ones too (8600M tester, 21-Dec)
   if (pl.iq.length) t += ` + ${pl.iq.length} IQ stream${pl.iq.length === 1 ? "" : "s"} (${pl.iq.map(p => `${p.band} m ${[...p.modes, p.cw ? "CW" : ""].filter(Boolean).join("+")}`).join(", ")})`;
   const kept = keptLetters();
   t += (kept ? ` = ${pl.pans} of the ${MAX_PANS} panadapters left for OctoSkim (${kept.split("").join(", ")} kept for you)` : ` = ${pl.pans} of ${MAX_PANS} panadapters`) + (kept ? "" : cfg && cfg.radio_model ? ` (${cfg.radio_model})` : "");
   const over = n > MAX_SLICES || pl.pans > MAX_PANS;
-  if (over) t += `. Too many: ${kept ? "OctoSkim has" : "the radio has"} ${MAX_PANS} panadapters (one per slice, one per IQ stream); the last bands won't open. Untick a mode here${pl.iq.some(p => p.cw) ? " or a band under CW skimmer" : ""}.`;
-  $("bandCount").textContent = t;
+  if (over) t += `. Too many: ${kept ? "OctoSkim has" : "the radio has"} ${MAX_PANS} panadapters (one per slice, one per IQ stream); the last bands won't open.`;
   const ac = antCheck();
-  if (ac.used.length) $("bandCount").textContent += ` · Antennas: ${ac.used.join(", ")} (${ac.used.length} of ${ac.scus} receiver${ac.scus === 1 ? "" : "s"})`;
-  if (!ac.ok) $("bandCount").textContent += ". Too many antennas: each receiver listens on one antenna.";
+  if (ac.used.length) t += ` · Antennas: ${ac.used.join(", ")} (${ac.used.length} of ${ac.scus} receiver${ac.scus === 1 ? "" : "s"})`;
+  if (!ac.ok) t += ". Too many antennas: each receiver listens on one antenna.";
+  $("bandCount").textContent = t;
   $("bandCount").style.color = over || !ac.ok ? "var(--bad)" : "var(--muted)";
   renderCapBar(kept.length, n, Math.max(0, pl.pans - n), over);
-  // Tag the band tiles that will come from an IQ stream.
-  document.querySelectorAll("#bandGrid .band").forEach(tile => {
-    const key = tile.querySelector("b").textContent.replace(/m$/, "");
-    const p = pl.iq.find(x => x.band === key && x.modes.length);
-    let tag = tile.querySelector(".iqtag");
-    if (p && !tag) { tag = document.createElement("span"); tag.className = "iqtag"; tile.insertBefore(tag, tile.querySelector(".bant")); }
-    if (tag) { tag.textContent = p ? "IQ" : ""; tag.title = p ? `${key} m comes from one IQ stream (no slices): ${p.modes.join(", ")}${p.cw ? ", CW" : ""}` : ""; tag.style.display = p ? "" : "none"; }
-  });
+}
+/// A click in the Bands and slices matrix: refuses what the radio can't run, like the Schedule page.
+function editBands(fn) {
+  if (schedDrives()) return;
+  const M = setModel(bandsPlan()), out = fn(M) || M;
+  out.extra = [];
+  const p = modelPlan("", out), ck = planCheck({ ...p, freqs: p.freqs.concat(extraFreqs()), ants: p.ants.concat(extraFreqs().map(() => $("antenna").value)) });
+  if (!ck.ok) { toast(`No room: ${ck.why}`); return; }
+  bandsM = out;
+  $("cw_bands").value = p.cw_bands;
+  renderCwGrid(); updateBandCount(); markDirty({ target: $("bandGrid") });
 }
 
 // Radio capacity bar (0.35.0): the radio's panadapters (one per slice or IQ stream) as boxes: yours, OctoSkim's
@@ -151,14 +150,13 @@ function setWspr60(mhz) { const b = BANDS.find(x => x[0] === "60m"); if (b) b[1]
 function wspr60Changed() {
   const old = BANDS.find(x => x[0] === "60m")[1], nw = wspr60Of($("wspr60").value, $("grid").value.trim());
   if (Math.abs(old - nw) < 0.0002) return;
-  const fs = freqsFromForm().map(f => Math.abs(f - old) < 0.0002 ? nw : f), an = antsFromForm();
+  const fs = freqsFromForm(true).map(f => Math.abs(f - old) < 0.0002 ? nw : f), an = antsFromForm(true);
   setWspr60(nw); renderBandGrid(fs, an); markDirty();
 }
 // FST4W / FST4 on 630 m and 2200 m (0.26.0): config lf630/lf2200 = "W,FW120,F60" (WSPR, FST4W-120, FST4-60).
-// They decode from the WSPR slice's audio, so their chips carry the WSPR dial and add no slice.
+// They decode from the WSPR slice's audio, so they carry the WSPR dial and add no slice.
 const LF_KEYS = { "2200m": "lf2200", "630m": "lf630" };
 const LF_PERIODS = { fw: [120, 300, 900, 1800], f: [60, 120, 300] };
-let lfState = {};
 function lfParse(v) {
   const s = { w: !v, fw: 0, f: 0 };
   for (const t of (v || "").split(/[ ,+]+/)) {
@@ -167,63 +165,16 @@ function lfParse(v) {
   if (!s.w && !s.fw && !s.f) s.w = true;
   return s;
 }
-/// The lf630/lf2200 value for a band from the tiles ("" when nothing is ticked: plain WSPR if the band is opened later).
-function lfToken(n, grid) {
-  const tile = document.querySelector(`#${grid || "bandGrid"} .band[data-band="${n}"]`);
-  if (!tile) return "";
-  const on = k => tile.querySelector(`.mchip[data-lf="${k}"]`)?.classList.contains("on");
-  const per = k => tile.querySelector(`select.lfper[data-lf="${k}"]`)?.value;
-  const t = [];
-  if (on("w")) t.push("W");
-  if (on("fw")) t.push("FW" + per("fw"));
-  if (on("f")) t.push("F" + per("f"));
-  return t.join(",");
-}
 /// The lf630/lf2200 text for parsed modes ("W,FW120,F60").
 const lfText = l => [l.w && "W", l.fw && "FW" + l.fw, l.f && "F" + l.f].filter(Boolean).join(",");
-/// WSPR / FST4W / FST4 chips (with their periods) for a 630 m or 2200 m tile; all carry the WSPR dial.
-function lfChips(f, open, lf) {
-  const per = (key, v) => `<select class="lfper" data-lf="${key}" data-mod="fst4" title="${key === "fw" ? "FST4W" : "FST4"} period (seconds)">${LF_PERIODS[key].map(p => `<option ${p === v ? "selected" : ""}>${p}</option>`).join("")}</select>`;
-  const chip = (key, name, on, tip) => `<label class="mchip ${on ? "on" : ""}" data-f="${f}" data-lf="${key}" data-mod="${key === "w" ? "wspr" : "fst4"}" title="${tip}"><input type="checkbox" ${on ? "checked" : ""} tabindex="-1">${name}</label>`;
-  return chip("w", "WSPR", open && lf.w, `WSPR on ${f} MHz`) +
-    chip("fw", "FST4W", open && !!lf.fw, `FST4W beacons on ${f} MHz (uploaded to WSPRnet)`) + per("fw", lf.fw || 120) +
-    chip("f", "FST4", open && !!lf.f, `FST4 QSOs on ${f} MHz (PSKReporter and panadapter spots)`) + per("f", lf.f || 60);
-}
-function lfRemember() { for (const n in LF_KEYS) if (document.querySelector(`#bandGrid .band[data-band="${n}"]`)) lfState[n] = lfParse(lfToken(n) || ""); }
+/// The lf630/lf2200 value for a band from the matrix ("" when the band is off: plain WSPR if it is opened later).
+function lfToken(n) { const x = bandsM && bandsM.bands[n.replace(/m$/, "")]; return x && x.lf ? lfText(x.lf) : ""; }
+/// Fills the matrix from a frequency list (cfg.freqs, or the form's after a 60 m dial change); CW from #cw_bands.
 function renderBandGrid(selected, ants) {
-  const def = (cfg && cfg.antenna) || "ANT1";
-  // One tile per band, one chip per mode: every ticked chip is a slice (20 m WSPR and 20 m FT8 = two slices).
-  $("bandGrid").innerHTML = BANDS.map(([n, ...fs]) => {
-    let ant = def, any = false;
-    const lf = LF_KEYS[n] ? (lfState[n] || lfParse(cfg && cfg[LF_KEYS[n]])) : null;
-    const chips = fs.map((f, k) => {
-      if (!f) return "";
-      const i = selected.findIndex(x => Math.abs(x - f) < 0.0002);
-      if (i >= 0) { any = true; if (ants && ants[i]) ant = ants[i]; }
-      if (lf && k === 0) return lfChips(f, i >= 0, lf);
-      return `<label class="mchip ${i >= 0 ? "on" : ""}" data-f="${f}" data-mod="${MODES[k] === "WSPR" ? "wspr" : "ft8"}" title="${MODES[k]} on ${f} MHz"><input type="checkbox" ${i >= 0 ? "checked" : ""} tabindex="-1">${MODES[k]}</label>`;
-    }).join("");
-    return `<div class="band ${any ? "on" : ""}${lf ? " lf" : ""}" data-band="${n}"><b>${n}</b><span class="mchips">${chips}</span>
-      <select class="bant" title="Antenna for ${n}">${antOptions(ant)}</select></div>`;
-  }).join("");
-  // The label toggles its own box (click on the chip or on the box itself); the chip's colour follows the box.
-  $("bandGrid").querySelectorAll(".mchip input").forEach(inp => inp.addEventListener("change", () => {
-    const c = inp.closest(".mchip");
-    if (inp.checked) {
-      const pl = iqPlan(freqsFromForm(), antsFromForm());
-      if (pl.slices.length > MAX_SLICES || pl.pans > MAX_PANS) { inp.checked = false; toast(`No room: the ${radioName()} has ${MAX_PANS} panadapters (one per slice, one per IQ stream)`); return; }
-    }
-    c.classList.toggle("on", inp.checked);
-    const tile = c.closest(".band");
-    tile.classList.toggle("on", !!tile.querySelector(".mchip.on"));
-    if (c.dataset.lf) lfRemember();
-    updateBandCount(); cwLoadWarn(); markDirty();
-  }));
-  document.querySelectorAll(".bant").forEach(sl => sl.addEventListener("change", () => { updateBandCount(); markDirty(); }));
-  document.querySelectorAll("#bandGrid select.lfper").forEach(sl => sl.addEventListener("change", () => { lfRemember(); markDirty(); }));
-  if (typeof applyModules === "function") applyModules();
-  const extra = selected.filter(x => !BANDS.some(([, ...fs]) => fs.some(f => f && Math.abs(x - f) < 0.0002)));
-  $("extra").value = extra.map(x => x.toFixed(6)).join(", ");
+  const lf = n => (bandsM && lfToken(n)) || (cfg && cfg[LF_KEYS[n]]) || "";
+  bandsM = setModel({ freqs: selected || [], ants: ants || [], cw_bands: $("cw_bands").value, iq_rate: +$("iq_rate").value || 96000, lf630: lf("630m"), lf2200: lf("2200m") });
+  $("extra").value = bandsM.extra.map(([f]) => f.toFixed(6)).join(", ");
+  bandsM.extra = [];
   updateBandCount();
 }
 
@@ -270,7 +221,7 @@ function showMode() {
     : "<b>I tune the slices, OctoSkim listens</b>: open the slices in SmartSDR.") +
     ` <a href="#settings/radio" data-sec="radio">Change under Radio</a>`;
   applyBudget();
-  if (typeof updateBandCount === "function" && document.querySelector("#bandGrid .band")) updateBandCount();
+  updateBandCount();
 }
 
 async function loadConfig() {
@@ -318,7 +269,7 @@ async function loadConfig() {
   renderProfiles(cfg.stop_profile);
   $("amp_mhz").innerHTML = `<option value="0">No TX slice</option>`;
   $("wspr60").value = cfg.wspr60 || ""; setWspr60(cfg.wspr60_mhz || wspr60Of(cfg.wspr60, cfg.grid));
-  lfState = {}; // from cfg.lf630 / cfg.lf2200
+  bandsM = null; // lf630 / lf2200 from cfg
   renderBandGrid(cfg.freqs, cfg.ants);
   renderAmp(cfg.amp_mhz || 0);
   renderCwGrid();

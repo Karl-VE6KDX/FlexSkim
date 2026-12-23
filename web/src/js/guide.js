@@ -37,14 +37,13 @@ function applyModules() {
     const on = el.dataset.mod.split(" ").some(modOn);
     el.classList.toggle("modoff", !on);
   });
-  // a band tile with no mode left to show
-  document.querySelectorAll("#bandGrid .band").forEach(t => t.classList.toggle("modoff", !t.querySelector(".mchip:not(.modoff)")));
   // leave a page or Settings section that just disappeared
   const act = document.querySelector("#mainNav button.active");
   if (act && act.classList.contains("modoff")) firstTab().click();
   const sb = document.querySelector(`#setNav [data-sec="${setSec}"]`);
   if (sb && sb.classList.contains("modoff")) showSec("modules");
-  if (typeof updateBandCount === "function" && document.querySelector("#bandGrid .band")) updateBandCount();
+  if (typeof updateBandCount === "function") updateBandCount(); // the matrix hides modes of switched-off modules
+  if (cfg && typeof refreshBandsLock === "function") { renderPlanNote(); refreshBandsLock(); } // the Schedule module on or off
 }
 const firstTab = () => document.querySelector('#mainNav button:not(.modoff):not(.hidden)');
 function loadModules(c) {

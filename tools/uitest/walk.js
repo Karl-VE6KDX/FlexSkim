@@ -153,9 +153,9 @@ const diff = (a, b) => Object.keys({ ...a, ...b }).filter(k => JSON.stringify(a[
     ok(/nothing had to restart/i.test(msg), `AGC change while running applied live (${msg.trim()})`);
     await nav("settings/bands");
     await p.selectOption("#slice_agc", agc); await save();
-    const free = await p.$$eval("#bandGrid .band:not(.modoff) .mchip:not(.on):not(.modoff)", cs => cs.length);
+    const free = await p.$$eval("#bandGrid .mmode:not(.on):not(.modoff):not(:disabled)", cs => cs.length);
     if (free) {
-      await p.click("#bandGrid .band:not(.modoff) .mchip:not(.on):not(.modoff) >> nth=0");
+      await p.click("#bandGrid .mmode:not(.on):not(.modoff):not(:disabled) >> nth=0");
       msg = await save();
       ok(/setting up|saved|too many|no room/i.test(msg), `band added while running (${msg.trim()})`);
       await p.waitForTimeout(8000);

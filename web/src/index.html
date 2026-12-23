@@ -377,12 +377,12 @@
         </div>
         <p class="hint" id="useNote" style="margin:0 0 6px"></p>
         <div id="manageBox">
-          <p class="hint" style="margin:10px 0 0">Tick WSPR, FT8 or FT4 on a band to skim it, in any mix. Each ticked mode is a slice (20 m WSPR and 20 m FT8 = two slices) unless the band uses an IQ stream. On 2200 m and 630 m, FST4W and FST4 (with their period in seconds) decode from the same slice as WSPR.</p>
-          <label class="chk" style="margin-top:8px"><input type="checkbox" id="iq_auto"><span>IQ streams for busy bands: a band with two or more modes ticked uses one IQ stream instead of a slice per mode (marked <span class="iqtag">IQ</span>)</span></label>
+          <p class="hint" style="margin:10px 0 0">The same grid as a time slot on the Schedule page. Click a box to skim that band on that antenna, then pick its modes in the row below it. Each mode is a slice (20 m WSPR and 20 m FT8 = two slices) unless the band uses an IQ stream. One band on two antennas runs side by side. On 2200 m and 630 m, FST4W and FST4 (with their period in seconds) decode from the same slice as WSPR. CW here is the CW skimmer.</p>
+          <label class="chk" style="margin-top:8px"><input type="checkbox" id="iq_auto"><span>IQ streams for busy bands: a band with two or more modes ticked uses one IQ stream instead of a slice per mode (marked IQ STREAM over the band)</span></label>
           <div class="hint">The stream is sized to just the ticked modes (20 m WSPR + FT8 fits in 48 kHz). Up to 4 IQ streams, shared with the CW skimmer.</div>
           <div class="capbar" id="capBar"></div>
           <p class="count" id="bandCount" style="margin:4px 0 8px"></p>
-          <div class="bands" id="bandGrid"></div>
+          <div class="mxwrap" id="bandGrid"></div>
           <div class="row" style="margin-top:12px"><label for="wspr60">60m WSPR frequency</label><select id="wspr60"><option value="">Auto, by my grid</option><option value="5.2872">5.2872 MHz (Europe, Africa, Asia)</option><option value="5.3647">5.3647 MHz (North and South America)</option></select></div>
           <div class="row"><span></span><div class="hint">60 m has no worldwide WSPR frequency. Stations in the Americas use 5.3647, the rest of the world 5.2872. Auto picks by the grid square under Your station. In use: <b id="wspr60Now">–</b> MHz. For both, tick one and type the other under Other dial frequencies.</div></div>
           <div class="row"><label for="extra">Other dial frequencies</label><input id="extra" placeholder="e.g. 5.287200"></div>
@@ -422,6 +422,7 @@
 
       <fieldset data-sec="cw" data-mod="cw">
         <legend>CW skimmer</legend>
+          <div class="plannote hidden" id="cwSchedNote">The schedule is on, so its time slots pick the CW bands too (the CW mode in each set's matrix). <button type="button" class="small" data-go="sched">Edit on the Schedule page</button></div>
           <div class="row"><span></span><div class="hint" style="margin-top:0">Each band ticked here opens one wide DAX IQ stream (no extra slice) and decodes every CW signal in it. <b>This loads the radio:</b> with 8 slices running, IQ streams can make a 6700 drop audio, and WSPR slices then stop decoding. Up to 4 bands; none = off.</div></div>
           <div class="row"><label>Bands to skim</label><div><input type="hidden" id="cw_bands"><div class="bands cwgrid" id="cwGrid"></div><div class="count" id="cwCount" style="margin-top:6px"></div><div class="count" id="cwWarn" style="margin-top:4px;color:var(--warn)"></div></div></div>
           <div class="row"><label for="iq_rate">IQ stream width</label><select id="iq_rate"><option value="192000">192 kHz</option><option value="96000">96 kHz</option><option value="48000">48 kHz</option><option value="24000">24 kHz</option></select></div>

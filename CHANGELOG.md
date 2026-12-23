@@ -15,6 +15,7 @@ The Schedule page is now **antennas by time** (VE6KDX's design).
 - CW bands can name their antenna (`cw_bands=20/ANT2,630/RX_B`); a band can be in the list twice, once per antenna.
 - Up to 16 band sets (was 8). Old plans carry over: those in the schedule become one-set time slots, the rest are listed under "Band sets not on a time slot".
 - The header pill shows the slot and set ("Night: Set 2 → Set 1 04:30").
+- **One band editor** (VE6KDX): Settings > Bands and slices now uses the same antenna matrix instead of the old band tiles with an antenna drop-down each, so side by side and a band on any antenna work there too, and the CW mode in the matrix is the CW skimmer band. While the schedule is on, the page shows the band set running now (it follows each turn) with an **Edit on the Schedule page** button, and leaves the bands and CW bands to the schedule; saving other settings no longer sends the bands, so it can't undo a turn that happened since the page loaded.
 - **Easier to see and click** (VE6KDX): tick boxes and round choices are drawn in OctoSkim's own style, larger (22 px) with a clear blue tick, instead of the browser's small white ones; "How OctoSkim uses the radio" is three cards like the setup page; buttons, drop-downs, text boxes and the band mode chips are taller.
 - Fix: IQ stream band names were cut to 3 characters inside the engine ("220" for 2200 m).
 

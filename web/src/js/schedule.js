@@ -68,7 +68,7 @@ async function saveSched(extra) {
 }
 const saveSchedSoon = () => { clearTimeout(schedSaveTimer); $("schedSaved").textContent = "Unsaved…"; schedSaveTimer = setTimeout(saveSched, 700); };
 
-function renderSchedAll() { renderSchedTop(); renderTimeline(); renderSlots(); renderPlanNote(); if (!$("tab-sched").classList.contains("hidden")) renderCompare(); }
+function renderSchedAll() { renderSchedTop(); renderTimeline(); renderSlots(); renderPlanNote(); refreshBandsLock(); if (!$("tab-sched").classList.contains("hidden")) renderCompare(); }
 
 function renderSchedTop() {
   const sc = schedSun || {}, on = !!(cfg && cfg.sched_on), manage = !!(cfg && cfg.manage_slices);
@@ -252,6 +252,41 @@ function planCheck(p) {
 }
 const keptText = () => { const k = (cfg && cfg.keep_slice && cfg.keep_slice !== "none" && !cfg.standalone) ? cfg.keep_slice.length : 0; return k ? ` left after the ${k} kept for you` : ""; };
 
+// ----- the antenna x band grid (Schedule page and Settings > Bands and slices, 0.37.0) -----
+const MODE_MOD = { WSPR: "wspr", FT8: "ft8", FT4: "ft8", w: "wspr", fw: "fst4", f: "fst4", CW: "cw" };
+const antNote = a => ({ ANT1: "SCU A or B", ANT2: "SCU A or B", RX_A: "SCU A only", RX_B: "SCU B only" })[a] || "";
+/// One row per antenna, one column per band, then the modes of each band that is on. o.head(b) gives the band's
+/// [tag, colour, extra html]; o.set picks the colour (Set 1 teal, Set 2 amber).
+function mxHtml(cur, o) {
+  const ants = antList().filter(a => a !== "XVTR"), on = o.set ? " on2" : " on", dis = o.dis || "";
+  for (const b of MX_BANDS) for (const a of (cur.bands[b] || { ants: [] }).ants) if (!ants.includes(a)) ants.push(a);
+  const mod = k => typeof modOn === "function" && !modOn(MODE_MOD[k]) ? " modoff" : "";
+  const head = MX_BANDS.map(b => { const [t, c, x] = o.head(b); return `<div class="mxh"><b>${b} m</b>${x || ""}<span class="mxtag" style="color:${c}">${t}</span></div>`; }).join("");
+  const rows = ants.map(a => `<div class="mxa"><b>${esc(a)}</b><span>${antNote(a)}</span></div>` + MX_BANDS.map(b => {
+    const in_ = ((cur.bands[b] || {}).ants || []).includes(a);
+    const lab = in_ ? (o.ck.scu[a] && ((cfg && cfg.scus) || 2) > 1 ? "SCU " + o.ck.scu[a] : "On") : "·";
+    return `<button type="button" class="mxc${in_ ? on : ""}" data-b="${b}" data-a="${esc(a)}" aria-pressed="${in_}" aria-label="${b} m on ${esc(a)}"${dis}>${lab}</button>`;
+  }).join("")).join("");
+  const modeRow = `<div class="mxa"><b>Modes</b><span>${o.modeSub || ""}</span></div>` + MX_BANDS.map(b => {
+    const x = cur.bands[b];
+    if (!x || !x.ants.length) return `<div class="mxm"></div>`;
+    const row = bandRow(b), list = isLf(b) ? [["w", "WSPR"], ["fw", "FST4W"], ["f", "FST4"]] : MODES.map((m, k) => row[k + 1] ? [m, m] : null).filter(Boolean);
+    if (CW_BANDS.includes(b)) list.push(["CW", "CW"]);
+    return `<div class="mxm">${list.map(([k, n]) => {
+      const v = k === "CW" ? !!x.m.CW : isLf(b) ? x.lf[k] : !!x.m[k];
+      const per = isLf(b) && v && LF_PERIODS[k] ? `<select class="mper${mod(k)}" data-b="${b}" data-m="${k}" title="${n} period in seconds"${dis}>${LF_PERIODS[k].map(s => `<option${s === v ? " selected" : ""}>${s}</option>`).join("")}</select>` : "";
+      return `<button type="button" class="mmode${v ? on : ""}${mod(k)}" data-b="${b}" data-m="${k}" title="${n} on ${b} m"${dis}>${n}</button>${per}`;
+    }).join("")}</div>`;
+  }).join("");
+  return `<div class="mx" style="grid-template-columns:110px repeat(${MX_BANDS.length},minmax(58px,1fr))"><div class="mxa"><span>Antenna \\ band</span></div>${head}${rows}${modeRow}</div>`;
+}
+/// Clicks on a grid made by mxHtml go to edit(fn), fn changing the matrix model.
+function mxBind(el, edit) {
+  el.querySelectorAll(".mxc").forEach(c => c.addEventListener("click", () => edit(M => toggleCell(M, c.dataset.b, c.dataset.a))));
+  el.querySelectorAll(".mmode").forEach(c => c.addEventListener("click", () => edit(M => toggleMode(M, c.dataset.b, c.dataset.m))));
+  el.querySelectorAll("select.mper").forEach(c => c.addEventListener("change", () => edit(M => { const x = M.bands[c.dataset.b]; if (x && x.lf) x.lf[c.dataset.m] = +c.value; return M; })));
+}
+
 // ----- slots on screen -----
 const slotEntries = () => sched.map((e, i) => ({ e, i, min: slotMinute(e) })).sort((a, b) => a.min - b.min);
 function slotMinute(e) { // minutes after 00:00 UTC, for ordering the tabs
@@ -315,9 +350,6 @@ function renderSlotEd() {
   const chk = P.map(p => p ? planCheck(p) : null), ck = chk[selSet];
   const span = slotSpan(selSlot), sc = schedSun || {};
   const dis = canControl ? "" : " disabled";
-  const ants = antList().filter(a => a !== "XVTR");
-  for (const b of MX_BANDS) for (const a of (cur.bands[b] || { ants: [] }).ants) if (!ants.includes(a)) ants.push(a);
-  const antNote = a => ({ ANT1: "SCU A or B", ANT2: "SCU A or B", RX_A: "SCU A only", RX_B: "SCU B only" })[a] || "";
   // band headers: two-part bar (in Set 1 / in Set 2) and the automatic tag
   const key = (m, b) => ((m.bands[b] || {}).ants || []).slice().sort().join("+");
   const tag = b => {
@@ -327,23 +359,11 @@ function renderSlotEd() {
     if (!bandOn(M[0], b)) return ["SET 2 ONLY", SET_COL[1]];
     return key(M[0], b) === key(M[1], b) ? ["STAYS", "var(--text)"] : ["MOVES ANT", SET_COL[1]];
   };
-  const head = MX_BANDS.map(b => {
+  const head = b => {
     const [t, c] = tag(b), in1 = bandOn(M[0], b), in2 = e.swap && bandOn(M[1], b);
-    return `<div class="mxh"><b>${b} m</b><span class="bar2" title="${in1 && in2 ? "In both sets" : in1 ? "Set 1 only" : in2 ? "Set 2 only" : "Not used"}"><i class="${in1 ? "h1" : ""}"></i><i class="${in2 ? "h2" : ""}"></i></span><span class="mxtag" style="color:${c}">${t}</span></div>`;
-  }).join("");
-  const rows = ants.map(a => `<div class="mxa"><b>${esc(a)}</b><span>${antNote(a)}</span></div>` + MX_BANDS.map(b => {
-    const on = ((cur.bands[b] || {}).ants || []).includes(a);
-    const lab = on ? (ck.scu[a] && ((cfg && cfg.scus) || 2) > 1 ? "SCU " + ck.scu[a] : "On") : "·";
-    return `<button type="button" class="mxc${on ? (selSet ? " on2" : " on") : ""}" data-b="${b}" data-a="${esc(a)}" aria-pressed="${on}" aria-label="${b} m on ${esc(a)}"${dis}>${lab}</button>`;
-  }).join("")).join("");
-  // modes per band (this set)
-  const modeRow = `<div class="mxa"><b>Modes</b><span>this set</span></div>` + MX_BANDS.map(b => {
-    const x = cur.bands[b];
-    if (!x || !x.ants.length) return `<div class="mxm"></div>`;
-    const row = bandRow(b), list = isLf(b) ? [["w", "WSPR"], ["fw", "FST4W"], ["f", "FST4"]] : MODES.map((m, k) => row[k + 1] ? [m, m] : null).filter(Boolean);
-    if (CW_BANDS.includes(b)) list.push(["CW", "CW"]);
-    return `<div class="mxm">${list.map(([k, n]) => { const on = k === "CW" ? !!x.m.CW : isLf(b) ? !!x.lf[k] : !!x.m[k]; return `<button type="button" class="mmode${on ? " on" + (selSet ? "2" : "") : ""}" data-b="${b}" data-m="${k}" title="${n} on ${b} m"${dis}>${n}</button>`; }).join("")}</div>`;
-  }).join("");
+    return [t, c, `<span class="bar2" title="${in1 && in2 ? "In both sets" : in1 ? "Set 1 only" : in2 ? "Set 2 only" : "Not used"}"><i class="${in1 ? "h1" : ""}"></i><i class="${in2 ? "h2" : ""}"></i></span>`];
+  };
+  const grid = mxHtml(cur, { ck, set: selSet, dis, head, modeSub: "this set" });
   // turns
   const now = Date.now() / 1000 + skew, allDay = span && span.t1 - span.t0 >= 86400 - 60;
   let turns = span ? slotTurns(span.t0, span.t1, e.swap, 400) : [{ t: 0, set: 0 }];
@@ -388,7 +408,7 @@ function renderSlotEd() {
       <div class="chips"><span class="sub">Swap every</span>${(SWAPS.includes(e.swap || 0) ? SWAPS : SWAPS.concat([e.swap]).sort((a, b) => a - b)).map(m => `<button type="button" class="pchip${m === (e.swap || 0) ? " on" : ""}" data-swap="${m}"${dis}>${m ? m + " min" : "No swap"}</button>`).join("")}</div>
     </div>
     <div class="turns">${turnHtml}</div><div class="sub">${turnNote}</div>
-    <div class="mxwrap"><div class="mx" style="grid-template-columns:110px repeat(${MX_BANDS.length},minmax(58px,1fr))"><div class="mxa"><span>Antenna \\ band</span></div>${head}${rows}${modeRow}</div>
+    <div class="mxwrap">${grid}
       <div class="mxlegend"><span><span class="bar2"><i class="h1"></i><i class="h2"></i></span><b>STAYS</b> in both sets, on air the whole time</span><span><span class="bar2"><i class="h1"></i><i></i></span><b>SET 1 ONLY</b></span><span><span class="bar2"><i></i><i class="h2"></i></span><b>SET 2 ONLY</b></span><span><b>SIDE BY SIDE</b>: one band on two antennas (WSPRnet gets the better copy)</span><span><b>MOVES ANT</b>: the band changes antenna at each swap</span></div>
       <div class="mxtools"><button type="button" class="small" id="slCopy" title="Fill this set with the bands OctoSkim runs now"${dis}>Copy what's running now</button>${e.swap ? `<button type="button" class="small" id="slDup"${dis}>Copy Set ${2 - selSet} into Set ${selSet + 1}</button>` : ""}<button type="button" class="small" id="slClear"${dis}>Clear this set</button><span class="spacer" style="flex:1"></span><label class="sub">IQ stream width ${iqSel}</label></div>
     </div>
@@ -398,8 +418,7 @@ function renderSlotEd() {
       <div class="card"><div class="sub">At each swap</div><div class="big">${swTxt}</div><div class="sub">${esc(swNote)}</div>${swWarn ? `<div class="sub" style="color:var(--warn);margin-top:6px">${esc(swWarn)}</div>` : ""}</div>
     </div>`;
   const ed = $("slotEd");
-  ed.querySelectorAll(".mxc").forEach(c => c.addEventListener("click", () => editSet(M => toggleCell(M, c.dataset.b, c.dataset.a))));
-  ed.querySelectorAll(".mmode").forEach(c => c.addEventListener("click", () => editSet(M => toggleMode(M, c.dataset.b, c.dataset.m))));
+  mxBind(ed, editSet);
   ed.querySelectorAll("[data-set]").forEach(c => c.addEventListener("click", () => { selSet = +c.dataset.set; renderSlotEd(); }));
   ed.querySelectorAll("[data-swap]").forEach(c => c.addEventListener("click", () => setSwap(+c.dataset.swap)));
   $("slName").addEventListener("change", () => renameSlot($("slName").value.trim()));
@@ -560,14 +579,27 @@ $("schedToggle").addEventListener("click", async () => {
   toast(on ? "Schedule on: OctoSkim follows the time slots by itself" : "Schedule off: OctoSkim keeps the bands it has");
 });
 
-/// The note at the top of Settings > Bands and slices when a plan put the bands there.
+/// The schedule went on or off: Bands and slices and the CW bands become shown-only, or editable again.
+function refreshBandsLock() {
+  const k = schedDrives(), shown = sel => { const x = document.querySelector(sel); return x ? x.disabled : k; };
+  if (typeof bandsM !== "undefined" && bandsM && shown("#bandGrid .mxc") !== (k || canControl === false)) updateBandCount();
+  if (shown("#cwGrid label:not(.off) input") !== k && $("cwGrid").children.length) renderCwGrid();
+}
+/// The note at the top of Settings > Bands and slices (and CW skimmer) when the schedule or a band set put the bands there.
 function renderPlanNote() {
-  const el = $("planNote"), sp = cfg && cfg.sched_plan, p = plans.find(x => x.name === sp);
+  const el = $("planNote"), sp = cfg && cfg.sched_plan, p = plans.find(x => x.name === sp), lock = schedDrives();
+  ["extra", "antenna", "iq_rate"].forEach(id => $(id).disabled = lock || canControl === false);
+  $("cwSchedNote").classList.toggle("hidden", !lock);
+  if (lock) {
+    const sc = schedSun || {}, sw = sc.swap_min > 0 && sc.swap_next;
+    const nxt = sw ? ` Its other set takes over at ${hmLocal(sc.swap_next)} your time (turns every ${sc.swap_min} minutes); this page follows.`
+      : sc.next && sc.next_t ? ` It changes by itself at ${hmLocal(sc.next_t)} your time (${esc(sc.next)}).` : "";
+    el.innerHTML = `<b>The schedule is on</b>, so it picks the bands: below is ${sp ? `band set <b>${esc(sp)}</b>, ` : ""}what runs now.${nxt} To change the bands, edit the time slot on the Schedule page, or turn the schedule off there to pick them here. <button type="button" class="small" data-go="sched">Edit on the Schedule page</button>`;
+    el.classList.remove("hidden");
+    return;
+  }
   if (!sp || !p || !cfg.manage_slices) { el.classList.add("hidden"); return; }
-  const sc = schedSun || {};
-  el.innerHTML = cfg.sched_on
-    ? `These bands come from band set <b>${esc(sp)}</b> on the <a href="#sched" data-go="sched">schedule</a>. Changes saved here last until its next switch or swap${sc.next && sc.next !== sp ? ` (${esc(sc.next)} at ${hmLocal(sc.next_t)} your time)` : ""}. To change the set itself, edit its time slot on the Schedule tab.`
-    : `These are band set <b>${esc(sp)}</b>'s bands${planMatchesCfg(p) ? "" : ", changed since"}. Time slots are kept on the <a href="#sched" data-go="sched">Schedule</a> tab.`;
+  el.innerHTML = `These are band set <b>${esc(sp)}</b>'s bands${planMatchesCfg(p) ? "" : ", changed since"}. Time slots are kept on the <a href="#sched" data-go="sched">Schedule</a> page.`;
   el.classList.remove("hidden");
 }
 
@@ -618,9 +650,9 @@ function cwPicked() { return [...new Set(cwTokensRaw().map(x => x.split("/")[0].
 // stream kept 99%.
 function cwLoadWarn() {
   const el = $("cwWarn"); if (!el) return;
-  const pl = $("bandGrid").children.length ? iqPlan(freqsFromForm(), antsFromForm()) : { iq: cwPicked().map(b => ({ band: b, cw: true, modes: [] })), slices: [] };
+  const pl = bandsM ? formPlan() : { iq: cwPicked().map(b => ({ band: b, cw: true, modes: [] })), slices: [] };
   const iq = pl.iq.length;
-  const fs = pl.slices.slice(0, MAX_SLICES);
+  const fs = pl.slices.slice(0, MAX_SLICES).map(x => x.f);
   const nw = fs.filter(f => modeOfFreq(f) === "WSPR").length;
   const wide = +$("iq_rate").value >= 192000;
   let w = "";
@@ -631,10 +663,10 @@ function cwLoadWarn() {
   el.style.color = /fine/.test(w) ? "var(--muted)" : "var(--warn)";
 }
 function renderCwGrid() {
-  const picked = cwPicked();
+  const picked = cwPicked(), lock = schedDrives();
   $("cwGrid").innerHTML = CW_BANDS.map(b => {
     const on = picked.includes(b), off = !on && picked.length >= CW_MAX;
-    return `<label class="band${on ? " on" : ""}${off ? " off" : ""}" data-cw="${b}"><input type="checkbox"${on ? " checked" : ""}${off ? " disabled" : ""}> ${b}m</label>`;
+    return `<label class="band${on ? " on" : ""}${off ? " off" : ""}" data-cw="${b}"><input type="checkbox"${on ? " checked" : ""}${off || lock ? " disabled" : ""}> ${b}m</label>`;
   }).join("");
   $("cwCount").textContent = picked.length ? `${picked.length} of ${CW_MAX} bands: ${picked.map(b => b + " m").join(", ")}` : `No CW skimming (tick up to ${CW_MAX} bands)`;
   cwLoadWarn();
@@ -646,7 +678,7 @@ function renderCwGrid() {
     p.sort((x, y) => +key(y) - +key(x)); // low bands first, like the WSPR grid
     $("cw_bands").value = p.join(",");
     renderCwGrid(); markDirty();
-    if ($("bandGrid").children.length) updateBandCount();
+    if (bandsM) renderBandGrid(freqsFromForm(true), antsFromForm(true)); // the CW band shows in the Bands and slices matrix too
   }));
 }
 $("form").addEventListener("input", markDirty);
@@ -661,11 +693,12 @@ async function saveSettings(opt) {
   const manage = $("mManage").checked;
   const freqs = freqsFromForm();
   const aprsOn = $("aprs").checked;
-  if (!opt.setup && manage && !freqs.length && !cwPicked().length && !aprsOn && !(+$("aprs_hf").value)) { showSec("bands"); $("saveMsg").textContent = freqsFromForm(true).length ? "No band is left for the modules that are on (the ticked bands belong to switched-off modules). Tick a band here, or switch a module back on." : "Pick at least one band, or a CW skimmer band."; return false; }
-  if (manage && !antCheck().ok) { $("saveMsg").textContent = `The ${radioName()} can listen on ${antCheck().scus} antenna(s) at once (${antCheck().used.join(", ")}). ` + (aprsOn ? `APRS needs ${$("aprs_ant").value} for itself, so put the HF bands on one antenna, or turn APRS off.` : "Use fewer different antennas."); return false; }
-  if (manage) {
+  const lock = schedDrives(); // the schedule picks the bands: send none, so a swap since this page loaded is kept
+  if (!opt.setup && manage && !lock && !freqs.length && !cwPicked().length && !aprsOn && !(+$("aprs_hf").value)) { showSec("bands"); $("saveMsg").textContent = freqsFromForm(true).length ? "No band is left for the modules that are on (the ticked bands belong to switched-off modules). Tick a band here, or switch a module back on." : "Pick at least one band, or a CW skimmer band."; return false; }
+  if (manage && !lock && !antCheck().ok) { $("saveMsg").textContent = `The ${radioName()} can listen on ${antCheck().scus} antenna(s) at once (${antCheck().used.join(", ")}). ` + (aprsOn ? `APRS needs ${$("aprs_ant").value} for itself, so put the HF bands on one antenna, or turn APRS off.` : "Use fewer different antennas."); return false; }
+  if (manage && !lock) {
     // Slices and IQ streams each need a panadapter; bands in an IQ stream take no slice (0.20.0).
-    const pl = iqPlan(freqs, antsFromForm());
+    const pl = formPlan();
     const hfMhz = +$("aprs_hf").value, hfIq = hfMhz && pl.iq.some(x => x.band + "m" === bandOf(hfMhz));
     const ap = (aprsOn ? 1 : 0) + (hfMhz && !hfIq ? 1 : 0);
     if (pl.slices.length + ap > MAX_SLICES || pl.pans + ap > MAX_PANS) { $("saveMsg").textContent = `Too many for the ${radioName()}: ${pl.slices.length} slices${ap ? ` + ${ap} APRS slice${ap > 1 ? "s" : ""}` : ""} + ${pl.iq.length} IQ streams need ${pl.pans + ap} panadapters, ${keptLetters().length ? `only ${MAX_PANS} are left after the ${keptLetters().length} kept for you (Settings > Radio)` : `it has ${MAX_PANS}`}. Untick a band or two.`; return false; }
@@ -689,6 +722,7 @@ async function saveSettings(opt) {
     igate_beacon: $("igate_beacon").checked ? 1 : 0, igate_comment: $("igate_comment").value.trim(), position: $("position").value.trim(),
     ag: $("ag").checked ? 1 : 0, ag_host: $("ag_host").value.trim(), ag_map: [["A", $("agA").value], ["B", $("agB").value]].filter(([, v]) => v).map(([p, v]) => p + "=" + v).join(",")
   });
+  if (lock) ["freqs", "ants", "cw_bands", "iq_rate", "lf630", "lf2200", "extra"].forEach(k => p.delete(k));
   const r = await post("/api/config", p.toString());
   $("saveMsg").textContent = r.ok ? (r.warning || (r.applied === "live" ? "Saved and applied. Nothing had to restart."
     : r.applied === "restart" ? "Saved. Setting up the slices again with the new settings…" : "Saved.")) : (r.error || "Could not save");
