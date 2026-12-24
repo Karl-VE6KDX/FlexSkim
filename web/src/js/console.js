@@ -50,6 +50,14 @@ function cxSize() {
   if (changed) cxRedrawAll();
 }
 window.addEventListener("resize", () => { if (cxVisible()) cxSize(); });
+// Anything above the Console that appears or goes away after load (a notice bar, the getting-started card) moves
+// its top; re-fit then so the Console always runs to the bottom of the window.
+let cxLastTop = -1;
+setInterval(() => {
+  if (!cxVisible()) return;
+  const t = Math.round($("cx").getBoundingClientRect().top + window.scrollY);
+  if (t !== cxLastTop) { cxLastTop = t; cxSize(); }
+}, 1000);
 
 function cxRowImage(line) {
   const cols = cxMeta.cols, img = new ImageData(cols, 1), d = img.data, black = cxBlack(), span = cxLvl.range;
