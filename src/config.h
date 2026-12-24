@@ -7,7 +7,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#define MAX_PLANS 8
+#define MAX_PLANS 16 ///< 8 time slots, each with up to two band sets (0.37.0); was 8
 #define MAX_FREQS 16 ///< ticked band/mode frequencies (a band in an IQ stream takes no slice, so more than 8 fit)
 #define MAX_SCHED 12
 
@@ -18,7 +18,7 @@ struct plan {
     double freqs[MAX_FREQS];
     int nants;
     char ants[MAX_FREQS][8];
-    char cw_bands[32];
+    char cw_bands[48];
     int iq_rate;
     bool has_lf;     ///< the plan carries its own 630 m / 2200 m modes (0.28.1); old plans follow Settings
     char lf630[24];  ///< same format as config lf630
@@ -71,15 +71,16 @@ struct config {
     bool narrow_filter;    ///< Set OctoSkim's slices to a 1300-1700 Hz filter and slow AGC
     bool standalone;       ///< Sign in as OctoSkim's own station instead of following SmartSDR (works with the PC off)
     char gui_client_id[48];///< Client id the radio gave OctoSkim's own station (kept between runs)
-    char cw_bands[32];     ///< Bands to open a DAX IQ stream on for CW (test), e.g. "20,17,15,10" ("" = none, max 4)
+    char cw_bands[48];     ///< Bands to open a DAX IQ stream on for CW, e.g. "20,17,15/ANT2,10" ("" = none, max 4)
     bool iq_auto;          ///< A band with 2+ digital modes ticked gets one IQ stream instead of a slice per mode
     int iq_rate;           ///< DAX IQ sample rate, Hz (24000, 48000, 96000 or 192000)
     int multiflex;         ///< Share the radio: run as a second station (multiFLEX, switched on in the radio if off)
     char keep_slice[9];    ///< Slices kept for the operator in managed mode ("AB"): never closed, receivers left free
     int nplans;
-    struct plan plans[MAX_PLANS]; ///< plan1..plan8 in the file: "Name|freqs|ants|cw_bands|iq_rate[|lf630|lf2200]"
+    struct plan plans[MAX_PLANS]; ///< plan1..plan16 in the file: "Name|freqs|ants|cw_bands|iq_rate[|lf630|lf2200]"
     bool sched_on;         ///< change plans automatically by the schedule
-    char sched[400];       ///< "06:00>Day,sunset-60>Night,sunrise+30>Grey line" (UTC hh:mm, or sunrise/sunset +-minutes)
+    char sched[600];       ///< "06:00>Day,sunset-60>Night|Night set 2|6": time slots, each a start (UTC hh:mm, or
+                           ///< sunrise/sunset +-minutes) and a band set, or two band sets that take turns every N minutes (0.37.0)
     char sched_plan[24];   ///< plan the scheduler applied last (set by OctoSkim)
     char adif_path[400];   ///< the operator's ADIF log export (N1MM Logger+ File > Export > ADIF), "" = none
     char lotw_path[400];   ///< LoTW confirmations ADIF (lotwreport.adi), "" = none

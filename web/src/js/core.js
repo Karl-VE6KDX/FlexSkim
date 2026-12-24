@@ -13,6 +13,7 @@ function modeOfFreq(f) {
   for (const b of BANDS) { if (Math.abs(f - b[2]) < 0.0002) return "FT8"; if (b[3] && Math.abs(f - b[3]) < 0.0002) return "FT4"; }
   return "WSPR";
 }
+let lastNoteKey = "";
 let MAX_SLICES = 8;
 let canControl = true, isLocal = true; // false on other devices in view-only mode (see checkControl)
 const radioName = () => (cfg && cfg.radio_model) || "radio";
@@ -186,18 +187,23 @@ function renderHeader() {
   const sc = s.sched;
   $("pillPlan").classList.toggle("hidden", !sc || !sc.on || !sc.plan);
   if (sc && sc.on && sc.plan) {
-    $("txtPlan").textContent = `Plan ${sc.plan}` + (sc.next && sc.next !== sc.plan ? ` → ${sc.next} ${hmLocal(sc.next_t)}` : "");
-    $("pillPlan").title = `Plan in use. Next change: ${sc.next ? sc.next + " at " + hmLocal(sc.next_t) + " your time, " + hmUtc(sc.next_t) + " UTC" : "none"}. Click for the Schedule.`;
+    const ss = sc.slot_sets || [], sw = sc.swap_min > 0 && ss[1] && ss.includes(sc.plan);
+    $("txtPlan").textContent = sw ? `${ss[0]}: Set ${sc.set + 1}` + (sc.swap_next ? ` → Set ${2 - sc.set} ${hmLocal(sc.swap_next)}` : "")
+      : `${sc.plan}` + (sc.next && sc.next !== sc.plan ? ` → ${sc.next} ${hmLocal(sc.next_t)}` : "");
+    $("pillPlan").title = (sw ? `Time slot ${ss[0]}, Set ${sc.set + 1} on now; the sets swap every ${sc.swap_min} min. ` : `Band set in use. `) +
+      `Next time slot: ${sc.next ? sc.next + " at " + hmLocal(sc.next_t) + " your time, " + hmUtc(sc.next_t) + " UTC" : "none"}. Click for the Schedule.`;
   }
   schedSun = sc;
+  const noteKey = sc ? `${sc.on}/${sc.swap_next}/${sc.next_t}` : "";
+  if (cfg && noteKey !== lastNoteKey) { lastNoteKey = noteKey; renderPlanNote(); } // the next turn's time in Bands and slices
   // The schedule switched plans: show the new bands in Settings (unless something there is being edited).
-  if (cfg && sc && sc.plan !== (cfg.sched_plan || "") && !dirty && !cfgLoading && $("planEd").classList.contains("hidden")) { cfgLoading = true; loadConfig().finally(() => { cfgLoading = false; }); }
+  if (cfg && sc && sc.plan !== (cfg.sched_plan || "") && !dirty && !cfgLoading && !schedSaveTimer) { cfgLoading = true; loadConfig().finally(() => { cfgLoading = false; }); }
   // Sun times or the plan in use changed (or arrived after the page loaded): redraw the whole Schedule page, unless
   // something on it is being edited.
   const sunKey = sc ? [sc.sunrise, sc.sunset, sc.plan, sc.on].join("|") : "";
-  const editing = document.activeElement && document.activeElement.closest && document.activeElement.closest("#tab-sched, #planEd") && /INPUT|SELECT/.test(document.activeElement.tagName);
+  const editing = document.activeElement && document.activeElement.closest && document.activeElement.closest("#tab-sched") && /INPUT|SELECT/.test(document.activeElement.tagName);
   if (sunKey !== lastSunKey && !editing) { lastSunKey = sunKey; renderSchedAll(); }
-  else if (!$("tab-sched").classList.contains("hidden")) { renderSchedTop(); renderTimeline(); }
+  else if (!$("tab-sched").classList.contains("hidden")) { renderSchedTop(); renderTimeline(); renderCompare(); } // compare: every 30 s at most
   const tn = s.telnet;
   $("pillTn").classList.toggle("hidden", !tn || !tn.enabled);
   if (tn && tn.enabled) {
@@ -205,8 +211,11 @@ function renderHeader() {
     $("txtTn").textContent = `Telnet ${tn.clients} connected`;
     $("pillTn").title = `Spot port ${tn.port}: RBN Aggregator, loggers and cluster nodes connect here`;
   }
-  $("runmsg").textContent = s.message || "";
-  $("runmsg").className = "msg " + (s.run === "error" ? "err" : s.run === "running" ? (/Left out|refused/.test(s.message || "") ? "warn" : "run") : "");
+  // A band that was decoding well and has had nothing for an hour (0.37.0): wrong antenna, preamp or amp band?
+  const quiet = s.run === "running" ? (s.slices || []).filter(x => x.quiet_min) : [];
+  const qtxt = quiet.map(x => `${bandOf(x.dial_mhz)} ${x.mode || ""}`.trim() + ` (none for ${x.quiet_min >= 120 ? (x.quiet_min / 60).toFixed(1).replace(/\.0$/, "") + " h" : x.quiet_min + " min"}, ${x.quiet_before} the hour before)`).join(", ");
+  $("runmsg").textContent = (s.message || "") + (quiet.length ? ` · Gone quiet: ${qtxt}. Check the antenna, preamp and amplifier band, or the band has closed.` : "");
+  $("runmsg").className = "msg " + (s.run === "error" ? "err" : s.run === "running" ? (quiet.length || /Left out|refused/.test(s.message || "") ? "warn" : "run") : "");
   const b = $("btnRun");
   b.textContent = s.want_run ? "Stop" : "Start";
   b.className = (s.want_run ? "danger" : "primary") + (canControl ? "" : " hidden");
@@ -348,7 +357,8 @@ function renderCards() {
       <div class="spark" title="Decodes per cycle, last hour">${spark}</div>
       <div class="kv">
         <span>Last cycle</span><span>${s.last_slot ? hhmm(s.last_slot) + " · " + s.last_decodes + (s.last_decodes === 1 ? " decode" : " decodes") : "waiting"}</span>
-        <span>Decodes, last hour</span><span>${hour.length}</span>
+        <span>Decodes, last hour</span><span>${hour.length}</span>${s.quiet_min ? `
+        <span style="color:var(--warn)">Gone quiet</span><span style="color:var(--warn)" title="It decoded ${s.quiet_before} in the hour before. Check its antenna, preamp and amplifier band, or the band has closed.">none for ${s.quiet_min} min</span>` : ""}
         <span>Strongest</span><span>${best ? best.snr + " dB" + who(best) : "-"}</span>
         <span>Weakest</span><span>${worst ? worst.snr + " dB" + who(worst) : "-"}</span>
         <span>Average SNR</span><span>${avg === null ? "-" : avg.toFixed(1) + " dB"}</span>

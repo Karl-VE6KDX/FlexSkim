@@ -136,25 +136,60 @@ static int64_t entry_time(const char *when, const char *grid, int64_t day_t) {
     return (sr ? r : s) + off * 60;
 }
 
+int64_t sched_turn_start(int64_t t0, int swap_min, int64_t k) {
+    const int64_t even = (t0 + 119) / 120 * 120; // first even minute at or after the slot's start
+    return k == 0 ? t0 : even + k * (int64_t) swap_min * 60;
+}
+
 void sched_eval(const struct config *cfg, int64_t now, struct sched_state *st) {
     memset(st, 0, sizeof(*st));
     st->active = st->next = -1;
+    st->slot_set[0] = st->slot_set[1] = -1;
+    st->slot_index = -1;
     int64_t best_past = INT64_MIN, best_next = INT64_MAX;
     char tmp[sizeof(cfg->sched)];
     snprintf(tmp, sizeof(tmp), "%s", cfg->sched);
+    int idx = -1;
     for (char *save = NULL, *e = strtok_r(tmp, ",", &save); e; e = strtok_r(NULL, ",", &save)) {
+        ++idx;
         char *gt = strchr(e, '>');
-        if (!gt) continue;
+        if (!gt || *e == '!') continue; // "!" = the time slot is switched off: the slot before it carries on
         *gt = '\0';
-        const int p = sched_find_plan(cfg, gt + 1);
+        char *p1 = gt + 1, *p2 = strchr(p1, '|'), *mins = NULL;
+        if (p2) {
+            *p2++ = '\0';
+            mins = strchr(p2, '|');
+            if (mins) *mins++ = '\0';
+        }
+        const int p = sched_find_plan(cfg, p1);
         if (p < 0) continue;
+        const int q = p2 && mins ? sched_find_plan(cfg, p2) : -1;
+        const int sm = q >= 0 ? atoi(mins) : 0;
         for (int d = -2; d <= 2; ++d) { // events from the days around today (sunset can fall on the next UTC date)
             const int64_t t = entry_time(e, cfg->grid, now + d * 86400);
             if (t < 0) continue;
-            if (t <= now && t > best_past) best_past = t, st->active = p, st->active_t = t,
-                                           snprintf(st->active_when, sizeof(st->active_when), "%s", e);
+            if (t <= now && t > best_past) {
+                best_past = t, st->active = p, st->active_t = t;
+                st->slot_set[0] = p, st->slot_set[1] = q, st->swap_min = q >= 0 ? sm : 0, st->slot_index = idx;
+                snprintf(st->active_when, sizeof(st->active_when), "%s", e);
+            }
             if (t > now && t < best_next) best_next = t, st->next = p, st->next_t = t,
                                           snprintf(st->next_when, sizeof(st->next_when), "%s", e);
         }
+    }
+    st->swap_t = st->active_t;
+    if (st->active >= 0 && st->swap_min > 0) {
+        // Turn k runs from sched_turn_start(k) to sched_turn_start(k+1); turn 0 is set 1 from the slot's own start.
+        int64_t k = 0;
+        if (now >= sched_turn_start(st->active_t, st->swap_min, 1)) {
+            const int64_t even = (st->active_t + 119) / 120 * 120;
+            k = (now - even) / ((int64_t) st->swap_min * 60);
+            if (k < 1) k = 1;
+        }
+        st->set = (int) (k % 2);
+        st->active = st->slot_set[st->set];
+        st->swap_t = sched_turn_start(st->active_t, st->swap_min, k);
+        const int64_t nx = sched_turn_start(st->active_t, st->swap_min, k + 1);
+        st->swap_next = st->next >= 0 && nx >= st->next_t ? 0 : nx;
     }
 }

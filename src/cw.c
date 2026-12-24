@@ -58,6 +58,7 @@ static const struct {
     const char *band;
     double lo, hi;
 } segments[] = {
+    {"2200", 0.1357, 0.1378}, {"630", 0.472, 0.479},
     {"160", 1.800, 1.840}, {"80", 3.500, 3.570}, {"40", 7.000, 7.045},   {"30", 10.100, 10.130},
     {"20", 14.000, 14.070}, {"17", 18.068, 18.095}, {"15", 21.000, 21.070}, {"12", 24.890, 24.915},
     {"10", 28.000, 28.070}, {"6", 50.000, 50.100},
@@ -624,6 +625,29 @@ static int cmp_float(const void *a, const void *c) {
     return x < y ? -1 : x > y;
 }
 
+/// Keyed CW goes up and down within every ~0.4 s, a carrier doesn't: a carrier that fades slowly (QSB) or sits
+/// a little above the noise can still pass the whole-span peak/quiet test, which is how a comb of steady
+/// carriers came up as "signals" on 80 m behind a low-pass filter. Count the 0.4 s windows whose loudest and
+/// quietest 3-frame averages are KEYING_DB apart; keyed signals (and their gaps) pass in most windows.
+#define KEY_WIN 27
+static bool keyed_often(struct cw_band *b, uint64_t F, int span, int k, float key) {
+    int wins = 0, keyed = 0;
+    for (int w0 = 0; w0 + KEY_WIN <= span; w0 += KEY_WIN) {
+        float hi = 0, lo = 1e30f, s3 = 0, p3[3] = {0};
+        for (int f = 0; f < KEY_WIN; ++f) {
+            const float m = hist_row(b, F - (uint64_t) span + (uint64_t) (w0 + f))[k], p = m * m;
+            s3 += p - p3[f % 3];
+            p3[f % 3] = p;
+            if (f < 2) continue;
+            if (s3 > hi) hi = s3;
+            if (s3 < lo) lo = s3;
+        }
+        ++wins;
+        if (lo * key < hi) ++keyed;
+    }
+    return wins == 0 || keyed * 2 >= wins;
+}
+
 static void detect(struct cw_band *b) {
     const uint64_t F = b->frames;
     const int span = F < DETECT_SPAN ? (int) F : DETECT_SPAN;
@@ -664,6 +688,7 @@ static void detect(struct cw_band *b) {
         if (pk < thr) continue;
         if (pk < peak[k - 1] || pk < peak[k + 1] || pk < peak[k - 2] || pk < peak[k + 2]) continue;
         if (quiet[k] * key > pk) continue;                                  // steady carrier (birdie)
+        if (!keyed_often(b, F, span, k, key)) continue;                    // carrier that fades or wobbles
         if (k >= 5 && k < nk - 5 && (peak[k - 5] * 8 > pk || peak[k + 5] * 8 > pk)) continue; // wide signal
         // Known signal within a bin? Follow it. Otherwise a new one.
         struct signal *sg = NULL;

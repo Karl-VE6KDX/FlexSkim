@@ -4,6 +4,42 @@ The version is set once, in `CMakeLists.txt` (`project(octoskim VERSION x.y.z ..
 web page header, in WSPRnet's User-Agent (`OctoSkim-x.y.z`; the spot list's Version column gets `OctoSkim` + the middle number, e.g. `OctoSkim32`) and in the .deb package name. `octoskim --version` prints it.
 Bump the last number for fixes and the middle one for new features.
 
+## 0.37.0 (2026-12-23): antennas by time
+
+The Schedule page is now **antennas by time** (VE6KDX's design).
+- **Time slots** replace "plans" and "when to switch". Each slot starts at a UTC time or at sunrise or sunset, and has an **antenna matrix**: one row per antenna (ANT1, ANT2, RX_A, RX_B on a 6700), one column per band, tick where each band listens. Modes per band sit under the matrix (WSPR, FT8, FT4, CW; WSPR, FST4W, FST4, CW on 630 and 2200 m).
+- **Two band sets that take turns**: give a slot a swap time (4, 6, 8 or 10 min) and Set 1 and Set 2 alternate for as long as the slot lasts, so more bands get skimmed than the radio has receivers. Set 1 is teal, Set 2 amber, everywhere on the page. Each band shows automatically whether it STAYS, is in SET 1 ONLY or SET 2 ONLY, runs SIDE BY SIDE or MOVES ANT.
+- **Turns retune in place**: a fraction of a second after the even minute, before any WSPR transmission starts, OctoSkim retunes only the receivers that change (frequency, antenna, panadapter centre and IQ stream width) without closing anything. Bands in both sets are not touched, and the changed bands still get their whole slot. A WSPR decode of the slot that just ended carries on with its own copy of the audio. If the two sets need different numbers of slices or IQ streams, a turn sets the radio up again instead (the page warns about this).
+- **Side by side**: tick a band on two antennas and it gets a receiver on each SCU. WSPRnet gets one spot per station: the better copy (spots are held 30 s to compare). The new **Antenna comparison** card shows, per band, stations heard on each antenna, on both and on only one, and the average dB difference, also within the same slot.
+- **The radio's limits are checked as you tick**: receivers (slices plus IQ streams, less any slices you keep) and antennas per SCU, including your SmartSDR slices and the 2 m APRS slice. A tick that won't fit is refused.
+- CW bands can name their antenna (`cw_bands=20/ANT2,630/RX_B`); a band can be in the list twice, once per antenna.
+- Up to 16 band sets (was 8). Old plans carry over: those in the schedule become one-set time slots, the rest are listed under "Band sets not on a time slot".
+- The header pill shows the slot and set ("Night: Set 2 → Set 1 04:30").
+- **One band editor** (VE6KDX): Settings > Bands and slices now uses the same antenna matrix instead of the old band tiles with an antenna drop-down each, so side by side and a band on any antenna work there too, and the CW mode in the matrix is the CW skimmer band. While the schedule is on, the page shows the band set running now (it follows each turn) with an **Edit on the Schedule page** button, and leaves the bands and CW bands to the schedule; saving other settings no longer sends the bands, so it can't undo a turn that happened since the page loaded.
+- **Easier to see** (VE6KDX): tick boxes and round choices are drawn in OctoSkim's own style with a clear blue tick, instead of the browser's small white ones, and "How OctoSkim uses the radio" is three cards like the setup page. Buttons and drop-downs keep their size, so pages don't need more scrolling.
+- FST4 shows where it runs (VE6KDX): the tab is "FT8/FT4/FST4" when the FST4 module is on, and the Console names a 630/2200 m slice "WSPR+FST4" (or +FST4W). Bands that come from an IQ stream are marked **IQ** next to the band name on the Schedule page and in Settings > Bands and slices.
+- **IQ streams always listen on the right antenna**: the radio could open an IQ stream's panadapter on the antenna it last used for that band and ignore the one asked for, so a band could sit on the wrong input all night. OctoSkim now checks what the radio reports and moves it, and the Status page shows each stream's antenna (red while it is being fixed). This also makes the per-antenna preamp setting work: it was being ignored because OctoSkim misread the radio's antenna field.
+- **Console labels**: band segment names (FT8, FT4, WSPR) no longer print on top of each other.
+- **No more false FST4 decodes with your own call**: the FST4 decoder no longer uses your call as a decoding hint (OctoSkim never transmits), so made-up lines like "VE6KDX 5R9KDS/R JB99 ?" stop appearing. Hints for CQ calls stay on.
+- **Switch a time slot off**: each slot has a Slot on / Slot off switch. An off slot keeps its band sets but never runs, shows greyed out, and the slot before it simply carries on. Handy for keeping Day and Night only without deleting the other slots.
+- **Edits go live by themselves**: change the band set that is on the air (add CW to a band, say) and the schedule puts the change on the radio at the next even minute, retuning in place where it can. Before, it waited for the next turn or time slot.
+- **"Gone quiet" warning**: when a WSPR or FT8/FT4 receiver that was decoding well (10 or more in an hour) goes a whole hour with no decodes while its audio keeps coming, the run bar turns amber and names the band, its WSPR card says "Gone quiet", and the log has a `[watch]` line. A wrong antenna, preamp or amplifier band is the usual reason; a band that has simply closed is the other. It clears with the next decode.
+- **CW skimmer ignores steady carriers**: carriers that fade slowly or sit just above the noise (a comb of carriers leaking through a filter, say) no longer show as signals "being copied". Keyed CW goes up and down within every half second; a carrier doesn't.
+- **Compact Schedule page** (VE6KDX): the switch, status and today's timeline share one strip, the time slots are a row of small buttons, and the slot's settings (name, start, swap, Set 1 / Set 2, Slot on, Run now, Delete) sit on one line. Modes are small buttons two by two, and the three summary cards are one line under the matrix, with the legend behind a ?. The whole slot editor fits on the screen without scrolling. The Antenna comparison can be folded away, and it updates by itself.
+- **More swap times**: every 4, 6, 8, 10, 12, 16, 20, 30 or 60 minutes (a drop-down).
+- **Antenna changes that move an SCU go live**: moving a band from RX_B to RX_A while ANT1 stays on the air means ANT1 has to move from SCU A to SCU B. The radio doesn't do that by itself, so OctoSkim now sets the radio up again for that turn or edit (a few seconds) instead of retuning in place. Before, nothing happened until a Stop and Start.
+- Console: back to full height after a visit to the WSPR or FT8 page, and IQ streams in its list show their antenna (two 20 m streams side by side can be told apart).
+- Fix: IQ stream band names were cut to 3 characters inside the engine ("220" for 2200 m).
+
+## 0.36.0 (2026-12-23): CW skimming on 630 m and 2200 m
+
+- New: tick 630m or 2200m under Settings > CW skimmer to copy CW on the LF bands too (VE6KDX's request). Each band gets a narrow 24 kHz IQ stream that covers the whole band (472-479 kHz, 135.7-137.8 kHz) on the panadapter of the band's WSPR slice, so it costs no extra receiver and listens on the same antenna (often an RX-only loop). WSPR, FST4W and FST4 on those slices carry on unchanged. Spots go to the CW page, the panadapter, PSKReporter and the telnet port like the other CW bands. It counts as one of the 4 IQ streams.
+- Includes 0.35.1 (no more duplicate WSPR spots).
+
+## 0.35.1 (2026-12-22): no more duplicate WSPR spots
+
+- Strong WSPR stations were also reported 12 Hz either side of their real frequency, 15-20 dB weaker (wspr.rocks counts them as "dupes"; about 9% of spots). OctoSkim placed each audio packet in the slot with a clock offset that moved slightly on every packet, so samples slipped about 12 times a second and made ghost copies that the decoder found. The audio now stays in one unbroken line and the offset only steps when it has drifted 20 ms. Affected slices and IQ bands alike, back to the FlexSkim days.
+
 ## 0.35.0 (2026-12-22): easier to learn, modules, and SmartSDR stays smooth
 
 ### Easier to learn

@@ -13,6 +13,8 @@
 
 #define STATE_MAX_SLICES 12
 #define STATE_HISTORY 20000
+#define QUIET_BUCKETS 12   ///< 10-minute buckets: the last hour and the hour before it
+#define QUIET_BEFORE_MIN 10 ///< decodes in the hour before that make an hour of silence worth a warning
 
 enum run_state { RS_STOPPED, RS_CONNECTING, RS_RUNNING, RS_RECONNECTING, RS_ERROR };
 
@@ -29,6 +31,12 @@ struct slice_status {
     int64_t last_slot;     ///< Start of the last decoded slot
     int last_decodes;
     double last_fill;
+    // "Gone quiet" watch (0.37.0): decodes per 10-minute bucket over the last 2 hours
+    int64_t qb_id[QUIET_BUCKETS];   ///< bucket number (slot / 600) held in each entry
+    int qb_dec[QUIET_BUCKETS];      ///< decodes in that bucket
+    int qb_slots[QUIET_BUCKETS];    ///< slots decoded in that bucket (0 = no audio then)
+    int64_t last_hit;               ///< start of the last slot with a decode
+    bool quiet_logged;
 };
 
 struct decode_entry {
@@ -59,6 +67,9 @@ void state_slice_src(int i, const char *src);
 void state_slice_slot(int i, int64_t slot, int decodes, double fill);
 void state_add_decode(const struct decode_entry *e);
 void state_clear_history(void);
+/// Minutes a slice has gone without a decode after decoding well (0 = fine); *before = decodes in the hour before.
+bool state_slice_get(int i, struct slice_status *out);
+int state_quiet_min(const struct slice_status *s, int64_t now, int *before);
 
 /// JSON renderers for the web API. Return bytes written or -1 if the buffer was too small.
 int state_json(char *out, size_t len, const char *extra_json_fields);

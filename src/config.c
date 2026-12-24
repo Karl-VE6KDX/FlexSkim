@@ -410,14 +410,21 @@ int config_set(struct config *c, const char *key, const char *v) {
     }
     if (!strcmp(key, "cw_bands")) {
         // Comma-separated band names (meters) that iq_band_centre() knows; at most 4 (the radio's DAX IQ channels).
-        char tmp[64], out[32] = "";
+        // A band can name its antenna, "20/ANT2", and appear twice on two antennas, side by side (0.37.0).
+        char tmp[96], out[sizeof(c->cw_bands)] = "";
         if (strlen(v) >= sizeof(tmp)) return -1;
         snprintf(tmp, sizeof(tmp), "%s", v);
         int n = 0;
         for (char *save = NULL, *t = strtok_r(tmp, ", ", &save); t; t = strtok_r(NULL, ", ", &save)) {
+            char *sl = strchr(t, '/');
+            if (sl) {
+                *sl = '\0';
+                if (!ant_name_ok(sl + 1)) return -1;
+                for (char *q = sl + 1; *q; ++q) *q = (char) toupper((unsigned char) *q);
+            }
             if (iq_band_centre(t) <= 0 || !strcmp(t, "60") || !strcmp(t, "60m") || ++n > 4) return -1; // 60 m: IQ for digital modes only
             const size_t l = strlen(out);
-            snprintf(out + l, sizeof(out) - l, "%s%s", l ? "," : "", t);
+            snprintf(out + l, sizeof(out) - l, "%s%s%s%s", l ? "," : "", t, sl ? "/" : "", sl ? sl + 1 : "");
         }
         return copy_str(c->cw_bands, sizeof(c->cw_bands), out);
     }
@@ -471,8 +478,9 @@ int config_set(struct config *c, const char *key, const char *v) {
         c->keep_slice[m] = '\0';
         return 0;
     }
-    if (!strncmp(key, "plan", 4) && isdigit((unsigned char) key[4]) && !key[5]) {
-        const int k = key[4] - '1';
+    if (!strncmp(key, "plan", 4) && isdigit((unsigned char) key[4]) && key[4] != '0' &&
+        (!key[5] || (isdigit((unsigned char) key[5]) && !key[6]))) {
+        const int k = atoi(key + 4) - 1;
         if (k < 0 || k >= MAX_PLANS) return -1;
         if (parse_plan(c, k, v)) return -1;
         // keep the list packed: count = last used slot
@@ -563,9 +571,11 @@ static int parse_plan(struct config *c, int k, const char *v) {
     return 0;
 }
 
-/// "06:00>Day,sunset-60>Night": up to MAX_SCHED entries, each a UTC time or sunrise/sunset with a minute offset.
+/// "06:00>Day,sunset-60>Night|Night 2|6": up to MAX_SCHED time slots, each a UTC time or sunrise/sunset with a minute
+/// offset, then a band set (plan), or two band sets and the minutes after which they take turns (0.37.0: 2-60, even, so
+/// every swap falls between two WSPR slots).
 static int check_sched(const char *v) {
-    char tmp[400];
+    char tmp[sizeof(((struct config *) 0)->sched)];
     if (strlen(v) >= sizeof(tmp)) return -1;
     snprintf(tmp, sizeof(tmp), "%s", v);
     int n = 0;
@@ -573,7 +583,18 @@ static int check_sched(const char *v) {
         char *gt = strchr(e, '>');
         if (!gt || ++n > MAX_SCHED) return -1;
         *gt = '\0';
-        if (!plan_name_ok(gt + 1)) return -1;
+        if (*e == '!') ++e; // a time slot switched off (0.37.0): kept, never runs
+        char *p1 = gt + 1, *p2 = strchr(p1, '|');
+        if (p2) {
+            *p2++ = '\0';
+            char *mins = strchr(p2, '|');
+            if (!mins) return -1;
+            *mins++ = '\0';
+            char *end;
+            const long m = strtol(mins, &end, 10);
+            if (*end || m < 2 || m > 60 || m % 2 || !plan_name_ok(p2) || !strcmp(p1, p2)) return -1;
+        }
+        if (!plan_name_ok(p1)) return -1;
         int hh, mm, off;
         char sign;
         if (sscanf(e, "%d:%d", &hh, &mm) == 2 && hh >= 0 && hh < 24 && mm >= 0 && mm < 60 && strlen(e) <= 5) continue;

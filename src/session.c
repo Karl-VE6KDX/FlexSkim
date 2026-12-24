@@ -884,6 +884,7 @@ static void *iq_udp_main(void *arg) {
     uint8_t buf[9000];
     uint64_t total = 0;
     while (atomic_load(&g.running)) {
+        atomic_fetch_add(&g.iq_gen, 1);
         const ssize_t len = recv(g.iq_udp_fd, (void *) buf, sizeof(buf), 0);
         if (len <= 0) continue;
         if (total++ == 0 && g.verbose) fprintf(stderr, "[iq] first packet on the IQ port (%zd bytes)\n", len);
@@ -1018,6 +1019,47 @@ static void preopen_iq_pans(void) {
     }
 }
 
+/// Width and centre of the IQ stream for plan pl (iq_rate = the CW width from Settings).
+static void iq_geometry(const struct iq_plan *pl, int iq_rate, bool verbose, int *rate_out, double *half_out, double *centre_out) {
+    const char *t = pl->band;
+    const double low = iq_band_low(t);
+    // What the digital modes need: FT8/FT4 dial .. +3.2 kHz, WSPR's audio window (dial + 0.3 .. 2.7 kHz).
+    double lo = 0, hi = 0;
+    if (pl->f8) lo = lo ? fmin(lo, pl->f8mhz) : pl->f8mhz, hi = fmax(hi, pl->f8mhz + 0.0032);
+    if (pl->f4) lo = lo ? fmin(lo, pl->f4mhz) : pl->f4mhz, hi = fmax(hi, pl->f4mhz + 0.0032);
+    if (pl->w) lo = lo ? fmin(lo, pl->wmhz + 0.0003) : pl->wmhz + 0.0003, hi = fmax(hi, pl->wmhz + 0.0027);
+    if (pl->ap) lo = lo ? fmin(lo, pl->apmhz + 0.0012) : pl->apmhz + 0.0012, hi = fmax(hi, pl->apmhz + 0.0022);
+    int rate;
+    double half, centre;
+    if (pl->cw && low < 1.0) {
+        // 630 m / 2200 m (0.36.0): the whole band fits in the narrowest stream; centre it on the band, which also
+        // keeps the band's WSPR slice (whose panadapter it shares) well inside the edges.
+        rate = 24000;
+        half = rate * 0.45 / 1e6;
+        centre = iq_band_centre(t);
+    } else if (pl->cw) {
+        // From the band's bottom edge (3 kHz below), where the CW is busiest, at the width set in Settings, or
+        // wider if a ticked mode would fall outside.
+        rate = iq_rate;
+        while (hi > 0 && hi > low - 0.003 + 2 * (rate * 0.45 / 1e6) && rate < 192000) rate *= 2;
+        half = rate * 0.45 / 1e6;
+        centre = low + half - 0.003;
+        if (hi > centre + half) {
+            centre = hi - half;
+            if (verbose) fprintf(stderr, "[iq %sm] moved up to reach %.4f MHz: CW below %.4f MHz is not covered\n", t, hi, centre - half);
+        }
+    } else {
+        // Only the digital modes: the narrowest stream that holds them (VE6KDX: more headroom for the radio).
+        rate = 192000;
+        const int rates[] = {24000, 48000, 96000, 192000};
+        for (int r = 0; r < 4; ++r)
+            if (hi - lo + 0.001 <= 2 * (rates[r] * 0.45 / 1e6)) { rate = rates[r]; break; }
+        half = rate * 0.45 / 1e6;
+        centre = (lo + hi) / 2;
+    }
+    *rate_out = rate, *half_out = half, *centre_out = centre;
+}
+
 static void setup_iq(void) {
     const struct config *cfg = &g.run_cfg;
     if (!niqp) return;
@@ -1026,34 +1068,9 @@ static void setup_iq(void) {
         const struct iq_plan *pl = &iqp[k];
         const char *t = pl->band;
         const double low = iq_band_low(t);
-        // What the digital modes need: FT8/FT4 dial .. +3.2 kHz, WSPR's audio window (dial + 0.3 .. 2.7 kHz).
-        double lo = 0, hi = 0;
-        if (pl->f8) lo = lo ? fmin(lo, pl->f8mhz) : pl->f8mhz, hi = fmax(hi, pl->f8mhz + 0.0032);
-        if (pl->f4) lo = lo ? fmin(lo, pl->f4mhz) : pl->f4mhz, hi = fmax(hi, pl->f4mhz + 0.0032);
-        if (pl->w) lo = lo ? fmin(lo, pl->wmhz + 0.0003) : pl->wmhz + 0.0003, hi = fmax(hi, pl->wmhz + 0.0027);
-        if (pl->ap) lo = lo ? fmin(lo, pl->apmhz + 0.0012) : pl->apmhz + 0.0012, hi = fmax(hi, pl->apmhz + 0.0022);
         int rate;
         double half, centre;
-        if (pl->cw) {
-            // From the band's bottom edge (3 kHz below), where the CW is busiest, at the width set in Settings, or
-            // wider if a ticked mode would fall outside.
-            rate = cfg->iq_rate;
-            while (hi > 0 && hi > low - 0.003 + 2 * (rate * 0.45 / 1e6) && rate < 192000) rate *= 2;
-            half = rate * 0.45 / 1e6;
-            centre = low + half - 0.003;
-            if (hi > centre + half) {
-                centre = hi - half;
-                fprintf(stderr, "[iq %sm] moved up to reach %.4f MHz: CW below %.4f MHz is not covered\n", t, hi, centre - half);
-            }
-        } else {
-            // Only the digital modes: the narrowest stream that holds them (VE6KDX: more headroom for the radio).
-            rate = 192000;
-            const int rates[] = {24000, 48000, 96000, 192000};
-            for (int r = 0; r < 4; ++r)
-                if (hi - lo + 0.001 <= 2 * (rates[r] * 0.45 / 1e6)) { rate = rates[r]; break; }
-            half = rate * 0.45 / 1e6;
-            centre = (lo + hi) / 2;
-        }
+        iq_geometry(pl, cfg->iq_rate, true, &rate, &half, &centre);
         struct iq_stream *s = low > 0 ? iq_add(t, centre, k + 1, rate) : NULL;
         if (!s) continue;
         s->want_cw = pl->cw;
@@ -1075,7 +1092,8 @@ static void setup_iq(void) {
             const int idx = g.ch[i].slice_idx;
             const int64_t w = idx >= 0 ? atomic_load(&g.want_hz[idx]) : 0;
             const double f = (double) (w > 0 ? w : atomic_load(&g.ch[i].dial_hz)) / 1e6 + 0.0015;
-            if (idx >= 0 && f > low - 0.01 && f < low + 2 * half + 0.05 && g.slices[idx].pan)
+            if (idx >= 0 && f > low - 0.01 && f < low + 2 * half + 0.05 && g.slices[idx].pan &&
+                (!g.want_ant[idx][0] || !strcmp(g.want_ant[idx], s->ant))) // same antenna (side by side: 0.37.0)
                 pan = g.slices[idx].pan, wspr = f, wspr_idx = idx,
                 pan_mode = g.ch[i].ftx_mode == 8 ? "FT8" : g.ch[i].ftx_mode == 4 ? "FT4" : "WSPR";
         }
@@ -1287,6 +1305,30 @@ static void fix_moved_slices(void) {
 
 /// Preamp (rfgain) per antenna from Settings, on OctoSkim's own panadapters (0.28.1). The radio sets the gain per
 /// receiver (SCU), so every pan on that antenna shares it. Checked every few seconds; 3 tries per pan per session.
+/// IQ-only panadapters are opened with "display pan c ... ant=", but the radio can ignore ant= and open the pan on the
+/// antenna it last used for that band (band persistence). Then the stream silently listens to the wrong input: on
+/// VE6KDX's 6700 80 m and 160 m heard nothing for a night (24-Dec). Compare with what the radio reports for each
+/// pan and move it; 3 tries per stream per session, each logged.
+static void fix_iq_pan_ant(void) {
+    static uint32_t tried_pan[8];
+    static int tries[8];
+    for (int k = 0; k < iq_count() && k < 8; ++k) {
+        struct iq_stream *s = iq_get(k);
+        if (!s || !s->pan || !s->ant[0]) continue;
+        if (tried_pan[k] != s->pan) tried_pan[k] = s->pan, tries[k] = 0;
+        char have[12] = "";
+        pthread_mutex_lock(&g.disc_lock);
+        for (int i = 0; i < 32; ++i)
+            if (g.radio_pans[i].alive && g.radio_pans[i].id == s->pan) snprintf(have, sizeof(have), "%s", g.radio_pans[i].ant);
+        pthread_mutex_unlock(&g.disc_lock);
+        snprintf(s->ant_radio, sizeof(s->ant_radio), "%s", have);
+        if (!have[0] || !strcmp(have, s->ant) || tries[k] >= 3) continue;
+        ++tries[k];
+        fprintf(stderr, "[iq %sm] the radio has the panadapter on %s, not %s: moving it\n", s->band, have, s->ant);
+        flex_api_send(&g.api, "display pan set 0x%08X rxant=%s", s->pan, s->ant);
+    }
+}
+
 static void fix_pan_gain(void) {
     const uint32_t mine[3] = {g.api.handle, g.iq_api_open ? g.iq_api.handle : 0, g.gui_handle};
     if (!g.rfg_step) { // ask the radio once for its preamp range (the 6700 goes to +40 dB), for the Settings choices
@@ -1350,15 +1392,25 @@ static bool apply_live(const struct config *nw, const struct config *old) {
     // 1. Antennas. Each of OctoSkim's own HF slices takes the antenna its band now has.
     char want[16][8];
     int nslice = 0;
+    // The slices the new settings want (IQ bands taken out). A band can be on two slices with two antennas (side by
+    // side, 0.37.0): each slice takes the first unused entry at its frequency, its own antenna's first.
+    struct config sl = *nw;
+    struct iq_plan tmp_iq[IQ_MAX];
+    int ntmp = 0;
+    double tmp_ap = 0;
+    plan_receivers(&sl, tmp_iq, &ntmp, &tmp_ap);
+    bool used_e[MAX_FREQS] = {false};
     pthread_mutex_lock(&g.disc_lock);
-    for (int idx = 0; idx < 16; ++idx) {
-        want[idx][0] = 0;
-        if (!g.created[idx] || idx == g.aprs_idx) continue;
-        const double f = (double) atomic_load(&g.want_hz[idx]) / 1e6;
-        for (int i = 0; i < nw->nfreqs; ++i)
-            if (fabs(nw->freqs[i] - f) < 1e-6) snprintf(want[idx], 8, "%s", config_band_ant(nw, i));
-        if (want[idx][0]) nslice++;
-    }
+    for (int pass = 0; pass < 2; ++pass)
+        for (int idx = 0; idx < 16; ++idx) {
+            if (pass == 0) want[idx][0] = 0;
+            if (!g.created[idx] || idx == g.aprs_idx || want[idx][0]) continue;
+            const double f = (double) atomic_load(&g.want_hz[idx]) / 1e6;
+            for (int i = 0; i < sl.nfreqs && !want[idx][0]; ++i)
+                if (!used_e[i] && fabs(sl.freqs[i] - f) < 1e-6 && (pass == 1 || !strcmp(config_band_ant(&sl, i), g.want_ant[idx])))
+                    snprintf(want[idx], 8, "%s", config_band_ant(&sl, i)), used_e[i] = true;
+        }
+    for (int idx = 0; idx < 16; ++idx) nslice += want[idx][0] != 0;
     pthread_mutex_unlock(&g.disc_lock);
     // A band not on one of those slices (an IQ stream, or left out) whose antenna changed needs a new setup.
     for (int i = 0; i < nw->nfreqs; ++i) {
@@ -1422,6 +1474,439 @@ static bool apply_live(const struct config *nw, const struct config *old) {
         }
     fix_pan_gain();
     fprintf(stderr, "[live] settings applied without restarting (%d slice%s)\n", nslice, nslice == 1 ? "" : "s");
+    return true;
+}
+
+
+// ---------- band sets taking turns (0.37.0) ----------
+// A time slot can alternate between two band sets every few minutes. At each turn the receivers whose band stays
+// are not touched at all; the others are retuned where they are (slice tune, panadapter centre, rxant, IQ rate),
+// the way SmartSDR moves a slice to another band, and only their decoders start again. Nothing is closed or opened
+// on the radio, so the radio (and SmartSDR's audio) sees no more than a few VFO moves. A turn the receivers can't make
+// that way (another number of slices or IQ streams, a third antenna, APRS changes) sets up again instead.
+
+/// Waits until the loop counter `gen` has moved on twice (the thread finished whatever it was doing), or ~1 s.
+static void wait_gen(_Atomic uint64_t *gen) {
+    const uint64_t g0 = atomic_load(gen);
+    for (int i = 0; i < 100 && atomic_load(gen) < g0 + 2 && atomic_load(&g.running); ++i) sleep_ms(10);
+}
+
+/// Stops the threads using channel c: the audio and assembler threads skip it, and any decode of it finishes.
+static void channel_pause(struct channel *c) {
+    atomic_store(&c->paused, true);
+    if (c->slice_idx >= 0) wait_gen(&g.udp_gen); // slice audio comes in on the DAX thread,
+    else wait_gen(&g.iq_gen);                     // WSPR from IQ on the IQ thread
+    wait_gen(&g.asm_gen);
+    pthread_mutex_lock(&g.job_lock);
+    // A WSPR slot that is decoding carries on with its own buffer (channel_free_job); an FT8/FT4 decode takes a moment,
+    // so wait for it, and give a slot that is still queued a few seconds to be picked up (0.37.0: turns retune just
+    // after the even minute, while the last slot's decodes are running).
+    for (int i = 0; i < 1000 && ((c->job_busy && (c->ftx_mode || c->job_orphan)) || (c->job_ready && i < 150) ||
+                                 c->lf[0].busy || c->lf[1].busy); ++i) {
+        pthread_mutex_unlock(&g.job_lock);
+        sleep_ms(20);
+        pthread_mutex_lock(&g.job_lock);
+    }
+    if (c->job_ready) fprintf(stderr, "[%s] last slot dropped: no decoder was free before the turn\n", chan_name(c));
+    c->job_ready = false;
+    c->lf[0].ready = c->lf[1].ready = false;
+    pthread_mutex_unlock(&g.job_lock);
+    for (const struct audio_block *b; (b = rb_consumer_peek(&c->rb)) != NULL;) rb_consumer_release(&c->rb);
+}
+
+/// Frees a paused channel's job buffer, or leaves it to the WSPR decode still using it (it frees it when done).
+static void channel_free_job(struct channel *c) {
+    pthread_mutex_lock(&g.job_lock);
+    if (c->job_busy && !c->job_orphan) c->job_orphan = c->job_buf;
+    else free(c->job_buf);
+    c->job_buf = NULL;
+    pthread_mutex_unlock(&g.job_lock);
+}
+
+/// Sets up a paused slice channel's decoding for its new dial (the DAX stream itself carries on). Returns false if out
+/// of memory.
+static bool channel_retune_slice(struct channel *c, int64_t dial) {
+    slot_assembler_free(&c->sa);
+    lf_free(c);
+#ifdef HAVE_CW
+    ftx_audio_stop(c->ftxa);
+    c->ftxa = NULL;
+#endif
+    channel_free_job(c);
+    char fband[8] = "";
+    c->ftx_mode = 0;
+    c->ftx_bandname[0] = 0;
+#ifdef HAVE_CW
+    c->ftx_mode = ftx_mode_for_dial(dial / 1e6, fband, sizeof(fband));
+#endif
+    const int period = c->ftx_mode ? 15 : 120;
+    c->first_full_slot = ((int64_t) time(NULL) / period + 1) * period;
+    atomic_store(&c->dial_hz, dial);
+    atomic_store(&c->dial_changed_at, (int64_t) time(NULL));
+    if (slot_assembler_init(&c->sa, c->ftx_mode == 8 ? MODE_FT8 : c->ftx_mode == 4 ? MODE_FT4 : MODE_WSPR, 0.0,
+                            on_slot_complete, c) != 0 ||
+        !(c->job_buf = calloc(c->sa.capture_n, sizeof(float))) || (!c->ftx_mode && !lf_setup(c, dial)))
+        return false;
+#ifdef HAVE_CW
+    if (c->ftx_mode) {
+        c->ftxa = ftx_audio_start(fband, c->ftx_mode, on_ftx_decode, NULL);
+        snprintf(c->ftx_bandname, sizeof(c->ftx_bandname), "%s", fband);
+    }
+#endif
+    const int n = (int) (c - g.ch);
+    state_slice_update(n, c->letter, c->dax_ch, dial);
+    state_slice_mode(n, c->ftx_mode == 8 ? "FT8" : c->ftx_mode == 4 ? "FT4" : "WSPR");
+    return true;
+}
+
+/// A WSPR-from-IQ channel for stream k (letter '1'+k), added while the session runs. Returns it, or NULL.
+static struct channel *channel_add_iq_wspr(int k, double wmhz) {
+    const int n = atomic_load(&g.nch);
+    if (n >= MAX_CHANNELS) return NULL;
+    struct channel *c = &g.ch[n];
+    memset(c, 0, sizeof(*c));
+    atomic_init(&c->paused, true);
+    c->letter = (char) ('1' + k);
+    c->slice_idx = -1;
+    c->iq_idx = k;
+    atomic_init(&c->dial_hz, llround(wmhz * 1e6));
+    atomic_init(&c->dial_changed_at, 0);
+    atomic_init(&c->pk_last_min, -1);
+    atomic_init(&c->lost_last_min, -1);
+    c->first_full_slot = ((int64_t) time(NULL) / 120 + 1) * 120;
+    if (rb_init(&c->rb, RING_BLOCKS) != 0 || slot_assembler_init(&c->sa, MODE_WSPR, 0.0, on_slot_complete, c) != 0 ||
+        !(c->job_buf = calloc(c->sa.capture_n, sizeof(float))))
+        return NULL;
+    atomic_store(&g.nch, n + 1); // the threads see it from now on (paused until it is set up)
+    return c;
+}
+
+static bool same_mhz(double a, double b) { return fabs(a - b) < 2e-6; }
+
+/// What a slice receiver decodes, so a turn prefers to move a slice to a band it decodes the same way.
+static int slice_kind(double mhz) {
+#ifdef HAVE_CW
+    return mhz < 0.5 ? 100 : ftx_mode_for_dial(mhz, NULL, 0);
+#else
+    return mhz < 0.5 ? 100 : 0;
+#endif
+}
+
+/// Makes the turn to band set nw_in (effective settings) in place. Returns false if it can't (the caller sets up again).
+/// Which receiver (SCU) each antenna gets on a 2-SCU radio, as the radio does it: RX_A on A, RX_B on B, the others on
+/// whichever is free, in order. scu[i] = 'A', 'B' or 0.
+static void scu_assign(char used[][8], int n, char *scu) {
+    bool a = false, b = false;
+    for (int i = 0; i < n; ++i) {
+        scu[i] = 0;
+        if (!strcmp(used[i], "RX_A")) scu[i] = 'A', a = true;
+        if (!strcmp(used[i], "RX_B")) scu[i] = 'B', b = true;
+    }
+    for (int i = 0; i < n; ++i)
+        if (!scu[i]) {
+            if (!a) scu[i] = 'A', a = true;
+            else if (!b) scu[i] = 'B', b = true;
+        }
+}
+
+static bool swap_in_place(const struct config *nw_in) {
+    const double t_start = now_s();
+    struct config nw = *nw_in;
+    struct iq_plan np[IQ_MAX];
+    int nnp = 0;
+    double ap_mhz = 0;
+    plan_receivers(&nw, np, &nnp, &ap_mhz);
+    const struct config *rc = &g.run_cfg;
+    if (nw.aprs != rc->aprs || !same_mhz(nw.aprs_mhz, rc->aprs_mhz) || !same_mhz(nw.aprs_hf, rc->aprs_hf) ||
+        (ap_mhz > 0) != (aprs_hf_slice_mhz > 0) || nw.manage_slices != rc->manage_slices) {
+        fprintf(stderr, "[turn] APRS or the radio mode differ between the band sets: setting up again\n");
+        return false;
+    }
+    // The slices OctoSkim has now (not the 2 m slice), in the order of the channels.
+    int old_idx[16], nold = 0;
+    for (int i = 0; i < atomic_load(&g.nch); ++i)
+        if (g.ch[i].slice_idx >= 0 && g.ch[i].aprs != 1) old_idx[nold++] = g.ch[i].slice_idx;
+    if (nold != nw.nfreqs) {
+        fprintf(stderr, "[turn] %d slice(s) now, %d in the next band set: setting up again\n", nold, nw.nfreqs);
+        return false;
+    }
+    int nold_iq = iq_count();
+    for (int k = 0; k < nold_iq; ++k)
+        if (!iq_get(k)->stream_id) {
+            fprintf(stderr, "[turn] IQ stream %d isn't running: setting up again\n", k + 1);
+            return false;
+        }
+    if (nold_iq != nnp) {
+        fprintf(stderr, "[turn] %d IQ stream(s) now, %d in the next band set: setting up again\n", nold_iq, nnp);
+        return false;
+    }
+    // Slices: the ones already on a wanted band and antenna stay; the others take the remaining bands, preferring one
+    // that decodes the same way and is on the same antenna.
+    int slice_to[16]; // new band index for old slice i, -1 = not yet
+    bool band_taken[MAX_FREQS] = {false};
+    for (int i = 0; i < nold; ++i) {
+        slice_to[i] = -1;
+        const int idx = old_idx[i];
+        for (int j = 0; j < nw.nfreqs && slice_to[i] < 0; ++j)
+            if (!band_taken[j] && same_mhz(atomic_load(&g.want_hz[idx]) / 1e6, nw.freqs[j]) &&
+                !strcmp(g.want_ant[idx], config_band_ant(&nw, j)))
+                slice_to[i] = j, band_taken[j] = true;
+    }
+    for (int pass = 0; pass < 3; ++pass)
+        for (int i = 0; i < nold; ++i) {
+            if (slice_to[i] >= 0) continue;
+            const int idx = old_idx[i];
+            const int kind = slice_kind(atomic_load(&g.want_hz[idx]) / 1e6);
+            for (int j = 0; j < nw.nfreqs && slice_to[i] < 0; ++j) {
+                if (band_taken[j]) continue;
+                const bool k_ok = slice_kind(nw.freqs[j]) == kind, a_ok = !strcmp(g.want_ant[idx], config_band_ant(&nw, j));
+                if ((pass == 0 && k_ok && a_ok) || (pass == 1 && (k_ok || a_ok)) || pass == 2) slice_to[i] = j, band_taken[j] = true;
+            }
+        }
+    // IQ streams: the same, by band, antenna and modes.
+    int iq_to[IQ_MAX];
+    bool plan_taken[IQ_MAX] = {false};
+    for (int k = 0; k < nold_iq; ++k) {
+        iq_to[k] = -1;
+        const struct iq_plan *o = &iqp[k];
+        for (int j = 0; j < nnp && iq_to[k] < 0; ++j) {
+            const struct iq_plan *q = &np[j];
+            if (!plan_taken[j] && !strcmp(o->band, q->band) && !strcmp(o->ant, q->ant) && o->cw == q->cw && o->w == q->w &&
+                o->f8 == q->f8 && o->f4 == q->f4 && o->ap == q->ap && same_mhz(o->wmhz, q->wmhz) &&
+                same_mhz(o->f8mhz, q->f8mhz) && same_mhz(o->f4mhz, q->f4mhz) && same_mhz(o->apmhz, q->apmhz))
+                iq_to[k] = j, plan_taken[j] = true;
+        }
+    }
+    for (int pass = 0; pass < 2; ++pass)
+        for (int k = 0; k < nold_iq; ++k) {
+            if (iq_to[k] >= 0) continue;
+            for (int j = 0; j < nnp && iq_to[k] < 0; ++j)
+                if (!plan_taken[j] && (pass == 1 || !strcmp(iqp[k].ant, np[j].ant))) iq_to[k] = j, plan_taken[j] = true;
+        }
+    // What can't move in place: HF APRS moving between streams, or a stream sharing a slice's panadapter that changes.
+    for (int k = 0; k < nold_iq; ++k) {
+        const struct iq_plan *o = &iqp[k], *q = &np[iq_to[k]];
+        const bool changes = memcmp(o, q, sizeof(*o)) != 0;
+        if (changes && (o->ap || q->ap)) {
+            fprintf(stderr, "[turn] HF APRS moves to another IQ stream: setting up again\n");
+            return false;
+        }
+        if (!changes) continue;
+        const uint32_t pan = iq_get(k)->pan;
+        pthread_mutex_lock(&g.disc_lock);
+        bool shared = false;
+        for (int i = 0; i < nold; ++i) shared |= g.slices[old_idx[i]].pan == pan;
+        pthread_mutex_unlock(&g.disc_lock);
+        if (shared) {
+            fprintf(stderr, "[turn] the %sm IQ stream shares a slice's panadapter: setting up again\n", o->band);
+            return false;
+        }
+    }
+    for (int i = 0; i < nold; ++i) {
+        const int idx = old_idx[i];
+        const bool changes = !same_mhz(atomic_load(&g.want_hz[idx]) / 1e6, nw.freqs[slice_to[i]]) ||
+                             strcmp(g.want_ant[idx], config_band_ant(&nw, slice_to[i]));
+        if (!changes) continue;
+        pthread_mutex_lock(&g.disc_lock);
+        const uint32_t pan = g.slices[idx].pan;
+        pthread_mutex_unlock(&g.disc_lock);
+        for (int k = 0; k < nold_iq; ++k)
+            if (pan && iq_get(k)->pan == pan) {
+                fprintf(stderr, "[turn] slice %c carries the %sm IQ stream: setting up again\n", (char) ('A' + idx), iqp[k].band);
+                return false;
+            }
+    }
+    // One antenna per receiver (SCU): the next set's antennas, the 2 m slice's and SmartSDR's own slices'.
+    {
+        char used[12][8];
+        int nu = 0;
+        const char *list[40];
+        int nl = 0;
+        for (int j = 0; j < nw.nfreqs; ++j) list[nl++] = config_band_ant(&nw, j);
+        for (int j = 0; j < nnp; ++j) list[nl++] = np[j].ant;
+        const int nfreqs_list_start = nl;
+        if (g.aprs_idx >= 0 && g.created[g.aprs_idx]) list[nl++] = g.want_ant[g.aprs_idx];
+        char ops[16][8];
+        pthread_mutex_lock(&g.disc_lock);
+        for (int k = 0; k < 16 && nl < 40; ++k)
+            if (slice_is_operators(k) && g.slices[k].rxant[0]) snprintf(ops[k], 8, "%s", g.slices[k].rxant), list[nl++] = ops[k];
+        pthread_mutex_unlock(&g.disc_lock);
+        for (int j = 0; j < nl; ++j) {
+            bool dup = !list[j][0];
+            for (int q = 0; q < nu && !dup; ++q) dup = !strcmp(used[q], list[j]);
+            if (!dup && nu < 12) snprintf(used[nu++], 8, "%s", list[j]);
+        }
+        if (rc->scus > 0 && nu > rc->scus) {
+            fprintf(stderr, "[turn] the next band set needs %d antennas (with SmartSDR's slices) and the radio has %d receivers: "
+                            "setting up again\n", nu, rc->scus);
+            return false;
+        }
+        // An antenna that stays on the air but has to change receiver: RX_A only works on SCU A and RX_B on SCU B, so
+        // ANT1 going from "with RX_B" to "with RX_A" means its panadapters move from SCU A to SCU B. The radio doesn't
+        // move a panadapter to the other SCU when only another one's antenna changes (VE6KDX 24-Dec: 20 m RX_B -> RX_A
+        // did nothing until a restart), so set the radio up again, which opens everything on the right SCU.
+        if (rc->scus >= 2) {
+            const char *olist[40];
+            int no = 0;
+            for (int i = 0; i < nold && no < 40; ++i) olist[no++] = g.want_ant[old_idx[i]];
+            for (int k = 0; k < nold_iq && no < 40; ++k) olist[no++] = iqp[k].ant;
+            for (int j = nfreqs_list_start; j < nl && no < 40; ++j) olist[no++] = list[j]; // 2 m and SmartSDR's: the same
+            char oscu[12], nscu[12];
+            char oused[12][8];
+            int nou = 0;
+            for (int j = 0; j < no; ++j) {
+                bool dup = !olist[j][0];
+                for (int q = 0; q < nou && !dup; ++q) dup = !strcmp(oused[q], olist[j]);
+                if (!dup && nou < 12) snprintf(oused[nou++], 8, "%s", olist[j]);
+            }
+            scu_assign(oused, nou, oscu);
+            scu_assign(used, nu, nscu);
+            for (int a = 0; a < nou; ++a)
+                for (int b = 0; b < nu; ++b)
+                    if (!strcmp(oused[a], used[b]) && oscu[a] && nscu[b] && oscu[a] != nscu[b]) {
+                        fprintf(stderr, "[turn] %s moves from SCU %c to SCU %c in the next band set: setting up again\n",
+                                used[b], oscu[a], nscu[b]);
+                        return false;
+                    }
+        }
+    }
+
+    // From here on the radio is changed. The session's settings first: the decoders read them (630/2200 m modes...).
+    struct config *run = &g.run_cfg;
+    snprintf(run->lf630, sizeof(run->lf630), "%s", nw.lf630);
+    snprintf(run->lf2200, sizeof(run->lf2200), "%s", nw.lf2200);
+    snprintf(run->sched_plan, sizeof(run->sched_plan), "%s", nw.sched_plan);
+    snprintf(run->cw_bands, sizeof(run->cw_bands), "%s", nw.cw_bands);
+    run->iq_rate = nw.iq_rate;
+    int moved = 0, kept = 0;
+    char what[400] = "";
+    size_t wo = 0;
+    // Slices.
+    for (int i = 0; i < nold; ++i) {
+        const int idx = old_idx[i], j = slice_to[i];
+        const double f = nw.freqs[j];
+        const char *ant = config_band_ant(&nw, j);
+        const bool new_f = !same_mhz(atomic_load(&g.want_hz[idx]) / 1e6, f), new_a = strcmp(g.want_ant[idx], ant) != 0;
+        if (!new_f && !new_a) { kept++; continue; }
+        struct channel *c = channel_by_slice(idx);
+        const double was = atomic_load(&g.want_hz[idx]) / 1e6;
+        if (c) channel_pause(c);
+        atomic_store(&g.want_hz[idx], llround(f * 1e6));
+        g.nfixes[idx] = 0;
+        g.fixed_at[idx] = (int64_t) time(NULL);
+        if (new_a) {
+            snprintf(g.want_ant[idx], sizeof(g.want_ant[idx]), "%s", ant);
+            flex_api_send(&g.api, "slice set %d rxant=%s", idx, ant);
+        }
+        if (new_f) tune_slice(idx, f, "(next band set)");
+        pthread_mutex_lock(&g.disc_lock);
+        const uint32_t pan = g.slices[idx].pan;
+        pthread_mutex_unlock(&g.disc_lock);
+        if (pan)
+            flex_api_send(&g.api, "display pan set 0x%08X center=%.6f bandwidth=%.6f", pan, f + 0.0015,
+                          zoom_bw_mhz(run->pan_zoom_khz > 0 ? run->pan_zoom_khz : 20));
+        wspr_slice_settings(idx, f);
+        if (c) {
+            if (!channel_retune_slice(c, llround(f * 1e6))) {
+                fprintf(stderr, "out of memory\n");
+                return false;
+            }
+            state_slice_ant((int) (c - g.ch), ant);
+            atomic_store(&c->paused, false);
+        }
+        moved++;
+        wo += (size_t) snprintf(what + wo, wo < sizeof(what) ? sizeof(what) - wo : 0, "%sslice %c %.4f>%.4f%s%s", wo ? ", " : "",
+                                c ? c->letter : (char) ('A' + idx), was, f, new_a ? " on " : "", new_a ? ant : "");
+    }
+    // IQ streams.
+    struct iq_plan neworder[IQ_MAX];
+    for (int k = 0; k < nold_iq; ++k) {
+        struct iq_stream *s = iq_get(k);
+        const struct iq_plan *q = &np[iq_to[k]];
+        neworder[k] = *q;
+        if (!memcmp(&iqp[k], q, sizeof(*q))) { kept++; continue; }
+        // Unhook the decoders from the IQ thread, then stop them.
+        struct cw_band *cb = atomic_exchange(&s->cw, NULL);
+        struct ftx_band *fb = atomic_exchange(&s->ftx, NULL);
+        atomic_store(&s->tap_user, NULL);
+        atomic_store(&s->tap_user2, NULL);
+        wait_gen(&g.iq_gen);
+#ifdef HAVE_CW
+        if (cb) cw_band_stop(cb);
+        if (fb) ftx_band_stop(fb);
+#else
+        (void) cb, (void) fb;
+#endif
+        struct channel *wc = NULL;
+        for (int i = 0; i < atomic_load(&g.nch); ++i)
+            if (g.ch[i].iq_idx == k && g.ch[i].aprs == 0) wc = &g.ch[i];
+        if (wc) {
+            channel_pause(wc);
+            ddc_free(wc->ddc);
+            wc->ddc = NULL;
+        }
+        int rate;
+        double half, centre;
+        iq_geometry(q, run->iq_rate, false, &rate, &half, &centre);
+        const bool new_a = strcmp(s->ant, q->ant) != 0;
+        flex_api_send(&g.api, "display pan set 0x%08X center=%.6f bandwidth=%.6f", s->pan, centre, rate / 1e6);
+        if (new_a) flex_api_send(&g.api, "display pan set 0x%08X rxant=%s", s->pan, q->ant);
+        if (rate != s->rate_set) iq_cmd(s, NULL, 0, "stream set 0x%08X daxiq_rate=%d", s->stream_id, rate);
+        const char *was = iqp[k].band;
+        wo += (size_t) snprintf(what + wo, wo < sizeof(what) ? sizeof(what) - wo : 0, "%sIQ %d %sm>%sm%s%s", wo ? ", " : "", k + 1,
+                                was, q->band, new_a ? " on " : "", new_a ? q->ant : "");
+        snprintf(s->band, sizeof(s->band), "%s", q->band);
+        s->centre_mhz = centre;
+        s->rate_set = rate;
+        s->want_cw = q->cw, s->want8 = q->f8, s->want4 = q->f4, s->want_wspr = q->w, s->want_aprs = q->ap;
+        snprintf(s->ant, sizeof(s->ant), "%s", q->ant);
+        s->ftx_tried = s->cw_failed = s->warned = false;
+        s->note[0] = 0;
+        s->first_tick = 0;
+        iqp[k] = *q; // wspr_tap and the log name the stream by iqp[]
+        if (q->w) {
+            if (!wc) wc = channel_add_iq_wspr(k, q->wmhz);
+            if (wc) {
+                slot_assembler_free(&wc->sa);
+                channel_free_job(wc);
+                if (slot_assembler_init(&wc->sa, MODE_WSPR, 0.0, on_slot_complete, wc) != 0 ||
+                    !(wc->job_buf = calloc(wc->sa.capture_n, sizeof(float)))) {
+                    fprintf(stderr, "out of memory\n");
+                    return false;
+                }
+                wc->first_full_slot = ((int64_t) time(NULL) / 120 + 1) * 120;
+                atomic_store(&wc->dial_hz, llround(q->wmhz * 1e6));
+                atomic_store(&wc->dial_changed_at, (int64_t) time(NULL));
+                wc->clk_off_set = false;
+                wc->idle = false;
+                snprintf(wc->iq_ant, sizeof(wc->iq_ant), "%s", q->ant);
+                snprintf(wc->iq_band, sizeof(wc->iq_band), "%s", q->band);
+                const int n = (int) (wc - g.ch);
+                char src[16];
+                snprintf(src, sizeof(src), "IQ %sm", q->band);
+                state_slice_update(n, wc->letter, 0, atomic_load(&wc->dial_hz));
+                state_slice_ant(n, q->ant);
+                state_slice_mode(n, "WSPR");
+                state_slice_src(n, src);
+                atomic_store(&wc->paused, false); // cw_start_streams gives it a new ddc once the stream runs at its rate
+            }
+        } else if (wc) {
+            wc->idle = true; // stays paused until a band set has WSPR on this stream again
+            const int n = (int) (wc - g.ch);
+            state_slice_mode(n, "idle");
+            state_slice_src(n, "this band set: no WSPR here");
+        }
+        moved++;
+    }
+    memcpy(iqp, neworder, sizeof(struct iq_plan) * (size_t) nold_iq);
+    // The session's slice list as the next set has it.
+    run->nfreqs = nw.nfreqs;
+    memcpy(run->freqs, nw.freqs, sizeof(run->freqs));
+    run->nants = nw.nants;
+    memcpy(run->ants, nw.ants, sizeof(run->ants));
+    atomic_fetch_add(&g.swaps_done, 1);
+    fprintf(stderr, "[turn] band set \"%s\": %d receiver(s) retuned in place in %.1f s (%.1f s after the minute), %d untouched%s%s\n",
+            nw.sched_plan, moved, now_s() - t_start, fmod(now_s(), 60.0), kept, wo ? ": " : "", what);
     return true;
 }
 
@@ -2079,8 +2564,18 @@ slices_ready:
             pthread_mutex_unlock(&g.cfg_lock);
             if (!cfg->manage_slices || !apply_live(&nw, &od)) atomic_store(&g.restart, true);
         }
+        if (atomic_exchange(&g.swap_req, false)) {
+            pthread_mutex_lock(&g.cfg_lock);
+            const struct config nw = g.swap_cfg;
+            pthread_mutex_unlock(&g.cfg_lock);
+            if (!cfg->manage_slices || !swap_in_place(&nw)) {
+                atomic_fetch_add(&g.swaps_restarted, 1);
+                atomic_store(&g.restart, true);
+            }
+        }
         fix_moved_slices();
         if (tick % 20 == 10) fix_pan_gain();
+        if (tick % 10 == 5) fix_iq_pan_ant();
         if (!cfg->manage_slices && tick % 60 == 59 && follow_set_changed(cfg)) {
             // The operator opened, closed or retuned a slice: set up again with the new set (0.34.1)
             fprintf(stderr, "[slices] your slices changed in SmartSDR: setting up again\n");
@@ -2238,6 +2733,8 @@ out:
 #endif
         free(g.ch[i].job_buf);
         g.ch[i].job_buf = NULL;
+        free(g.ch[i].job_orphan); // decoders have stopped by now
+        g.ch[i].job_orphan = NULL;
         ddc_free(g.ch[i].ddc);
         g.ch[i].ddc = NULL;
     }

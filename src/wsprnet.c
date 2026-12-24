@@ -14,6 +14,7 @@ int wsprnet_start(const char *base_url, const char *rcall, const char *rgrid) {
     return -1;
 }
 void wsprnet_stop(void) {}
+unsigned long wsprnet_merged(void) { return 0; }
 void wsprnet_stats(unsigned long *sent, unsigned long *failed, int *queued) {
     *sent = *failed = 0;
     *queued = 0;
@@ -169,13 +170,62 @@ static void url_escape(const char *in, char *out, size_t len) {
     out[o] = '\0';
 }
 
+// A band skimmed on two antennas at once (side by side, 0.37.0) decodes each station twice in the same slot. Spots wait
+// here for a few seconds so only the better copy of each one goes to WSPRnet.
+#define PEND_LEN 600
+#define PEND_HOLD_S 30
+static struct pend {
+    char key[64];      // slot/call/band/mode, "" = free
+    int64_t slot, dial;
+    struct decode_result r;
+    int mode;
+    time_t due;
+} pend[PEND_LEN];
+static unsigned long merged; // second copies left out
+
+static void spot_url(char *url, size_t len, int64_t slot_start, int64_t dial_hz, const struct decode_result *r, int mode) {
+    const time_t t = (time_t) slot_start;
+    struct tm tm;
+    gmtime_r(&t, &tm);
+    char call[64], grid[32];
+    url_escape(r->callsign, call, sizeof(call));
+    url_escape(r->grid, grid, sizeof(grid));
+    char dbm[16] = "";
+    if (r->power_dbm != INT32_MIN) snprintf(dbm, sizeof(dbm), "%d", r->power_dbm);
+    snprintf(url, len,
+             "%s?function=wspr&rcall=%s&rgrid=%s&rqrg=%.6f&date=%02d%02d%02d&time=%02d%02d&sig=%d&dt=%.1f"
+             "&drift=%d&tqrg=%.6f&tcall=%s&tgrid=%s&dbm=%s&version=%s&mode=%d",
+             base, rcall_esc, rgrid_esc, dial_hz / 1e6, tm.tm_year % 100, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour,
+             tm.tm_min, r->snr_db, r->dt_s, r->drift_hz, (dial_hz + r->audio_freq_hz) / 1e6, call, grid, dbm,
+             WSPRNET_VERSION, mode);
+}
+
+/// Moves held spots whose time has come (all when stopping) into the queue. Caller holds q_lock.
+static void pend_flush(time_t now, bool all) {
+    for (int i = 0; i < PEND_LEN && q_count < QUEUE_LEN; ++i) {
+        if (!pend[i].key[0] || (!all && pend[i].due > now)) continue;
+        spot_url(queue[q_tail], URL_LEN, pend[i].slot, pend[i].dial, &pend[i].r, pend[i].mode);
+        q_stage[q_tail] = 0;
+        q_tail = (q_tail + 1) % QUEUE_LEN;
+        q_count++;
+        pend[i].key[0] = 0;
+    }
+}
+
+static bool pend_any(void) { // caller holds q_lock
+    for (int k = 0; k < PEND_LEN; ++k)
+        if (pend[k].key[0]) return true;
+    return false;
+}
+
 static void *worker_main(void *arg) {
     (void) arg;
     char url[URL_LEN];
     pthread_mutex_lock(&q_lock);
-    while (running || q_count > 0 || n_later > 0) {
+    while (running || q_count > 0 || n_later > 0 || pend_any()) {
         // Put waiting reports whose time has come back in the queue (all of them when stopping).
         const time_t now = time(NULL);
+        pend_flush(now, !running);
         for (int i = 0; i < n_later && q_count < QUEUE_LEN;) {
             if (running && later[i].due > now) {
                 ++i;
@@ -280,23 +330,47 @@ void wsprnet_report_mode(int64_t slot_start, int64_t dial_hz, const struct decod
         return;
     }
 
-    const time_t t = (time_t) slot_start;
-    struct tm tm;
-    gmtime_r(&t, &tm);
+    pthread_mutex_lock(&q_lock);
+    const time_t now = time(NULL);
     for (int i = 0; i < n; ++i) {
-        char call[64], grid[32];
-        url_escape(r[i].callsign, call, sizeof(call));
-        url_escape(r[i].grid, grid, sizeof(grid));
-        char dbm[16] = "";
-        if (r[i].power_dbm != INT32_MIN) snprintf(dbm, sizeof(dbm), "%d", r[i].power_dbm);
-        snprintf(url, sizeof(url),
-                 "%s?function=wspr&rcall=%s&rgrid=%s&rqrg=%.6f&date=%02d%02d%02d&time=%02d%02d&sig=%d&dt=%.1f"
-                 "&drift=%d&tqrg=%.6f&tcall=%s&tgrid=%s&dbm=%s&version=%s&mode=%d",
-                 base, rcall_esc, rgrid_esc, dial_mhz, tm.tm_year % 100, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour,
-                 tm.tm_min, r[i].snr_db, r[i].dt_s, r[i].drift_hz, (dial_hz + r[i].audio_freq_hz) / 1e6,
-                 call, grid, dbm, WSPRNET_VERSION, mode);
-        enqueue(url);
+        char key[64];
+        snprintf(key, sizeof(key), "%lld/%s/%lld/%d", (long long) slot_start, r[i].callsign, (long long) (dial_hz / 100000), mode);
+        int hit = -1, free_i = -1;
+        for (int k = 0; k < PEND_LEN && hit < 0; ++k) {
+            if (!pend[k].key[0]) {
+                if (free_i < 0) free_i = k;
+                continue;
+            }
+            if (!strcmp(pend[k].key, key)) hit = k;
+        }
+        if (hit >= 0) { // the same station in the same slot on the same band, from the other antenna: keep the better
+            merged++;
+            if (r[i].snr_db > pend[hit].r.snr_db) pend[hit].r = r[i], pend[hit].dial = dial_hz;
+            continue;
+        }
+        if (free_i < 0) { // full: send what is held now to make room
+            pend_flush(now, true);
+            for (int k = 0; k < PEND_LEN && free_i < 0; ++k)
+                if (!pend[k].key[0]) free_i = k;
+            if (free_i < 0) {
+                failed++;
+                continue;
+            }
+        }
+        struct pend *e = &pend[free_i];
+        snprintf(e->key, sizeof(e->key), "%s", key);
+        e->slot = slot_start, e->dial = dial_hz, e->r = r[i], e->mode = mode;
+        e->due = now + PEND_HOLD_S;
     }
+    pthread_cond_signal(&q_cond);
+    pthread_mutex_unlock(&q_lock);
+}
+
+unsigned long wsprnet_merged(void) {
+    pthread_mutex_lock(&q_lock);
+    const unsigned long m = merged;
+    pthread_mutex_unlock(&q_lock);
+    return m;
 }
 
 void wsprnet_stats(unsigned long *s, unsigned long *f, int *q) {
@@ -304,6 +378,7 @@ void wsprnet_stats(unsigned long *s, unsigned long *f, int *q) {
     *s = sent;
     *f = failed;
     *q = q_count + n_later;
+    for (int k = 0; k < PEND_LEN; ++k) *q += pend[k].key[0] != 0;
     pthread_mutex_unlock(&q_lock);
 }
 
@@ -311,7 +386,7 @@ void wsprnet_stop(void) {
     if (!running) return;
     pthread_mutex_lock(&q_lock);
     running = false;
-    const int pending = q_count + n_later;
+    const int pending = q_count + n_later + (pend_any() ? 1 : 0);
     pthread_cond_broadcast(&q_cond);
     pthread_mutex_unlock(&q_lock);
     if (pending) fprintf(stderr, "[wsprnet] sending %d queued report(s) before exit\n", pending);

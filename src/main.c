@@ -152,7 +152,7 @@ void on_status(uint32_t from, int ntok, char **tok, void *user) {
                 g.radio_pans[at].alive = true;
             }
             if (at >= 0 && ch) g.radio_pans[at].handle = (uint32_t) strtoul(ch, NULL, 16);
-            const char *ant = flex_kv(ntok, tok, "ant"), *rfg = flex_kv(ntok, tok, "rfgain");
+            const char *ant = flex_kv(ntok, tok, "rxant") ? flex_kv(ntok, tok, "rxant") : flex_kv(ntok, tok, "ant"), *rfg = flex_kv(ntok, tok, "rfgain");
             if (at >= 0 && ant) snprintf(g.radio_pans[at].ant, sizeof(g.radio_pans[at].ant), "%s", ant);
             if (at >= 0 && rfg) { g.radio_pans[at].rfgain = atoi(rfg); g.radio_pans[at].has_rfgain = true; }
         }
@@ -261,6 +261,17 @@ void udp_register(void) {
     sendto(g.udp_fd, reg, (size_t) n, 0, (struct sockaddr *) &g.radio_addr, sizeof(g.radio_addr));
 }
 
+/// The audio's time offset (PC clock minus sample clock) as used to place samples in a slot. The estimate moves with
+/// every packet: it follows the quickest arrival and creeps up 1 ms/s between quick ones. Placing each packet with
+/// it made the samples slip one place about 12 times a second (a skipped or overwritten sample each time), which
+/// put copies of every strong WSPR signal 12 Hz either side, 15-20 dB down, that wsprd decoded and OctoSkim reported
+/// as extra spots (VE6KDX, 22-Dec: 895 of 9440 spots on 21-Dec were such duplicates). So the samples stay in an
+/// unbroken line and the offset only steps when the estimate has moved more than 20 ms away (rare; WSPR and FT8
+/// don't mind 20 ms) or on the first packet.
+static double hold_offset(double used, double estimate, bool have_used) {
+    return (!have_used || fabs(estimate - used) > 0.020) ? estimate : used;
+}
+
 void *udp_main(void *arg) {
     (void) arg;
     uint8_t buf[2048];
@@ -269,6 +280,7 @@ void *udp_main(void *arg) {
     double last_reg = 0.0;
 
     while (atomic_load(&g.running)) {
+        atomic_fetch_add(&g.udp_gen, 1); // channel_pause waits for this to move
         // With udp_register, repeat the registration until the radio starts sending us anything.
         if (g.use_udp_register && total == 0 && now_s() - last_reg > 2.0) {
             udp_register();
@@ -292,6 +304,7 @@ void *udp_main(void *arg) {
             continue;
         }
         struct channel *c = channel_by_stream(p.stream_id);
+        if (c && atomic_load(&c->paused)) continue; // being retuned to its next band (0.37.0)
         if (!c) {
             // Log each stream OctoSkim didn't ask for once, so a stream arriving under an unexpected number shows up.
             static uint32_t seen_ids[32];
@@ -431,7 +444,9 @@ void *udp_main(void *arg) {
             c->clk_off = fmin(c->clk_off + 0.001 * dur, d);
         }
         if (!ts_ok) c->pc_timed++;
-        double t0 = c->stream_t + c->clk_off;
+        c->clk_used = hold_offset(c->clk_used, c->clk_off, c->clk_used_set);
+        c->clk_used_set = true;
+        double t0 = c->stream_t + c->clk_used;
 
         struct audio_block *blk = rb_producer_slot(&c->rb);
         if (!blk) continue;
@@ -466,7 +481,9 @@ void on_slot_complete(int64_t slot_start, const float *buf, size_t n, double fil
         state_slice_slot((int) (c - g.ch), slot_start, -1, fill);
         return;
     }
-    if (atomic_load(&c->dial_changed_at) >= slot_start) {
+    // Retuned after the slot began? A turn retunes a fraction of a second after the even minute (0.37.0), before any
+    // WSPR transmission starts (1 s in), so a change in the slot's first second still leaves the whole slot.
+    if (atomic_load(&c->dial_changed_at) > slot_start + (c->ftx_mode ? 0 : 1)) {
         fprintf(stderr, "[%s] %s slot skipped: retuned during the slot\n", chan_name(c), ts);
         return;
     }
@@ -513,10 +530,12 @@ void *assembler_main(void *arg) {
     (void) arg;
     uint64_t last_drops[MAX_CHANNELS] = {0};
     while (atomic_load(&g.running)) {
+        atomic_fetch_add(&g.asm_gen, 1);
         bool any = false;
         const int nch = atomic_load(&g.nch);
         for (int i = 0; i < nch; ++i) {
             struct channel *c = &g.ch[i];
+            if (atomic_load(&c->paused)) continue;
             const struct audio_block *b;
             while ((b = rb_consumer_peek(&c->rb)) != NULL) {
                 if (c->aprs) { // APRS: a continuous stream, no slots
@@ -577,9 +596,10 @@ struct iq_plan iqp[IQ_MAX];
 int niqp;
 char left_out[200]; // bands that didn't fit this radio's slices/panadapters (shown on the page)
 
-static struct iq_plan *iqp_find(const char *band) {
-    for (int k = 0; k < niqp; ++k)
-        if (!strcmp(iqp[k].band, band)) return &iqp[k];
+/// The plan for `band` on antenna `ant` ("" = any antenna).
+static struct iq_plan *iqp_find(struct iq_plan *list, int n, const char *band, const char *ant) {
+    for (int k = 0; k < n; ++k)
+        if (!strcmp(list[k].band, band) && (!ant[0] || !strcmp(list[k].ant, ant))) return &list[k];
     return NULL;
 }
 
@@ -587,20 +607,19 @@ double aprs_hf_slice_mhz; // HF APRS on a slice of its own this session (0 = non
 
 /// HF APRS (0.30.0): from the band's IQ stream if this session has one, else a USB slice of its own, opened after the
 /// other HF slices (so it is the one left out when the radio runs short).
-static void plan_aprs_hf(void) {
-    struct config *cfg = &g.run_cfg;
-    aprs_hf_slice_mhz = 0;
+static void plan_aprs_hf(struct config *cfg, struct iq_plan *list, int n, double *slice_mhz, bool quiet) {
+    *slice_mhz = 0;
     const double f = cfg->aprs_hf;
     if (f <= 0) return;
     const char *band = iq_band_of(f);
-    for (int k = 0; band && k < niqp; ++k) {
-        if (strcmp(iqp[k].band, band) != 0) continue;
-        iqp[k].ap = true, iqp[k].apmhz = f;
-        fprintf(stderr, "[aprs] HF APRS %.4f MHz from the %sm IQ stream\n", f, band);
+    for (int k = 0; band && k < n; ++k) {
+        if (strcmp(list[k].band, band) != 0) continue;
+        list[k].ap = true, list[k].apmhz = f;
+        if (!quiet) fprintf(stderr, "[aprs] HF APRS %.4f MHz from the %sm IQ stream\n", f, band);
         return;
     }
     if (!cfg->manage_slices) {
-        fprintf(stderr, "[aprs] HF APRS %.4f MHz needs a slice, and OctoSkim is not opening slices: not decoded\n", f);
+        if (!quiet) fprintf(stderr, "[aprs] HF APRS %.4f MHz needs a slice, and OctoSkim is not opening slices: not decoded\n", f);
         return;
     }
     if (cfg->nfreqs >= MAX_FREQS) return;
@@ -614,11 +633,11 @@ static void plan_aprs_hf(void) {
     memcpy(cfg->ants[cfg->nfreqs], a, sizeof(a));
     cfg->freqs[cfg->nfreqs++] = f;
     cfg->nants = cfg->nfreqs;
-    aprs_hf_slice_mhz = f;
-    fprintf(stderr, "[aprs] HF APRS %.4f MHz on a slice of its own\n", f);
+    *slice_mhz = f;
+    if (!quiet) fprintf(stderr, "[aprs] HF APRS %.4f MHz on a slice of its own\n", f);
 }
 
-static void plan_iq_bands_inner(void);
+static void plan_iq_inner(struct config *cfg, struct iq_plan *list, int *nlist, bool quiet);
 
 /// Removes the tokens WSPR ("W") or FST4/FST4W ("F...") from an lf630/lf2200 value.
 static void lf_strip(char *v, size_t n, bool keep_w, bool keep_f) {
@@ -680,46 +699,73 @@ struct config config_effective(const struct config *in) {
 
 /// Works out the IQ bands for this session and takes their frequencies out of g.run_cfg's slices.
 void plan_iq_bands(void) {
-    plan_iq_bands_inner();
-    plan_aprs_hf();
+    plan_iq_inner(&g.run_cfg, iqp, &niqp, false);
+    plan_aprs_hf(&g.run_cfg, iqp, niqp, &aprs_hf_slice_mhz, false);
 }
 
-static void plan_iq_bands_inner(void) {
-    struct config *cfg = &g.run_cfg;
-    niqp = 0;
-    memset(iqp, 0, sizeof(iqp));
-    char tmp[32];
+void plan_receivers(struct config *cfg, struct iq_plan *list, int *nlist, double *aprs_slice_mhz) {
+    plan_iq_inner(cfg, list, nlist, true);
+    plan_aprs_hf(cfg, list, *nlist, aprs_slice_mhz, true);
+}
+
+static void plan_iq_inner(struct config *cfg, struct iq_plan *list, int *nlist, bool quiet) {
+    int n_iq = 0;
+    memset(list, 0, sizeof(struct iq_plan) * IQ_MAX);
+    char tmp[sizeof(cfg->cw_bands)];
     snprintf(tmp, sizeof(tmp), "%s", cfg->cw_bands);
-    for (char *save = NULL, *t = strtok_r(tmp, ",", &save); t && niqp < IQ_MAX; t = strtok_r(NULL, ",", &save)) {
+    for (char *save = NULL, *t = strtok_r(tmp, ",", &save); t && n_iq < IQ_MAX; t = strtok_r(NULL, ",", &save)) {
+        char *sl = strchr(t, '/'); // "20/ANT2": the band's own antenna (0.37.0)
+        if (sl) *sl++ = '\0';
         if (iq_band_low(t) <= 0) continue;
-        struct iq_plan *p = &iqp[niqp++];
+        struct iq_plan *p = &list[n_iq++];
         snprintf(p->band, sizeof(p->band), "%s", t);
         p->cw = true;
-        snprintf(p->ant, sizeof(p->ant), "%s", cfg->antenna[0] ? cfg->antenna : "ANT1");
+        snprintf(p->ant, sizeof(p->ant), "%s", sl && sl[0] ? sl : cfg->antenna[0] ? cfg->antenna : "ANT1");
+        p->ant_named = sl && sl[0];
+        // 630 m / 2200 m CW (0.36.0): listen on the antenna of the band's WSPR slice (often an RX-only loop), whose
+        // panadapter the stream shares. Those slices stay slices: their FST4/FST4W decoders need the slice audio.
+        const double lo = iq_band_low(t);
+        if (lo > 0 && lo < 1.0 && !p->ant_named)
+            for (int i = 0; i < cfg->nfreqs; ++i)
+                if (cfg->freqs[i] >= lo - 0.003 && cfg->freqs[i] <= lo + 0.010) {
+                    snprintf(p->ant, sizeof(p->ant), "%s", config_band_ant(cfg, i));
+                    break;
+                }
     }
+    *nlist = n_iq;
     if (!cfg->iq_auto || !cfg->manage_slices) return;
-    // Count the ticked modes per band.
+    // Count the ticked modes per band and antenna (a band on two antennas is two receivers, side by side: 0.37.0).
     const char *bandof[MAX_FREQS];
     for (int i = 0; i < cfg->nfreqs; ++i) {
         const char *b = iq_band_of(cfg->freqs[i]);
-        bandof[i] = b && iq_band_low(b) > 0 ? b : NULL;
+        bandof[i] = b && iq_band_low(b) > 0 && iq_band_low(b) >= 1.0 ? b : NULL; // 630/2200 m slices stay slices
     }
     bool take[MAX_FREQS] = {false};
     for (int i = 0; i < cfg->nfreqs; ++i) {
         if (!bandof[i]) continue;
+        const char *ant = config_band_ant(cfg, i);
         int same = 0;
-        for (int k = 0; k < cfg->nfreqs; ++k) same += bandof[k] && !strcmp(bandof[k], bandof[i]);
-        struct iq_plan *p = iqp_find(bandof[i]);
+        for (int k = 0; k < cfg->nfreqs; ++k)
+            same += bandof[k] && !strcmp(bandof[k], bandof[i]) && !strcmp(config_band_ant(cfg, k), ant);
+        // The band's CW stream: on this antenna, or (a CW band whose antenna isn't named) the band's first antenna.
+        struct iq_plan *p = iqp_find(list, n_iq, bandof[i], ant);
+        if (!p) {
+            struct iq_plan *cw = iqp_find(list, n_iq, bandof[i], "");
+            bool claimed = false; // another antenna of this band already took that CW stream
+            for (int k = 0; cw && k < i; ++k) claimed |= take[k] && bandof[k] && !strcmp(bandof[k], bandof[i]);
+            if (cw && !cw->ant_named && !cw->ant_set && !claimed) p = cw;
+        }
         if (!p && same < 2) continue;  // one mode on a band without CW: an ordinary slice
         if (!p) {
-            if (niqp >= IQ_MAX) {
-                fprintf(stderr, "[iq] %sm has %d modes ticked, but all %d IQ streams are in use: it gets a slice per mode\n",
-                        bandof[i], same, IQ_MAX);
+            if (n_iq >= IQ_MAX) {
+                if (!quiet)
+                    fprintf(stderr, "[iq] %sm has %d modes ticked, but all %d IQ streams are in use: it gets a slice per mode\n",
+                            bandof[i], same, IQ_MAX);
                 continue;
             }
-            p = &iqp[niqp++];
+            p = &list[n_iq++];
             snprintf(p->band, sizeof(p->band), "%s", bandof[i]);
-            snprintf(p->ant, sizeof(p->ant), "%s", config_band_ant(cfg, i));
+            snprintf(p->ant, sizeof(p->ant), "%s", ant);
             p->ant_set = true;
         }
 #ifdef HAVE_CW
@@ -730,10 +776,11 @@ static void plan_iq_bands_inner(void) {
         if (m == 8) p->f8 = true, p->f8mhz = cfg->freqs[i];
         else if (m == 4) p->f4 = true, p->f4mhz = cfg->freqs[i];
         else p->w = true, p->wmhz = cfg->freqs[i];
-        if (p->cw && !p->ant_set) snprintf(p->ant, sizeof(p->ant), "%s", config_band_ant(cfg, i)); // the band's own antenna
+        if (p->cw && !p->ant_set) snprintf(p->ant, sizeof(p->ant), "%s", ant); // the band's own antenna
         p->ant_set = true;
         take[i] = true;
     }
+    *nlist = n_iq;
     // The slices are what is left.
     int n = 0;
     for (int i = 0; i < cfg->nfreqs; ++i) {
@@ -746,10 +793,10 @@ static void plan_iq_bands_inner(void) {
         memcpy(cfg->ants[n], a, sizeof(a));
         n++;
     }
-    for (int k = 0; k < niqp; ++k) {
-        const struct iq_plan *p = &iqp[k];
+    for (int k = 0; k < n_iq && !quiet; ++k) {
+        const struct iq_plan *p = &list[k];
         if (!p->w && !p->f8 && !p->f4) continue;
-        fprintf(stderr, "[iq] %sm from one IQ stream:%s%s%s%s\n", p->band, p->cw ? " CW" : "", p->w ? " WSPR" : "",
+        fprintf(stderr, "[iq] %sm on %s from one IQ stream:%s%s%s%s\n", p->band, p->ant, p->cw ? " CW" : "", p->w ? " WSPR" : "",
                 p->f8 ? " FT8" : "", p->f4 ? " FT4" : "");
     }
     if (n != cfg->nfreqs) cfg->nants = n;
@@ -766,8 +813,9 @@ struct ddc {
     double mr, mi, dr, di;   // input mixer phasor and its step
     double or_, oi, odr, odi; // output mixer
     uint64_t in_frames;
-    double off;              // PC time of input frame 0
+    double off;              // PC time of input frame 0: the estimate, moves with every packet
     bool off_set;
+    double off_used;         // the offset the audio is placed with (see hold_offset)
     unsigned renorm;
 };
 
@@ -810,6 +858,7 @@ void ddc_free(struct ddc *d) {
 /// IQ UDP thread: one packet's IQ (NULL = that many frames lost) for a WSPR-from-IQ channel.
 void wspr_tap(void *user, const float *iq, size_t frames) {
     struct channel *c = user;
+    if (atomic_load(&c->paused)) return;
     struct ddc *d = c->ddc;
     if (!d || !frames) return;
     if (iq) {
@@ -817,6 +866,7 @@ void wspr_tap(void *user, const float *iq, size_t frames) {
         const double t = now_s() - (double) (d->in_frames + frames) / d->rate;
         if (!d->off_set || fabs(t - d->off) > 1.0) d->off = t, d->off_set = true;
         else d->off = fmin(d->off + 0.001 * (double) frames / d->rate, t);
+        d->off_used = hold_offset(d->off_used, d->off, c->clk_off_set);
         c->clk_off_set = true;
     }
     if (!d->off_set) { d->in_frames += frames; return; }
@@ -847,7 +897,7 @@ void wspr_tap(void *user, const float *iq, size_t frames) {
         if (!blk) {
             blk = rb_producer_slot(&c->rb);
             if (!blk) continue;
-            const double t0 = d->off + ((double) (d->in_frames + i) - d->N / 2.0) / d->rate;
+            const double t0 = d->off_used + ((double) (d->in_frames + i) - d->N / 2.0) / d->rate;
             blk->t0_sec = (int64_t) floor(t0);
             blk->t0_frac = t0 - floor(t0);
             blk->n = 0;

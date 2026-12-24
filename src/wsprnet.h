@@ -18,6 +18,8 @@
 /// @return 0 on success, -1 if uploads are unavailable (built without libcurl) or init failed
 int wsprnet_start(const char *base_url, const char *rcall, const char *rgrid);
 void wsprnet_stop(void);
+/// Second copies of a spot (a band on two antennas at once) left out of the uploads so far.
+unsigned long wsprnet_merged(void);
 bool wsprnet_available(void);
 
 /// Queue reports for one slice's slot. dial_hz is the slice dial frequency, slot_start the UTC slot start.

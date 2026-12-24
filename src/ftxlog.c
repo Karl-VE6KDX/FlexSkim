@@ -62,6 +62,7 @@
 #include "wsprnet.h"
 
 #include "app.h"
+#include "compare.h"
 
 
 #ifdef HAVE_CW
@@ -555,11 +556,19 @@ void *decoder_main(void *arg) {
         }
         c->job_ready = false;
         c->job_busy = true;
+        // The job as it was handed over: a turn (0.37.0) may retune this channel while its WSPR slot decodes, and then
+        // gives it a new job_buf, leaving this one in job_orphan for us to free.
+        float *const jobbuf = c->job_buf;
+        const size_t jn = c->job_n;
+        const int64_t jslot = c->job_slot;
+        const bool jftx = c->ftx_mode != 0;
+        char jant[sizeof(c->iq_ant)];
+        snprintf(jant, sizeof(jant), "%s", c->slice_idx >= 0 ? g.want_ant[c->slice_idx] : c->iq_ant);
         pthread_mutex_unlock(&g.job_lock);
 
         const int64_t dial = c->job_dial_hz;
 #ifdef HAVE_CW
-        if (c->ftx_mode) { // FT8/FT4 slice: decodes go to the FT8/FT4 tab, spots and feeds via on_ftx_decode
+        if (jftx) { // FT8/FT4 slice: decodes go to the FT8/FT4 tab, spots and feeds via on_ftx_decode
             if (getenv("FTX_DUMP")) { // tests: the captured 12 kHz audio, one file per slice
                 char fn[64];
                 snprintf(fn, sizeof(fn), "%s-%c.f32", getenv("FTX_DUMP"), c->letter);
@@ -573,11 +582,11 @@ void *decoder_main(void *arg) {
             continue;
         }
 #endif
-        save_slot_audio(dial, c->job_slot, c->job_buf, c->job_n, "", 120);
-        const int nres = decoder_run(MODE_WSPR, c->job_buf, c->job_n, results, MAX_DECODES);
+        save_slot_audio(dial, jslot, jobbuf, jn, "", 120);
+        const int nres = decoder_run(MODE_WSPR, jobbuf, jn, results, MAX_DECODES);
         int ngood = 0, nbogus = 0;
         char hhmm[8];
-        const time_t st = (time_t) c->job_slot;
+        const time_t st = (time_t) jslot;
         strftime(hhmm, sizeof(hhmm), "%H%M", gmtime(&st));
         for (int i = 0; i < nres && dial > 0; ++i) {
             const struct decode_result *r = &results[i];
@@ -602,16 +611,25 @@ void *decoder_main(void *arg) {
                     .power_dbm = r->power_dbm,
                     .snr_db = r->snr_db,
                     .mode = "WSPR",
-                    .timestamp = c->job_slot,
+                    .timestamp = jslot,
                     .lifetime_s = SPOT_LIFETIME_S,
                 };
                 post_spot(&sp);
                 char pw[16] = "";
                 if (r->power_dbm != INT32_MIN) snprintf(pw, sizeof(pw), "%ddBm", r->power_dbm);
-                spotlist_add(SL_WSPR, r->callsign, rf, "WSPR", r->snr_db, NULL, pw, r->grid, c->job_slot);
+                spotlist_add(SL_WSPR, r->callsign, rf, "WSPR", r->snr_db, NULL, pw, r->grid, jslot);
+                { // antenna comparison (0.37.0): the band and antenna it was heard on
+                    const char *b = iq_band_of(dial / 1e6);
+                    const char *ant = jant;
+                    char lb[8] = "";
+                    if (!b && dial > 400000 && dial < 500000) b = "630";
+                    if (!b && dial > 130000 && dial < 140000) b = "2200";
+                    snprintf(lb, sizeof(lb), "%s", b ? b : "");
+                    compare_add(jslot, lb, ant, r->callsign, r->snr_db);
+                }
             }
             struct decode_entry e = {
-                .slot = c->job_slot, .letter = c->letter, .dial_hz = dial, .freq_mhz = rf, .snr = r->snr_db,
+                .slot = jslot, .letter = c->letter, .dial_hz = dial, .freq_mhz = rf, .snr = r->snr_db,
                 .dt = r->dt_s, .drift = r->drift_hz, .dbm = r->power_dbm, .reported = reportable,
             };
             snprintf(e.call, sizeof(e.call), "%.15s", r->callsign[0] ? r->callsign : "?");
@@ -625,9 +643,9 @@ void *decoder_main(void *arg) {
                    r->drift_hz, e.call, r->grid, pwr, reportable ? "" : "  (hashed call, not reported)");
         }
         fflush(stdout);
-        if (g.run_cfg.upload && nres >= 0) wsprnet_report(c->job_slot, dial, good, ngood);
+        if (g.run_cfg.upload && nres >= 0) wsprnet_report(jslot, dial, good, ngood);
         const int nkept = nres < 0 ? 0 : nres - nbogus;
-        state_slice_slot((int) (c - g.ch), c->job_slot, nkept, -1.0);
+        state_slice_slot((int) (c - g.ch), jslot, nkept, -1.0);
         fprintf(stderr, "[%s] %d decode(s) at %.6f MHz\n", chan_name(c), nkept, dial / 1e6);
 
         if (g.test_call && dial > 0) {
@@ -638,13 +656,14 @@ void *decoder_main(void *arg) {
                 .power_dbm = 23,
                 .snr_db = -20,
                 .mode = "WSPR",
-                .timestamp = c->job_slot,
+                .timestamp = jslot,
                 .lifetime_s = 600,
             };
             post_spot(&sp);
         }
 
         pthread_mutex_lock(&g.job_lock);
+        if (c->job_orphan == jobbuf) free(jobbuf), c->job_orphan = NULL;
         c->job_busy = false;
     }
     pthread_mutex_unlock(&g.job_lock);

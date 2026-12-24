@@ -85,7 +85,7 @@ static void on_lf_complete(int64_t slot_start, const float *buf, size_t n, doubl
                     fill * 100.0);
         return;
     }
-    if (atomic_load(&c->dial_changed_at) >= slot_start) return; // retuned during the period
+    if (atomic_load(&c->dial_changed_at) > slot_start + 1) return; // retuned during the period (its first second is fine)
     pthread_mutex_lock(&g.job_lock);
     if (j->busy || j->ready) {
         pthread_mutex_unlock(&g.job_lock);

@@ -29,6 +29,7 @@
 #include "ftx.h"
 #include "outfeed.h"
 #include "sched.h"
+#include "compare.h"
 #endif
 #include "decoder.h"
 #include "decoder_fst4.h"
@@ -487,6 +488,7 @@ static void support_report(struct http_response *resp) {
         {"/api/status", "Radio, PC, slices and IQ streams (/api/status)"},
         {"/api/config", "Settings (/api/config)"},
         {"/api/ftx", "FT8/FT4 bands (/api/ftx)"},
+        {"/api/compare", "Antenna comparison (/api/compare)"},
         {"/api/aprs?t=0&seq=0", "APRS (/api/aprs)"},
     };
     for (size_t k = 0; k < sizeof(parts) / sizeof(parts[0]); ++k) {
@@ -579,7 +581,7 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
                 if (*q == '"' || *q == '\\' || (unsigned char) *q < 0x20) *q = '?';
             snprintf(temp_json, sizeof(temp_json), "\"radio_temp\":{\"c\":%.1f,\"name\":\"%s\"}", temp_c, temp_name);
         }
-        char extra[3400];
+        char extra[4400];
         snprintf(extra, sizeof(extra),
                  "%s,\"version\":\"" OCTOSKIM_VERSION "\",\"profiles\":\"%s\",\"want_run\":%s,\"radio_model\":\"%s\",\"max_slices\":%d,"
                  "\"upload\":{\"enabled\":%s,\"available\":%s,\"sent\":%lu,\"failed\":%lu,\"queued\":%d}",
@@ -902,7 +904,7 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
     if (post && !strcmp(req->path, "/api/config")) {
         static const char *keys[] = {"host",   "station",       "slices", "first_dax", "gain",
                                      "decoders", "wspr_threads", "call",        "grid",   "upload",    "manage_slices",
-                                     "freqs",  "antenna",       "autostart", "keep_slice", "multiflex", "standalone", "ants", "stop_profile", "narrow_filter", "mute_slices", "slice_agc", "dsp_off", "wnb", "rfgain", "light_display", "pan_zoom_khz", "amp_mhz", "remote_control", "cw_bands", "iq_rate", "iq_auto", "scp", "ftx", "psk", "telnet_port", "wsjtx_udp", "plan1", "plan2", "plan3", "plan4", "plan5", "plan6", "plan7", "plan8", "sched_on", "sched", "sched_plan", "adif_path", "lotw_path", "n1mm_port", "cluster", "cluster_call", "cluster_pan", "spot_color", "log_detail", "save_wspr", "wspr_deep", "ftx_depth", "wspr60", "lf630", "lf2200", "aprs", "aprs_mhz", "aprs_ant", "aprs_hf", "igate", "igate_call", "igate_server", "igate_beacon", "igate_comment", "position", "ag", "ag_host", "ag_map", "modules", "setup_done"};
+                                     "freqs",  "antenna",       "autostart", "keep_slice", "multiflex", "standalone", "ants", "stop_profile", "narrow_filter", "mute_slices", "slice_agc", "dsp_off", "wnb", "rfgain", "light_display", "pan_zoom_khz", "amp_mhz", "remote_control", "cw_bands", "iq_rate", "iq_auto", "scp", "ftx", "psk", "telnet_port", "wsjtx_udp", "plan1", "plan2", "plan3", "plan4", "plan5", "plan6", "plan7", "plan8", "plan9", "plan10", "plan11", "plan12", "plan13", "plan14", "plan15", "plan16", "sched_on", "sched", "sched_plan", "adif_path", "lotw_path", "n1mm_port", "cluster", "cluster_call", "cluster_pan", "spot_color", "log_detail", "save_wspr", "wspr_deep", "ftx_depth", "wspr60", "lf630", "lf2200", "aprs", "aprs_mhz", "aprs_ant", "aprs_hf", "igate", "igate_call", "igate_server", "igate_beacon", "igate_comment", "position", "ag", "ag_host", "ag_map", "modules", "setup_done"};
         pthread_mutex_lock(&g.cfg_lock);
         struct config c = g.cfg;
         pthread_mutex_unlock(&g.cfg_lock);
@@ -1093,6 +1095,22 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
         jbuf_raw(&j, "{");
         jbuf_kv_bool(&j, "enabled", g.cfg.aprs);
         aprs_json(&j, t, sq);
+        jbuf_raw(&j, "}");
+        respond_json(resp, buf, jbuf_done(&j));
+        return;
+    }
+    if (get && !strcmp(req->path, "/api/compare")) { // antenna comparison, last hour (0.37.0)
+        const size_t cap = 16000;
+        char *buf = malloc(cap);
+        if (!buf) {
+            respond_json(resp, NULL, -1);
+            return;
+        }
+        struct jbuf j;
+        jbuf_init(&j, buf, cap);
+        jbuf_raw(&j, "{");
+        compare_json(&j, (int64_t) time(NULL));
+        jbuf_kv_int(&j, "merged", (long long) wsprnet_merged());
         jbuf_raw(&j, "}");
         respond_json(resp, buf, jbuf_done(&j));
         return;

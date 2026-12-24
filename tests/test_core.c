@@ -8,10 +8,13 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "config.h"
 #include "resample.h"
+#include "sched.h"
 #include "ring_buffer.h"
 #include "slot_timer.h"
 #include "spots.h"
+#include "state.h"
 #include "vita49.h"
 
 static void test_ring(void) {
@@ -174,7 +177,82 @@ static void test_ag(void) {
     puts("antenna genius ok");
 }
 
+/// Time slots with two band sets taking turns (0.37.0).
+static void test_turns(void) {
+    static struct config c;
+    config_defaults(&c);
+    assert(config_set(&c, "plan1", "Night|0.474200,1.836600|RX_B,ANT1||96000") == 0);
+    assert(config_set(&c, "plan2", "Night set 2|0.474200,10.138700|RX_B,ANT1||96000") == 0);
+    assert(config_set(&c, "plan3", "Day|14.095600,14.095600|ANT1,ANT2|20/ANT1,20/ANT2|96000") == 0);
+    assert(config_set(&c, "plan12", "Spare|7.038600||40|48000") == 0 && c.nplans == 12);
+    assert(config_set(&c, "sched", "00:00>Night|Night set 2|6,12:00>Day") == 0);
+    assert(config_set(&c, "sched", "00:00>Night|Night set 2|5") != 0);  // odd minutes: not between WSPR slots
+    assert(config_set(&c, "sched", "00:00>Night|Night|6") != 0);        // the same set twice
+    assert(config_set(&c, "cw_bands", "20/ANT1,20/ANT2,40") == 0 && !strcmp(c.cw_bands, "20/ANT1,20/ANT2,40"));
+    assert(config_set(&c, "cw_bands", "20/BOGUS!") != 0);
+    snprintf(c.grid, sizeof(c.grid), "DO34");
+    const int64_t day = 1797984000; // a UTC midnight
+    struct sched_state st;
+    sched_eval(&c, day + 60, &st); // 00:01: set 1
+    assert(st.slot_set[0] == 0 && st.slot_set[1] == 1 && st.swap_min == 6 && st.set == 0 && st.active == 0);
+    assert(st.swap_next == day + 360);
+    sched_eval(&c, day + 361, &st); // 00:06:01: set 2
+    assert(st.set == 1 && st.active == 1 && st.swap_t == day + 360 && st.swap_next == day + 720);
+    sched_eval(&c, day + 725, &st); // 00:12:05: set 1 again
+    assert(st.set == 0 && st.active == 0);
+    sched_eval(&c, day + 11 * 3600 + 59 * 60, &st); // 11:59: 719 min in = turn 119, set 2; no turn after noon
+    assert(st.set == 1 && st.swap_next == 0);
+    sched_eval(&c, day + 12 * 3600 + 5, &st); // 12:00:05: Day, no swap
+    assert(st.active == 2 && st.swap_min == 0 && st.slot_set[1] == -1);
+    // A slot switched off ("!") is kept but skipped: Night carries on past noon.
+    assert(config_set(&c, "sched", "00:00>Night|Night set 2|6,!12:00>Day") == 0);
+    sched_eval(&c, day + 12 * 3600 + 5, &st);
+    assert(st.slot_set[0] == 0 && st.swap_min == 6);
+    // A slot starting on an odd minute: the first turn runs to the even minute after its start plus the swap time.
+    assert(config_set(&c, "sched", "00:03>Night|Night set 2|4") == 0);
+    sched_eval(&c, day + 3 * 60 + 30, &st);
+    assert(st.set == 0 && st.swap_next == day + 4 * 60 + 240);
+    puts("time slots ok");
+}
+
+static void test_quiet(void) {
+    // 80 m WSPR decoding 5 a slot for an hour, then nothing: warned after about an hour, cleared by a decode.
+    state_init();
+    state_clear_slices();
+    const int64_t t0 = 1798000000 / 600 * 600;
+    state_slice_update(0, 'A', 1, 3568600);
+    state_slice_mode(0, "WSPR");
+    struct slice_status s;
+    int before = 0;
+    int64_t t = t0;
+    for (; t < t0 + 3600; t += 120) state_slice_slot(0, t, 5, -1);
+    const int64_t last = t - 120;
+    for (; t < last + 3000; t += 120) state_slice_slot(0, t, 0, -1);
+    assert(state_slice_get(0, &s) && state_quiet_min(&s, t, &before) == 0); // 50 min: not yet
+    for (; t < last + 4300; t += 120) state_slice_slot(0, t, 0, -1);
+    assert(state_slice_get(0, &s) && state_quiet_min(&s, t, &before) >= 60 && before >= 10);
+    state_slice_slot(0, t, 2, -1);
+    assert(state_slice_get(0, &s) && state_quiet_min(&s, t + 120, &before) == 0);
+    // retuned to another band: its watch starts over
+    for (t += 120; t < last + 9000; t += 120) state_slice_slot(0, t, 0, -1);
+    state_slice_update(0, 'A', 1, 7038600);
+    assert(state_slice_get(0, &s) && state_quiet_min(&s, t, &before) == 0);
+    // a band that hardly decoded never warns
+    state_slice_update(1, 'B', 2, 28124600);
+    state_slice_mode(1, "WSPR");
+    for (t = t0; t < t0 + 3600; t += 120) state_slice_slot(1, t, t == t0 ? 4 : 0, -1);
+    for (; t < t0 + 9000; t += 120) state_slice_slot(1, t, 0, -1);
+    assert(state_slice_get(1, &s) && state_quiet_min(&s, t, &before) == 0);
+    // stopped (no slots) for the last hour: no audio is a different problem, not "quiet"
+    state_slice_update(2, 'C', 3, 1836600);
+    state_slice_mode(2, "WSPR");
+    for (t = t0; t < t0 + 3600; t += 120) state_slice_slot(2, t, 5, -1);
+    assert(state_slice_get(2, &s) && state_quiet_min(&s, t + 4000, &before) == 0);
+}
+
 int main(void) {
+    test_quiet();
+    test_turns();
     test_ag();
     test_vita();
     test_ring();

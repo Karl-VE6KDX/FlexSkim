@@ -15,12 +15,22 @@
 int sun_times(const char *grid, int64_t day_t, int64_t *rise, int64_t *set);
 
 struct sched_state {
-    int active;        ///< index into cfg->plans of the plan that should be running now, -1 = none
+    int active;        ///< index into cfg->plans of the band set that should be running now, -1 = none
     int next;          ///< plan of the next change, -1 = none
     int64_t active_t;  ///< when the active entry started
     int64_t next_t;    ///< when the next change happens
     char active_when[24], next_when[24]; ///< the schedule entries' "when" text, e.g. "sunset-60"
+    // Time slots with two band sets taking turns (0.37.0)
+    int slot_set[2];   ///< the active slot's band sets (plan indexes); [1] = -1 when it has only one
+    int swap_min;      ///< minutes per turn, 0 = no swap
+    int set;           ///< which of the two runs now (0 or 1)
+    int64_t swap_t;    ///< when the turn now running started (= active_t without a swap)
+    int64_t swap_next; ///< when the next turn starts, 0 = none
+    int slot_index;    ///< position of the active entry in the schedule text, -1 = none
 };
+
+/// Start of turn k of a slot that began at t0 with turns of `swap_min` minutes: turns line up with even UTC minutes.
+int64_t sched_turn_start(int64_t t0, int swap_min, int64_t k);
 
 /// Works out the active and next plan at time `now`. Entries naming a plan that doesn't exist are ignored.
 void sched_eval(const struct config *cfg, int64_t now, struct sched_state *st);

@@ -32,13 +32,17 @@ function cxDb(v) { return cxMeta.db_floor + v / cxMeta.db_step; }
 function cxKind() { return cxView && cxView.k === "i" ? "iq" : (cxView && cxChFor() && cxChFor().mode !== "WSPR") ? "ft" : "wspr"; }
 /// FST4W/FST4 settings of a 630/2200 m slice ({w, fw, f} periods), or null
 function cxLfOf(ch) { const k = ch && LF_KEYS[bandOf(ch.dial_mhz)]; return k && cfg ? lfParse(cfg[k]) : null; }
+/// The modes a slice runs, for labels: "WSPR+FST4" on a 630/2200 m slice with FST4 on
+function cxModes(ch) { const lf = cxLfOf(ch); return lf ? [lf.w && "WSPR", lf.fw && "FST4W", lf.f && "FST4"].filter(Boolean).join("+") : ch.mode; }
 function cxChFor() { return cxView && cxView.k === "s" ? cxCh.find(c => c.i === cxView.i) : null; }
 function cxIqFor() { return cxView && cxView.k === "i" ? cxIq[cxView.i] : null; }
 const cxBandNum = mhz => bandOf(mhz).replace(/m$/, "");
 
+let cxLastTop = -1;
 function cxSize() {
   const box = $("cx");
   const top = box.getBoundingClientRect().top + window.scrollY;
+  cxLastTop = Math.round(top); // the top this height was measured from: the 1 s check re-fits when it moves
   box.style.height = window.innerWidth > 1000 ? Math.max(520, window.innerHeight - top - 14) + "px" : "";
   let changed = false;
   for (const id of ["cxSpec", "cxWf", "cxOv"]) {
@@ -48,6 +52,13 @@ function cxSize() {
   if (changed) cxRedrawAll();
 }
 window.addEventListener("resize", () => { if (cxVisible()) cxSize(); });
+// Anything above the Console that appears or goes away after load (a notice bar, the getting-started card) moves
+// its top; re-fit then so the Console always runs to the bottom of the window.
+setInterval(() => {
+  if (!cxVisible()) return;
+  const t = Math.round($("cx").getBoundingClientRect().top + window.scrollY);
+  if (t !== cxLastTop) cxSize();
+}, 1000);
 
 function cxRowImage(line) {
   const cols = cxMeta.cols, img = new ImageData(cols, 1), d = img.data, black = cxBlack(), span = cxLvl.range;
@@ -123,11 +134,20 @@ function cxDrawSpec() {
   if (!cxMeta || !cxMeta.cols || !cxLines.length) return;
   const spanHz = (cxMeta.hi_mhz - cxMeta.lo_mhz) * 1e6, step = cxNiceStep(spanHz, W);
   // segments (IQ) / passband (WSPR)
-  for (const s of cxSegments()) {
+  // Segment names go left to right; one that would run into the name before it (FT8 and FT4 sit 3 kHz apart on
+  // 80 m) drops to the next line instead of printing on top of it (VE6KDX 24-Dec).
+  const rowEnd = [-1e9, -1e9, -1e9];
+  let segRows = 1;
+  ctx.font = "600 10.5px system-ui, sans-serif";
+  for (const s of cxSegments().sort((a, b) => a.lo - b.lo)) {
     const x0 = cxX(s.lo, W), x1 = cxX(s.hi, W);
     if (x1 < 0 || x0 > W) continue;
     ctx.fillStyle = s.col + (s.off ? "0a" : "18"); ctx.fillRect(x0, 0, Math.max(2, x1 - x0), H);
-    ctx.fillStyle = s.off ? "#6f7f92" : s.col; ctx.font = "600 10.5px system-ui, sans-serif"; ctx.fillText(s.name, Math.max(2, x0 + 3), 12);
+    const tw = ctx.measureText(s.name).width, tx = Math.max(2, Math.min(x0 + 3, W - tw - 2));
+    let r = rowEnd.findIndex(e => tx >= e + 6);
+    if (r < 0) r = rowEnd.indexOf(Math.min(...rowEnd));
+    rowEnd[r] = tx + tw; segRows = Math.max(segRows, r + 1);
+    ctx.fillStyle = s.off ? "#6f7f92" : s.col; ctx.fillText(s.name, tx, 12 + r * 12);
   }
   ctx.strokeStyle = "#1d2938"; ctx.lineWidth = 1; ctx.fillStyle = "#5f6f83"; ctx.font = "10px ui-monospace, Consolas, monospace";
   const base = cxView.k === "s" && cxChFor() ? cxChFor().dial_mhz : 0;
@@ -156,7 +176,7 @@ function cxDrawSpec() {
     const boxes = [];
     for (const sg of b ? b.signals : []) {
       if (!sg.call) continue;
-      cxLabel(ctx, cxX(sg.khz / 1000, W), 18, sg.call + (sg.wpm ? " " + sg.wpm : ""), "#ffd166", boxes, W, true);
+      cxLabel(ctx, cxX(sg.khz / 1000, W), 6 + 12 * segRows, sg.call + (sg.wpm ? " " + sg.wpm : ""), "#ffd166", boxes, W, true);
     }
   }
 }
@@ -242,7 +262,7 @@ function cxRenderRail() {
     const s = sl.find(x => x.letter === c.letter) || {};
     const on = cxView && cxView.k === "s" && cxView.i === c.i;
     const fill = s.last_fill !== undefined && s.packets ? s.last_fill : null;
-    h += `<button class="cxSl${on ? " on" : ""}" data-k="s" data-i="${c.i}"><span class="cxFl">${esc(c.letter)}</span><span class="cxSi"><span class="cxR1"><b>${esc(bandOf(c.dial_mhz))}</b><span class="f">${c.dial_mhz.toFixed(4)}</span><span class="cxMd">${esc(c.mode)}</span></span>` +
+    h += `<button class="cxSl${on ? " on" : ""}" data-k="s" data-i="${c.i}"><span class="cxFl">${esc(c.letter)}</span><span class="cxSi"><span class="cxR1"><b>${esc(bandOf(c.dial_mhz))}</b><span class="f">${c.dial_mhz.toFixed(4)}</span><span class="cxMd">${esc(cxModes(c))}</span></span>` +
       `<span class="cxMb"><i style="width:${fill === null ? 0 : Math.min(100, fill)}%"></i></span></span></button>`;
   }
   if (cxIq.length) {
@@ -250,7 +270,7 @@ function cxRenderRail() {
     cxIq.forEach((q, i) => {
       const on = cxView && cxView.k === "i" && cxView.i === i, half = q.rate_set * 0.46 / 1e6;
       h += `<button class="cxSl${on ? " on" : ""}" data-k="i" data-i="${i}"><span class="cxFl iq">IQ</span><span class="cxSi"><span class="cxR1"><b>${esc(q.band)}m</b><span class="f">${(q.centre_mhz - half).toFixed(3)}–${(q.centre_mhz + half).toFixed(3)}</span></span>` +
-        `<span class="cxR2"><span>${esc(q.modes || "starting")}</span><span>${q.rate_set / 1000} kHz</span></span></span></button>`;
+        `<span class="cxR2"><span>${esc(q.modes || "starting")}${q.ant_radio || q.ant ? " · " + esc((q.ant_radio || q.ant).replace("_", " ")) : ""}</span><span>${q.rate_set / 1000} kHz</span></span></span></button>`;
     });
   }
   const ys = (state && state.yours) || [];
@@ -279,7 +299,7 @@ function cxRenderHead() {
     const s = sl.find(x => x.letter === ch.letter) || {};
     $("cxName").textContent = `Slice ${ch.letter} · ${bandOf(ch.dial_mhz)}`;
     $("cxFreq").textContent = ch.dial_mhz.toFixed(6).replace(/(\d{3})$/, " $1");
-    $("cxTag").textContent = [ch.mode, s.ant, s.dax ? "DAX audio " + s.dax : ""].filter(Boolean).join(" · ");
+    $("cxTag").textContent = [cxModes(ch), s.ant, s.dax ? "DAX audio " + s.dax : ""].filter(Boolean).join(" · ");
     if (ch.mode === "WSPR") {
       const cur = cxView.lo === undefined ? "300" : String(cxView.hi - cxView.lo);
       const lf = cxLfOf(ch);

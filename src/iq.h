@@ -62,6 +62,7 @@ struct iq_stream {
     bool want_cw;               ///< a CW band (Settings > CW skimmer)
     bool want8, want4, want_wspr; ///< digital modes ticked on this band (iq_auto)
     char ant[8];                ///< antenna for its panadapter ("" = default)
+    char ant_radio[12];         ///< antenna the radio reports for that panadapter (session thread)
     void *_Atomic tap_user;     ///< receives the stream's IQ through the tap set with iq_set_tap (WSPR from IQ)
     void *_Atomic tap_user2;    ///< a second tap user (HF APRS from IQ, 0.30.0)
     bool want_aprs;             ///< HF APRS is decoded from this stream
