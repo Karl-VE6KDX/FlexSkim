@@ -16,10 +16,11 @@ document.querySelectorAll("#mainNav button").forEach(b => b.addEventListener("cl
   document.querySelectorAll("#mainNav button").forEach(x => x.classList.toggle("active", x === b));
   for (const t of ["console", "cw", "aprs", "spots", "sched", "status", "settings"]) $("tab-" + t).classList.toggle("hidden", t !== b.dataset.tab);
   document.body.classList.toggle("cxOn", b.dataset.tab === "console");
-  if (b.dataset.tab === "console") { cxSize(); cxRenderRail(); cxRenderSide(); cxPoll(); }
   if (b.dataset.tab === "sched") renderSchedAll();
   showWsprSub(b.dataset.tab === "wspr");
   showFtSub(b.dataset.tab === "ft8");
+  // after the WSPR and FT8 sub-pages are hidden: measured before, the Console fitted below them (too short)
+  if (b.dataset.tab === "console") { cxSize(); requestAnimationFrame(cxSize); cxRenderRail(); cxRenderSide(); cxPoll(); }
   if (b.dataset.tab === "status") pollStatus();
   if (b.dataset.tab === "cw") pollCw();
   if (b.dataset.tab === "spots") pollSpots();

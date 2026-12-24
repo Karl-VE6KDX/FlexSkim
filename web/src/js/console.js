@@ -38,9 +38,11 @@ function cxChFor() { return cxView && cxView.k === "s" ? cxCh.find(c => c.i === 
 function cxIqFor() { return cxView && cxView.k === "i" ? cxIq[cxView.i] : null; }
 const cxBandNum = mhz => bandOf(mhz).replace(/m$/, "");
 
+let cxLastTop = -1;
 function cxSize() {
   const box = $("cx");
   const top = box.getBoundingClientRect().top + window.scrollY;
+  cxLastTop = Math.round(top); // the top this height was measured from: the 1 s check re-fits when it moves
   box.style.height = window.innerWidth > 1000 ? Math.max(520, window.innerHeight - top - 14) + "px" : "";
   let changed = false;
   for (const id of ["cxSpec", "cxWf", "cxOv"]) {
@@ -52,11 +54,10 @@ function cxSize() {
 window.addEventListener("resize", () => { if (cxVisible()) cxSize(); });
 // Anything above the Console that appears or goes away after load (a notice bar, the getting-started card) moves
 // its top; re-fit then so the Console always runs to the bottom of the window.
-let cxLastTop = -1;
 setInterval(() => {
   if (!cxVisible()) return;
   const t = Math.round($("cx").getBoundingClientRect().top + window.scrollY);
-  if (t !== cxLastTop) { cxLastTop = t; cxSize(); }
+  if (t !== cxLastTop) cxSize();
 }, 1000);
 
 function cxRowImage(line) {
@@ -269,7 +270,7 @@ function cxRenderRail() {
     cxIq.forEach((q, i) => {
       const on = cxView && cxView.k === "i" && cxView.i === i, half = q.rate_set * 0.46 / 1e6;
       h += `<button class="cxSl${on ? " on" : ""}" data-k="i" data-i="${i}"><span class="cxFl iq">IQ</span><span class="cxSi"><span class="cxR1"><b>${esc(q.band)}m</b><span class="f">${(q.centre_mhz - half).toFixed(3)}–${(q.centre_mhz + half).toFixed(3)}</span></span>` +
-        `<span class="cxR2"><span>${esc(q.modes || "starting")}</span><span>${q.rate_set / 1000} kHz</span></span></span></button>`;
+        `<span class="cxR2"><span>${esc(q.modes || "starting")}${q.ant_radio || q.ant ? " · " + esc((q.ant_radio || q.ant).replace("_", " ")) : ""}</span><span>${q.rate_set / 1000} kHz</span></span></span></button>`;
     });
   }
   const ys = (state && state.yours) || [];
