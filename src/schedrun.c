@@ -86,6 +86,25 @@ struct config config_with_plan(const struct config *cfg, const struct plan *p) {
     return c;
 }
 
+/// Does the running config want different bands than c (frequencies, antennas, CW bands, IQ width, 630/2200 m modes)?
+static bool plan_differs(const struct config *a, const struct config *b) {
+    if (a->nfreqs != b->nfreqs || strcmp(a->cw_bands, b->cw_bands) || a->iq_rate != b->iq_rate || strcmp(a->lf630, b->lf630) ||
+        strcmp(a->lf2200, b->lf2200))
+        return true;
+    // the same frequency and antenna pairs in any order (the page writes them in band order)
+    bool used[MAX_FREQS] = {0};
+    for (int i = 0; i < a->nfreqs; ++i) {
+        const char *x = i < a->nants ? a->ants[i] : "";
+        int k = 0;
+        for (; k < b->nfreqs; ++k)
+            if (!used[k] && fabs(a->freqs[i] - b->freqs[k]) < 0.000001 && !strcmp(x, k < b->nants ? b->ants[k] : "")) break;
+        if (k == b->nfreqs) return true;
+        used[k] = true;
+    }
+    return false;
+}
+static struct plan last_edit; ///< the last edit of the set on the air that was put on the radio
+
 void *sched_main(void *arg) {
     (void) arg;
     bool woke = false; // just woke for a turn: evaluate at once
@@ -107,16 +126,30 @@ void *sched_main(void *arg) {
             woke = true;
             continue;
         }
-        if (st.active < 0 || !strcmp(cur.plans[st.active].name, cur.sched_plan)) continue;
+        if (st.active < 0) continue;
+        // The band set on the air was edited on the Schedule page (0.37.0): put the edit on the radio at the next even
+        // minute, the same way as a turn. Each edit is applied once, so a value the settings file writes back a little
+        // differently can't make it apply again and again.
+        bool edited = false;
+        if (!strcmp(cur.plans[st.active].name, cur.sched_plan)) {
+            const struct plan *ap = &cur.plans[st.active];
+            const struct config want = config_with_plan(&cur, ap);
+            if (!plan_differs(&cur, &want) || !memcmp(&last_edit, ap, sizeof(*ap))) continue;
+            edited = true;
+        }
         const bool running = atomic_load(&g.want_run);
         const int other_set = st.slot_set[1 - st.set];
         const bool is_turn = st.swap_min > 0 && other_set >= 0 && !strcmp(cur.plans[other_set].name, cur.sched_plan);
-        if (running && !(now % 120 >= (is_turn ? 0 : 2) && now % 120 < 40)) continue; // wait for the start of an even minute
+        if (running && !(now % 120 >= (is_turn || edited ? 0 : 2) && now % 120 < 40)) continue; // wait for the start of an even minute
+        if (edited) last_edit = cur.plans[st.active];
         const struct config c = config_with_plan(&cur, &cur.plans[st.active]);
         // The other band set of the same time slot (0.37.0): retune only what changes, in place.
         const int other = st.slot_set[1 - st.set];
-        const bool turn = st.swap_min > 0 && other >= 0 && !strcmp(cur.plans[other].name, cur.sched_plan);
-        if (turn)
+        const bool turn = edited || (st.swap_min > 0 && other >= 0 && !strcmp(cur.plans[other].name, cur.sched_plan));
+        if (edited)
+            fprintf(stderr, "[sched] band set \"%s\" was edited: putting the change on the radio (%d slice%s%s%s)\n",
+                    c.sched_plan, c.nfreqs, c.nfreqs == 1 ? "" : "s", c.cw_bands[0] ? ", CW " : "", c.cw_bands);
+        else if (turn)
             fprintf(stderr, "[sched] %s: set %d of the slot, \"%s\" (%d slice%s%s%s; turns every %d min)\n", st.active_when,
                     st.set + 1, c.sched_plan, c.nfreqs, c.nfreqs == 1 ? "" : "s", c.cw_bands[0] ? ", CW " : "", c.cw_bands,
                     st.swap_min);
