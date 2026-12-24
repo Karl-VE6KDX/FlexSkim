@@ -32,6 +32,8 @@ function cxDb(v) { return cxMeta.db_floor + v / cxMeta.db_step; }
 function cxKind() { return cxView && cxView.k === "i" ? "iq" : (cxView && cxChFor() && cxChFor().mode !== "WSPR") ? "ft" : "wspr"; }
 /// FST4W/FST4 settings of a 630/2200 m slice ({w, fw, f} periods), or null
 function cxLfOf(ch) { const k = ch && LF_KEYS[bandOf(ch.dial_mhz)]; return k && cfg ? lfParse(cfg[k]) : null; }
+/// The modes a slice runs, for labels: "WSPR+FST4" on a 630/2200 m slice with FST4 on
+function cxModes(ch) { const lf = cxLfOf(ch); return lf ? [lf.w && "WSPR", lf.fw && "FST4W", lf.f && "FST4"].filter(Boolean).join("+") : ch.mode; }
 function cxChFor() { return cxView && cxView.k === "s" ? cxCh.find(c => c.i === cxView.i) : null; }
 function cxIqFor() { return cxView && cxView.k === "i" ? cxIq[cxView.i] : null; }
 const cxBandNum = mhz => bandOf(mhz).replace(/m$/, "");
@@ -242,7 +244,7 @@ function cxRenderRail() {
     const s = sl.find(x => x.letter === c.letter) || {};
     const on = cxView && cxView.k === "s" && cxView.i === c.i;
     const fill = s.last_fill !== undefined && s.packets ? s.last_fill : null;
-    h += `<button class="cxSl${on ? " on" : ""}" data-k="s" data-i="${c.i}"><span class="cxFl">${esc(c.letter)}</span><span class="cxSi"><span class="cxR1"><b>${esc(bandOf(c.dial_mhz))}</b><span class="f">${c.dial_mhz.toFixed(4)}</span><span class="cxMd">${esc(c.mode)}</span></span>` +
+    h += `<button class="cxSl${on ? " on" : ""}" data-k="s" data-i="${c.i}"><span class="cxFl">${esc(c.letter)}</span><span class="cxSi"><span class="cxR1"><b>${esc(bandOf(c.dial_mhz))}</b><span class="f">${c.dial_mhz.toFixed(4)}</span><span class="cxMd">${esc(cxModes(c))}</span></span>` +
       `<span class="cxMb"><i style="width:${fill === null ? 0 : Math.min(100, fill)}%"></i></span></span></button>`;
   }
   if (cxIq.length) {
@@ -279,7 +281,7 @@ function cxRenderHead() {
     const s = sl.find(x => x.letter === ch.letter) || {};
     $("cxName").textContent = `Slice ${ch.letter} · ${bandOf(ch.dial_mhz)}`;
     $("cxFreq").textContent = ch.dial_mhz.toFixed(6).replace(/(\d{3})$/, " $1");
-    $("cxTag").textContent = [ch.mode, s.ant, s.dax ? "DAX audio " + s.dax : ""].filter(Boolean).join(" · ");
+    $("cxTag").textContent = [cxModes(ch), s.ant, s.dax ? "DAX audio " + s.dax : ""].filter(Boolean).join(" · ");
     if (ch.mode === "WSPR") {
       const cur = cxView.lo === undefined ? "300" : String(cxView.hi - cxView.lo);
       const lf = cxLfOf(ch);

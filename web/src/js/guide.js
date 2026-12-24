@@ -33,6 +33,7 @@ function modCards(boxId) {
 }
 /// Hides everything that belongs only to switched-off modules. Called after loading and after each redraw.
 function applyModules() {
+  $("tabFt").textContent = [modOn("ft8") && "FT8/FT4", modOn("fst4") && "FST4"].filter(Boolean).join("/") || "FT8/FT4";
   document.querySelectorAll("[data-mod]").forEach(el => {
     const on = el.dataset.mod.split(" ").some(modOn);
     el.classList.toggle("modoff", !on);

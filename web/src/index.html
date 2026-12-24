@@ -65,7 +65,7 @@
   <button data-tab="console">Console</button>
   <button data-tab="wspr" data-mod="wspr fst4" class="active">WSPR</button>
   <button data-tab="cw" data-mod="cw">CW</button>
-  <button data-tab="ft8" data-mod="ft8 fst4">FT8/FT4</button>
+  <button data-tab="ft8" data-mod="ft8 fst4" id="tabFt">FT8/FT4</button>
   <button data-tab="aprs" data-mod="aprs">APRS</button>
   <button data-tab="spots" data-mod="spots">Spots</button>
   <button data-tab="sched" data-mod="sched">Schedule</button>
@@ -147,7 +147,7 @@
     <button data-sub="bands">Bands</button><button data-sub="decodes">Decodes</button>
   </div>
   <section id="tab-ftbands" class="hidden">
-    <p class="intro" data-help="ft8">One card per FT8 or FT4 band, with activity over the last hour.</p>
+    <p class="intro" data-help="ft8">One card per FT8, FT4 or FST4 band, with activity over the last hour.</p>
     <div class="cards" id="ftCards"></div>
   </section>
   <section id="tab-ft8" class="hidden">
@@ -378,7 +378,7 @@
         <p class="hint" id="useNote" style="margin:0 0 6px"></p>
         <div id="manageBox">
           <p class="hint" style="margin:10px 0 0">The same grid as a time slot on the Schedule page. Click a box to skim that band on that antenna, then pick its modes in the row below it. Each mode is a slice (20 m WSPR and 20 m FT8 = two slices) unless the band uses an IQ stream. One band on two antennas runs side by side. On 2200 m and 630 m, FST4W and FST4 (with their period in seconds) decode from the same slice as WSPR. CW here is the CW skimmer.</p>
-          <label class="chk" style="margin-top:8px"><input type="checkbox" id="iq_auto"><span>IQ streams for busy bands: a band with two or more modes ticked uses one IQ stream instead of a slice per mode (marked IQ STREAM over the band)</span></label>
+          <label class="chk" style="margin-top:8px"><input type="checkbox" id="iq_auto"><span>IQ streams for busy bands: a band with two or more modes ticked uses one IQ stream instead of a slice per mode (marked IQ over the band)</span></label>
           <div class="hint">The stream is sized to just the ticked modes (20 m WSPR + FT8 fits in 48 kHz). Up to 4 IQ streams, shared with the CW skimmer.</div>
           <div class="capbar" id="capBar"></div>
           <p class="count" id="bandCount" style="margin:4px 0 8px"></p>

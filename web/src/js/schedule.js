@@ -261,7 +261,7 @@ function mxHtml(cur, o) {
   const ants = antList().filter(a => a !== "XVTR"), on = o.set ? " on2" : " on", dis = o.dis || "";
   for (const b of MX_BANDS) for (const a of (cur.bands[b] || { ants: [] }).ants) if (!ants.includes(a)) ants.push(a);
   const mod = k => typeof modOn === "function" && !modOn(MODE_MOD[k]) ? " modoff" : "";
-  const head = MX_BANDS.map(b => { const [t, c, x] = o.head(b); return `<div class="mxh"><b>${b} m</b>${x || ""}<span class="mxtag" style="color:${c}">${t}</span></div>`; }).join("");
+  const head = MX_BANDS.map(b => { const [t, c, x, badge] = o.head(b); return `<div class="mxh"><b>${b} m${badge || ""}</b>${x || ""}<span class="mxtag" style="color:${c}">${t}</span></div>`; }).join("");
   const rows = ants.map(a => `<div class="mxa"><b>${esc(a)}</b><span>${antNote(a)}</span></div>` + MX_BANDS.map(b => {
     const in_ = ((cur.bands[b] || {}).ants || []).includes(a);
     const lab = in_ ? (o.ck.scu[a] && ((cfg && cfg.scus) || 2) > 1 ? "SCU " + o.ck.scu[a] : "On") : "·";
@@ -361,7 +361,9 @@ function renderSlotEd() {
   };
   const head = b => {
     const [t, c] = tag(b), in1 = bandOn(M[0], b), in2 = e.swap && bandOn(M[1], b);
-    return [t, c, `<span class="bar2" title="${in1 && in2 ? "In both sets" : in1 ? "Set 1 only" : in2 ? "Set 2 only" : "Not used"}"><i class="${in1 ? "h1" : ""}"></i><i class="${in2 ? "h2" : ""}"></i></span>`];
+    const q = ck.r.iq.find(y => y.band === b);
+    const iq = q ? `<span class="mxiq" title="${b} m comes from one IQ stream${q.ant ? " on " + esc(q.ant) : ""}: ${esc([...q.modes, q.cw ? "CW" : ""].filter(Boolean).join(", "))}">IQ</span>` : "";
+    return [t, c, `<span class="bar2" title="${in1 && in2 ? "In both sets" : in1 ? "Set 1 only" : in2 ? "Set 2 only" : "Not used"}"><i class="${in1 ? "h1" : ""}"></i><i class="${in2 ? "h2" : ""}"></i></span>`, iq];
   };
   const grid = mxHtml(cur, { ck, set: selSet, dis, head, modeSub: "this set" });
   // turns
@@ -409,7 +411,7 @@ function renderSlotEd() {
     </div>
     <div class="turns">${turnHtml}</div><div class="sub">${turnNote}</div>
     <div class="mxwrap">${grid}
-      <div class="mxlegend"><span><span class="bar2"><i class="h1"></i><i class="h2"></i></span><b>STAYS</b> in both sets, on air the whole time</span><span><span class="bar2"><i class="h1"></i><i></i></span><b>SET 1 ONLY</b></span><span><span class="bar2"><i></i><i class="h2"></i></span><b>SET 2 ONLY</b></span><span><b>SIDE BY SIDE</b>: one band on two antennas (WSPRnet gets the better copy)</span><span><b>MOVES ANT</b>: the band changes antenna at each swap</span></div>
+      <div class="mxlegend"><span><span class="bar2"><i class="h1"></i><i class="h2"></i></span><b>STAYS</b> in both sets, on air the whole time</span><span><span class="bar2"><i class="h1"></i><i></i></span><b>SET 1 ONLY</b></span><span><span class="bar2"><i></i><i class="h2"></i></span><b>SET 2 ONLY</b></span><span><b>SIDE BY SIDE</b>: one band on two antennas (WSPRnet gets the better copy)</span><span><b>MOVES ANT</b>: the band changes antenna at each swap</span><span><span class="mxiq">IQ</span> the band comes from one IQ stream (its modes and CW together) instead of a slice per mode</span></div>
       <div class="mxtools"><button type="button" class="small" id="slCopy" title="Fill this set with the bands OctoSkim runs now"${dis}>Copy what's running now</button>${e.swap ? `<button type="button" class="small" id="slDup"${dis}>Copy Set ${2 - selSet} into Set ${selSet + 1}</button>` : ""}<button type="button" class="small" id="slClear"${dis}>Clear this set</button><span class="spacer" style="flex:1"></span><label class="sub">IQ stream width ${iqSel}</label></div>
     </div>
     <div class="mxcards">
