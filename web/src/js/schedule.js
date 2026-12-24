@@ -270,9 +270,9 @@ function mxHtml(cur, o) {
   const modeRow = `<div class="mxa"><b>Modes</b><span>${o.modeSub || ""}</span></div>` + MX_BANDS.map(b => {
     const x = cur.bands[b];
     if (!x || !x.ants.length) return `<div class="mxm"></div>`;
-    // fixed rows, so each mode lines up across the bands: WSPR, FT8 / FST4W, FT4 / FST4, CW; then FST4W/FST4 periods
+    // fixed rows, so each mode lines up across the bands: WSPR, CW, FT8 / FST4W, FT4 / FST4; then FST4W/FST4 periods (VE6KDX's order)
     const row = bandRow(b), list = isLf(b) ? [["w", "WSPR"], ["fw", "FST4W"], ["f", "FST4"]] : MODES.map((m, k) => row[k + 1] ? [m, m] : null);
-    list.push(CW_BANDS.includes(b) ? ["CW", "CW"] : null);
+    list.splice(1, 0, CW_BANDS.includes(b) ? ["CW", "CW"] : null);
     const pers = [];
     const cells = list.map(it => {
       if (!it) return `<button type="button" class="mmode mmgap" tabindex="-1" aria-hidden="true" disabled>-</button>`;
