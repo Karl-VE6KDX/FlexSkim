@@ -203,7 +203,7 @@ function renderHeader() {
   const sunKey = sc ? [sc.sunrise, sc.sunset, sc.plan, sc.on].join("|") : "";
   const editing = document.activeElement && document.activeElement.closest && document.activeElement.closest("#tab-sched") && /INPUT|SELECT/.test(document.activeElement.tagName);
   if (sunKey !== lastSunKey && !editing) { lastSunKey = sunKey; renderSchedAll(); }
-  else if (!$("tab-sched").classList.contains("hidden")) { renderSchedTop(); renderTimeline(); }
+  else if (!$("tab-sched").classList.contains("hidden")) { renderSchedTop(); renderTimeline(); renderCompare(); } // compare: every 30 s at most
   const tn = s.telnet;
   $("pillTn").classList.toggle("hidden", !tn || !tn.enabled);
   if (tn && tn.enabled) {
