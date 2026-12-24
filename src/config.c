@@ -583,6 +583,7 @@ static int check_sched(const char *v) {
         char *gt = strchr(e, '>');
         if (!gt || ++n > MAX_SCHED) return -1;
         *gt = '\0';
+        if (*e == '!') ++e; // a time slot switched off (0.37.0): kept, never runs
         char *p1 = gt + 1, *p2 = strchr(p1, '|');
         if (p2) {
             *p2++ = '\0';

@@ -43,13 +43,14 @@ function planMatchesCfg(p) {
 }
 function schedParse(text) {
   return (text || "").split(",").filter(Boolean).map(e => {
+    const skip = e[0] === "!"; if (skip) e = e.slice(1); // a time slot switched off: kept, never runs
     const [when, rhs] = e.split(">"), [plan, plan2, n] = (rhs || "").split("|"); // "when>Set 1|Set 2|minutes" (0.37.0)
     const m = /^(sunrise|sunset)([+-]\d+)?$/.exec(when), sw = { plan2: plan2 || "", swap: plan2 ? +n || 0 : 0 };
-    return m ? { kind: m[1], off: +(m[2] || 0), time: "", plan, ...sw } : { kind: "utc", time: when, off: 0, plan, ...sw };
+    return m ? { kind: m[1], off: +(m[2] || 0), time: "", plan, skip, ...sw } : { kind: "utc", time: when, off: 0, plan, skip, ...sw };
   });
 }
 const schedText = () => sched.filter(e => e.plan && plans.some(p => p.name === e.plan) && (e.kind !== "utc" || /^\d\d:\d\d$/.test(e.time)))
-  .map(e => (e.kind === "utc" ? e.time : e.kind + (e.off ? (e.off > 0 ? "+" : "") + e.off : "")) + ">" + e.plan +
+  .map(e => (e.skip ? "!" : "") + (e.kind === "utc" ? e.time : e.kind + (e.off ? (e.off > 0 ? "+" : "") + e.off : "")) + ">" + e.plan +
     (e.swap && e.plan2 && e.plan2 !== e.plan && plans.some(p => p.name === e.plan2) ? `|${e.plan2}|${e.swap}` : "")).join(",");
 
 /// Saves the plans, the schedule and the on/off switch, and nothing else.
@@ -96,7 +97,7 @@ function schedEvents(t0, t1) {
   const sc = schedSun || {}, ev = [];
   const u0 = Math.floor(t0 / 86400) * 86400;
   for (let d = -2; d <= 2; ++d) sched.forEach((e, i) => {
-    if (!plans.some(p => p.name === e.plan)) return;
+    if (e.skip || !plans.some(p => p.name === e.plan)) return;
     let t;
     if (e.kind === "utc") { const m = /^(\d\d):(\d\d)$/.exec(e.time); if (!m) return; t = u0 + d * 86400 + (+m[1]) * 3600 + (+m[2]) * 60; }
     else { const base = e.kind === "sunrise" ? sc.sunrise : sc.sunset; if (!base) return; t = base + d * 86400 + e.off * 60; }
@@ -334,8 +335,8 @@ function renderSlots() {
   const sc = schedSun || {};
   $("slotTabs").innerHTML = ents.map(({ e, i }) => {
     const live = cfg && cfg.sched_on && sc.slot === i;
-    return `<button type="button" class="slottab${i === selSlot ? " on" : ""}" data-slot="${i}" style="border-left-color:${planColor(e.plan)}">
-      <b>${esc(e.plan)}</b>${live ? `<span class="badge">On now</span>` : ""}<span>${esc(whenText(e))}</span><span>${e.swap ? `Swaps every ${e.swap} min` : "One band set"}</span></button>`;
+    return `<button type="button" class="slottab${i === selSlot ? " on" : ""}${e.skip ? " skip" : ""}" data-slot="${i}" style="border-left-color:${planColor(e.plan)}">
+      <b>${esc(e.plan)}</b>${live ? `<span class="badge">On now</span>` : e.skip ? `<span class="badge off">Off</span>` : ""}<span>${esc(whenText(e))}</span><span>${e.skip ? "Switched off: never runs" : e.swap ? `Swaps every ${e.swap} min` : "One band set"}</span></button>`;
   }).join("") + `<button type="button" class="slottab add" id="slotAdd"${!canControl || plans.length >= MAX_PLAN_SLOTS || sched.length >= 12 ? " disabled" : ""}>+ Add time slot</button>`;
   $("slotTabs").querySelectorAll("[data-slot]").forEach(b => b.addEventListener("click", () => { selSlot = +b.dataset.slot; selSet = 0; renderSlotsAll(); }));
   $("slotAdd").addEventListener("click", addSlot);
@@ -407,6 +408,7 @@ function renderSlotEd() {
         : `<span><input id="slOff" type="number" min="-720" max="720" step="5" value="${e.off}" style="width:72px" title="Minutes after; a minus sign for before (e.g. -60)"${dis}> <span class="sub">min</span></span>`}
       <span class="sub">${esc(whenText(e))}${span && !allDay ? `, runs until ${hmLocal(span.t1)}` : span ? ", the only slot: runs all day" : ""}</span>
       <span class="spacer" style="flex:1"></span>
+      <button type="button" class="sw-btn small${e.skip ? "" : " on"}" id="slOnOff" aria-pressed="${!e.skip}" title="${e.skip ? "Switched off: this slot never runs and the slot before it carries on. Its bands are kept." : "Switch this slot off without losing its bands"}"${dis}><span class="sw"><i></i></span>${e.skip ? "Slot off" : "Slot on"}</button>
       <button type="button" class="small" id="slRun" title="Put this set's bands on the radio now"${dis}>Run set ${selSet + 1} now</button>
       <button type="button" class="small danger" id="slDel" title="Delete this time slot"${dis}>Delete slot</button>
     </div>${nameOk}
@@ -438,6 +440,11 @@ function renderSlotEd() {
   if ($("slOff")) $("slOff").addEventListener("change", () => { e.off = Math.max(-720, Math.min(720, Math.round(+$("slOff").value || 0))); renderSlotsAll(); saveSchedSoon(); });
   $("slRun").addEventListener("click", () => runPlan(plans.indexOf(P[selSet])));
   $("slDel").addEventListener("click", deleteSlot);
+  $("slOnOff").addEventListener("click", () => {
+    e.skip = !e.skip;
+    if (!schedText().split(",").some(x => x && x[0] !== "!") && cfg && cfg.sched_on) { e.skip = false; toast("At least one time slot has to stay on while the schedule is on"); return; }
+    renderSlotsAll(); saveSched(); toast(e.skip ? `"${e.plan}" is off: it keeps its bands but never runs` : `"${e.plan}" is on again`);
+  });
   $("slCopy").addEventListener("click", () => cfg && editSet(() => setModel({ freqs: cfg.freqs || [], ants: cfg.ants || [], cw_bands: cfg.cw_bands || "", iq_rate: +cfg.iq_rate || 96000, lf630: cfg.lf630 || "", lf2200: cfg.lf2200 || "" }), true));
   if ($("slDup")) $("slDup").addEventListener("click", () => editSet(() => setModel(P[1 - selSet]), true));
   $("slClear").addEventListener("click", () => editSet(M => { M.bands = {}; M.extra = []; return M; }, true));

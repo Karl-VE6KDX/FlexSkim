@@ -203,6 +203,10 @@ static void test_turns(void) {
     assert(st.set == 1 && st.swap_next == 0);
     sched_eval(&c, day + 12 * 3600 + 5, &st); // 12:00:05: Day, no swap
     assert(st.active == 2 && st.swap_min == 0 && st.slot_set[1] == -1);
+    // A slot switched off ("!") is kept but skipped: Night carries on past noon.
+    assert(config_set(&c, "sched", "00:00>Night|Night set 2|6,!12:00>Day") == 0);
+    sched_eval(&c, day + 12 * 3600 + 5, &st);
+    assert(st.slot_set[0] == 0 && st.swap_min == 6);
     // A slot starting on an odd minute: the first turn runs to the even minute after its start plus the swap time.
     assert(config_set(&c, "sched", "00:03>Night|Night set 2|4") == 0);
     sched_eval(&c, day + 3 * 60 + 30, &st);

@@ -153,7 +153,7 @@ void sched_eval(const struct config *cfg, int64_t now, struct sched_state *st) {
     for (char *save = NULL, *e = strtok_r(tmp, ",", &save); e; e = strtok_r(NULL, ",", &save)) {
         ++idx;
         char *gt = strchr(e, '>');
-        if (!gt) continue;
+        if (!gt || *e == '!') continue; // "!" = the time slot is switched off: the slot before it carries on
         *gt = '\0';
         char *p1 = gt + 1, *p2 = strchr(p1, '|'), *mins = NULL;
         if (p2) {
