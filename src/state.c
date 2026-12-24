@@ -79,7 +79,12 @@ void state_slice_update(int i, char letter, int dax, int64_t dial_hz) {
     slices[i].active = true;
     if (letter) slices[i].letter = letter;
     if (dax >= 0) slices[i].dax = dax;
-    if (dial_hz > 0) slices[i].dial_hz = dial_hz;
+    if (dial_hz > 0 && dial_hz != slices[i].dial_hz) { // a new frequency starts its own watch
+        slices[i].dial_hz = dial_hz;
+        memset(slices[i].qb_id, 0, sizeof(slices[i].qb_id));
+        slices[i].last_hit = 0;
+        slices[i].quiet_logged = false;
+    }
     pthread_mutex_unlock(&lock);
 }
 
@@ -96,9 +101,62 @@ void state_slice_slot(int i, int64_t slot, int decodes, double fill) {
     if (i < 0 || i >= STATE_MAX_SLICES) return;
     pthread_mutex_lock(&lock);
     slices[i].last_slot = slot;
-    if (decodes >= 0) slices[i].last_decodes = decodes; // negative = leave as is
+    if (decodes >= 0) { // negative = leave as is
+        struct slice_status *s = &slices[i];
+        s->last_decodes = decodes;
+        const int64_t id = slot / 600;
+        const int q = (int) (id % QUIET_BUCKETS);
+        if (s->qb_id[q] != id) {
+            s->qb_id[q] = id;
+            s->qb_dec[q] = s->qb_slots[q] = 0;
+        }
+        s->qb_dec[q] += decodes;
+        s->qb_slots[q]++;
+        if (decodes > 0) {
+            if (s->quiet_logged)
+                fprintf(stderr, "[watch] %.4f MHz %s: decoding again\n", s->dial_hz / 1e6, s->mode);
+            s->last_hit = slot;
+            s->quiet_logged = false;
+        } else if (!s->quiet_logged) {
+            int before = 0;
+            const int m = state_quiet_min(s, slot + 120, &before);
+            if (m) {
+                s->quiet_logged = true;
+                fprintf(stderr, "[watch] %.4f MHz %s%s%s: no decodes for %d min, after %d in the hour before. Check its "
+                                "antenna, preamp and amplifier band (or the band has closed)\n",
+                        s->dial_hz / 1e6, s->mode, s->src[0] ? " from " : "", s->src, m, before);
+            }
+        }
+    }
     if (fill >= 0) slices[i].last_fill = fill;
     pthread_mutex_unlock(&lock);
+}
+
+bool state_slice_get(int i, struct slice_status *out) {
+    if (i < 0 || i >= STATE_MAX_SLICES) return false;
+    pthread_mutex_lock(&lock);
+    *out = slices[i];
+    pthread_mutex_unlock(&lock);
+    return out->active;
+}
+
+int state_quiet_min(const struct slice_status *s, int64_t now, int *before) {
+    *before = 0;
+    if (!s->last_hit || now - s->last_hit < 3600) return 0;
+    const int64_t cur = now / 600;
+    int heard = 0, nb = 0;
+    for (int64_t id = cur - 11; id <= cur; ++id) {
+        const int q = (int) (id % QUIET_BUCKETS);
+        if (s->qb_id[q] != id) continue;
+        if (id >= cur - 5) {
+            if (s->qb_dec[q]) return 0;
+            if (s->qb_slots[q]) heard++;
+        } else nb += s->qb_dec[q];
+    }
+    // Skimmed through most of the last hour (not stopped or retuned), and it was decoding well before that.
+    if (heard < 5 || nb < QUIET_BEFORE_MIN) return 0;
+    *before = nb;
+    return (int) ((now - s->last_hit) / 60);
 }
 
 void state_add_decode(const struct decode_entry *e) {
@@ -160,6 +218,12 @@ int state_json(char *out, size_t len, const char *extra) {
         jbuf_kv_int(&j, "last_slot", s->last_slot);
         jbuf_kv_int(&j, "last_decodes", s->last_decodes);
         jbuf_kv_num(&j, "last_fill", s->last_fill * 100.0, 1);
+        int before = 0;
+        const int qm = state_quiet_min(s, now, &before);
+        if (qm) {
+            jbuf_kv_int(&j, "quiet_min", qm);
+            jbuf_kv_int(&j, "quiet_before", before);
+        }
         jbuf_item_end(&j);
     }
     jbuf_raw(&j, "]");

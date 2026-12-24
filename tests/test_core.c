@@ -14,6 +14,7 @@
 #include "ring_buffer.h"
 #include "slot_timer.h"
 #include "spots.h"
+#include "state.h"
 #include "vita49.h"
 
 static void test_ring(void) {
@@ -214,7 +215,43 @@ static void test_turns(void) {
     puts("time slots ok");
 }
 
+static void test_quiet(void) {
+    // 80 m WSPR decoding 5 a slot for an hour, then nothing: warned after about an hour, cleared by a decode.
+    state_init();
+    state_clear_slices();
+    const int64_t t0 = 1798000000 / 600 * 600;
+    state_slice_update(0, 'A', 1, 3568600);
+    state_slice_mode(0, "WSPR");
+    struct slice_status s;
+    int before = 0;
+    int64_t t = t0;
+    for (; t < t0 + 3600; t += 120) state_slice_slot(0, t, 5, -1);
+    const int64_t last = t - 120;
+    for (; t < last + 3000; t += 120) state_slice_slot(0, t, 0, -1);
+    assert(state_slice_get(0, &s) && state_quiet_min(&s, t, &before) == 0); // 50 min: not yet
+    for (; t < last + 4300; t += 120) state_slice_slot(0, t, 0, -1);
+    assert(state_slice_get(0, &s) && state_quiet_min(&s, t, &before) >= 60 && before >= 10);
+    state_slice_slot(0, t, 2, -1);
+    assert(state_slice_get(0, &s) && state_quiet_min(&s, t + 120, &before) == 0);
+    // retuned to another band: its watch starts over
+    for (t += 120; t < last + 9000; t += 120) state_slice_slot(0, t, 0, -1);
+    state_slice_update(0, 'A', 1, 7038600);
+    assert(state_slice_get(0, &s) && state_quiet_min(&s, t, &before) == 0);
+    // a band that hardly decoded never warns
+    state_slice_update(1, 'B', 2, 28124600);
+    state_slice_mode(1, "WSPR");
+    for (t = t0; t < t0 + 3600; t += 120) state_slice_slot(1, t, t == t0 ? 4 : 0, -1);
+    for (; t < t0 + 9000; t += 120) state_slice_slot(1, t, 0, -1);
+    assert(state_slice_get(1, &s) && state_quiet_min(&s, t, &before) == 0);
+    // stopped (no slots) for the last hour: no audio is a different problem, not "quiet"
+    state_slice_update(2, 'C', 3, 1836600);
+    state_slice_mode(2, "WSPR");
+    for (t = t0; t < t0 + 3600; t += 120) state_slice_slot(2, t, 5, -1);
+    assert(state_slice_get(2, &s) && state_quiet_min(&s, t + 4000, &before) == 0);
+}
+
 int main(void) {
+    test_quiet();
     test_turns();
     test_ag();
     test_vita();

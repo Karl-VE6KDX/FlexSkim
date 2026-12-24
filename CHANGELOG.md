@@ -23,6 +23,8 @@ The Schedule page is now **antennas by time** (VE6KDX's design).
 - **No more false FST4 decodes with your own call**: the FST4 decoder no longer uses your call as a decoding hint (OctoSkim never transmits), so made-up lines like "VE6KDX 5R9KDS/R JB99 ?" stop appearing. Hints for CQ calls stay on.
 - **Switch a time slot off**: each slot has a Slot on / Slot off switch. An off slot keeps its band sets but never runs, shows greyed out, and the slot before it simply carries on. Handy for keeping Day and Night only without deleting the other slots.
 - **Edits go live by themselves**: change the band set that is on the air (add CW to a band, say) and the schedule puts the change on the radio at the next even minute, retuning in place where it can. Before, it waited for the next turn or time slot.
+- **"Gone quiet" warning**: when a WSPR or FT8/FT4 receiver that was decoding well (10 or more in an hour) goes a whole hour with no decodes while its audio keeps coming, the run bar turns amber and names the band, its WSPR card says "Gone quiet", and the log has a `[watch]` line. A wrong antenna, preamp or amplifier band is the usual reason; a band that has simply closed is the other. It clears with the next decode.
+- **CW skimmer ignores steady carriers**: carriers that fade slowly or sit just above the noise (a comb of carriers leaking through a filter, say) no longer show as signals "being copied". Keyed CW goes up and down within every half second; a carrier doesn't.
 - Fix: IQ stream band names were cut to 3 characters inside the engine ("220" for 2200 m).
 
 ## 0.36.0 (2026-12-23): CW skimming on 630 m and 2200 m

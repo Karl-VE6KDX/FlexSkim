@@ -211,8 +211,11 @@ function renderHeader() {
     $("txtTn").textContent = `Telnet ${tn.clients} connected`;
     $("pillTn").title = `Spot port ${tn.port}: RBN Aggregator, loggers and cluster nodes connect here`;
   }
-  $("runmsg").textContent = s.message || "";
-  $("runmsg").className = "msg " + (s.run === "error" ? "err" : s.run === "running" ? (/Left out|refused/.test(s.message || "") ? "warn" : "run") : "");
+  // A band that was decoding well and has had nothing for an hour (0.37.0): wrong antenna, preamp or amp band?
+  const quiet = s.run === "running" ? (s.slices || []).filter(x => x.quiet_min) : [];
+  const qtxt = quiet.map(x => `${bandOf(x.dial_mhz)} ${x.mode || ""}`.trim() + ` (none for ${x.quiet_min >= 120 ? (x.quiet_min / 60).toFixed(1).replace(/\.0$/, "") + " h" : x.quiet_min + " min"}, ${x.quiet_before} the hour before)`).join(", ");
+  $("runmsg").textContent = (s.message || "") + (quiet.length ? ` · Gone quiet: ${qtxt}. Check the antenna, preamp and amplifier band, or the band has closed.` : "");
+  $("runmsg").className = "msg " + (s.run === "error" ? "err" : s.run === "running" ? (quiet.length || /Left out|refused/.test(s.message || "") ? "warn" : "run") : "");
   const b = $("btnRun");
   b.textContent = s.want_run ? "Stop" : "Start";
   b.className = (s.want_run ? "danger" : "primary") + (canControl ? "" : " hidden");
@@ -354,7 +357,8 @@ function renderCards() {
       <div class="spark" title="Decodes per cycle, last hour">${spark}</div>
       <div class="kv">
         <span>Last cycle</span><span>${s.last_slot ? hhmm(s.last_slot) + " · " + s.last_decodes + (s.last_decodes === 1 ? " decode" : " decodes") : "waiting"}</span>
-        <span>Decodes, last hour</span><span>${hour.length}</span>
+        <span>Decodes, last hour</span><span>${hour.length}</span>${s.quiet_min ? `
+        <span style="color:var(--warn)">Gone quiet</span><span style="color:var(--warn)" title="It decoded ${s.quiet_before} in the hour before. Check its antenna, preamp and amplifier band, or the band has closed.">none for ${s.quiet_min} min</span>` : ""}
         <span>Strongest</span><span>${best ? best.snr + " dB" + who(best) : "-"}</span>
         <span>Weakest</span><span>${worst ? worst.snr + " dB" + who(worst) : "-"}</span>
         <span>Average SNR</span><span>${avg === null ? "-" : avg.toFixed(1) + " dB"}</span>
