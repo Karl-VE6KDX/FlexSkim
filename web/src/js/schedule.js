@@ -271,12 +271,13 @@ function mxHtml(cur, o) {
     const x = cur.bands[b];
     if (!x || !x.ants.length) return `<div class="mxm"></div>`;
     // fixed rows, so each mode lines up across the bands: WSPR, CW, FT8 / FST4W, FT4 / FST4; then FST4W/FST4 periods (VE6KDX's order)
-    const row = bandRow(b), list = isLf(b) ? [["w", "WSPR"], ["fw", "FST4W"], ["f", "FST4"]] : MODES.map((m, k) => row[k + 1] ? [m, m] : null);
-    list.splice(1, 0, CW_BANDS.includes(b) ? ["CW", "CW"] : null);
+    const row = bandRow(b), list = isLf(b) ? [["w", "WSPR"], ["fw", "FST4W"], ["f", "FST4"]] : MODES.map((m, k) => row[k + 1] ? [m, m] : [m, null]);
+    list.splice(1, 0, ["CW", CW_BANDS.includes(b) ? "CW" : null]);
     const pers = [];
     const cells = list.map(it => {
-      if (!it) return `<button type="button" class="mmode mmgap" tabindex="-1" aria-hidden="true" disabled>-</button>`;
-      const [k, n] = it, v = k === "CW" ? !!x.m.CW : isLf(b) ? x.lf[k] : !!x.m[k];
+      const [k, n] = it; // a mode the band doesn't have keeps its row empty, and goes with its module like the rest
+      if (!n) return `<button type="button" class="mmode mmgap${mod(k)}" tabindex="-1" aria-hidden="true" disabled>-</button>`;
+      const v = k === "CW" ? !!x.m.CW : isLf(b) ? x.lf[k] : !!x.m[k];
       if (isLf(b) && v && LF_PERIODS[k]) pers.push(`<select class="mper${mod(k)}" data-b="${b}" data-m="${k}" title="${n} period in seconds"${dis}>${LF_PERIODS[k].map(s => `<option${s === v ? " selected" : ""}>${s}</option>`).join("")}</select>`);
       return `<button type="button" class="mmode${v ? on : ""}${mod(k)}" data-b="${b}" data-m="${k}" title="${n} on ${b} m"${dis}>${n}</button>`;
     });
