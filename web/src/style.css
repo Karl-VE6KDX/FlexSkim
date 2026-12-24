@@ -290,7 +290,7 @@
   select.mper { font-size: 11px; padding: 0 2px; min-height: 22px; width: 100%; }
   #bandGrid .mx { min-width: 620px; grid-template-columns: 76px repeat(13, minmax(40px, 1fr)) !important; gap: 4px; }
   #bandGrid .mxh b { white-space: nowrap; font-size: 12.5px; } #bandGrid .mxc { font-size: 12px; } #bandGrid .mxwrap, #bandGrid { padding: 10px; }
-  #bandGrid .mmode { font-size: 11.5px; padding: 2px 0; }
+  #bandGrid .mmode { font-size: 11px; padding: 0; } #bandGrid .mxm { grid-template-columns: 1fr; } /* narrow columns here: one mode per row */
   .mxtools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; }
   .mxtools .ms b { font-weight: 650; } .mxtools .warn { color: var(--warn); }
   .mxcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-top: 12px; }
