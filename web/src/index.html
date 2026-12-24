@@ -279,28 +279,22 @@
     </div>
   </section>
   <section id="tab-sched" class="hidden">
-    <p class="intro" data-help="sched">Antennas by time: each time slot picks the bands and antennas to skim, by the clock or by sunrise and sunset, and can take turns between two band sets every few minutes. Editing here never touches the radio until the slot runs.</p>
-    <div class="schedtop">
+    <div class="card schedbar">
       <button type="button" id="schedToggle" class="sw-btn" aria-pressed="false"><span class="sw"><i></i></span><span id="schedToggleTxt">Schedule off</span></button>
       <div class="schedstat"><div id="schedStatus"></div><div class="sub" id="schedSub"></div></div>
-      <span class="spacer" style="flex:1"></span>
+      <div class="tlcol"><div class="tl" id="tl"></div><div class="tlaxis" id="tlAxis"></div></div>
+      <a class="qhelp" href="/help#sched" target="_blank" rel="noopener" title="Antennas by time: each time slot picks the bands and antennas to skim, by the clock or by sunrise and sunset, and can take turns between two band sets. Editing here never touches the radio until the slot runs. Click a slot on the timeline, or its button below, to edit it. Open the guide.">?</a>
       <span class="sub" id="schedSaved"></span>
+      <div class="tllegend" id="tlLegend"></div><span class="hidden" id="tlNote"></span>
     </div>
-    <div class="card tlcard">
-      <div class="chead"><h4>Today</h4><span class="sub" id="tlNote"></span></div>
-      <div class="tl" id="tl"></div>
-      <div class="tlaxis" id="tlAxis"></div>
-      <div class="tllegend" id="tlLegend"></div>
-    </div>
-    <div class="card">
-      <div class="chead"><h4>Time slots</h4><span class="sub" style="margin-left:10px">UTC, or tied to sunrise and sunset at your grid</span></div>
+    <div class="card slotcard">
       <div class="slottabs" id="slotTabs"></div>
-      <p class="sub hidden" id="slotNone">No time slots yet. "+ Add time slot" starts one from the bands running now; then tick the bands and antennas it should use. A slot can also take turns between two band sets every few minutes.</p>
+      <p class="sub hidden" id="slotNone">No time slots yet. "+ Time slot" starts one from the bands running now; then tick the bands and antennas it should use. A slot can also take turns between two band sets every few minutes.</p>
       <div id="slotEd" class="hidden"></div>
     </div>
     <div class="card hidden" id="cmpCard">
-      <div class="chead"><h4>Antenna comparison</h4><span class="sub" style="margin-left:10px">WSPR, last hour, bands heard on two antennas</span></div>
-      <div id="cmpBody"></div><div class="sub" id="cmpMerged" style="margin-top:6px"></div>
+      <details open><summary><b>Antenna comparison</b> <span class="sub">· WSPR, last hour, bands heard on two antennas</span></summary>
+      <div id="cmpBody"></div><div class="sub" id="cmpMerged" style="margin-top:6px"></div></details>
     </div>
     <div class="card hidden" id="looseCard">
       <div class="chead"><h4>Band sets not on a time slot</h4></div>

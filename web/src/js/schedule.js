@@ -156,7 +156,7 @@ function renderTimeline() {
 // that takes turns with the first every few minutes ("when>Set1|Set2|minutes"). Each set is a plan in the settings
 // file. The matrix ticks which antennas each band listens on; a band ticked on two antennas runs side by side, one
 // receiver per antenna, and WSPRnet gets the better copy of each spot.
-const SET_COL = ["#2bb3a3", "#e8b45a"], SWAPS = [0, 4, 6, 8, 10], MAX_PLAN_SLOTS = 16;
+const SET_COL = ["#2bb3a3", "#e8b45a"], SWAPS = [0, 4, 6, 8, 10, 12, 16, 20, 30, 60], MAX_PLAN_SLOTS = 16;
 const MX_BANDS = ["2200", "630", "160", "80", "60", "40", "30", "20", "17", "15", "12", "10", "6"];
 let selSlot = 0, selSet = 0, cmpData = null, cmpAt = 0;
 const defAnt = () => (cfg && cfg.antenna) || "ANT1";
@@ -300,6 +300,11 @@ function slotMinute(e) { // minutes after 00:00 UTC, for ordering the tabs
   const sc = schedSun || {}, base = e.kind === "sunrise" ? sc.sunrise : sc.sunset;
   return base ? (((Math.floor((base + e.off * 60) / 60)) % 1440) + 1440) % 1440 : (e.kind === "sunrise" ? 360 : 1080) + e.off;
 }
+function shortWhen(e) { // for the slot buttons: "23:00 UTC", "Sunset", "Sunrise +30"
+  if (e.kind === "utc") { const m = /^(\d\d):(\d\d)$/.exec(e.time); if (!m) return e.time; const d = new Date(); d.setUTCHours(+m[1], +m[2], 0, 0); return `${hmLocal(d / 1000)}`; }
+  const sc = schedSun || {}, base = e.kind === "sunrise" ? sc.sunrise : sc.sunset;
+  return `${e.kind === "sunrise" ? "Sunrise" : "Sunset"}${e.off ? ` ${e.off > 0 ? "+" : "−"}${Math.abs(e.off)}` : ""}${base ? " " + hmLocal(base + e.off * 60) : ""}`;
+}
 function whenText(e) {
   if (e.kind === "utc") { const m = /^(\d\d):(\d\d)$/.exec(e.time); if (!m) return ""; const d = new Date(); d.setUTCHours(+m[1], +m[2], 0, 0); return `${e.time} UTC (${hmLocal(d / 1000)} your time)`; }
   const sc = schedSun || {}, base = e.kind === "sunrise" ? sc.sunrise : sc.sunset;
@@ -335,9 +340,8 @@ function renderSlots() {
   const sc = schedSun || {};
   $("slotTabs").innerHTML = ents.map(({ e, i }) => {
     const live = cfg && cfg.sched_on && sc.slot === i;
-    return `<button type="button" class="slottab${i === selSlot ? " on" : ""}${e.skip ? " skip" : ""}" data-slot="${i}" style="border-left-color:${planColor(e.plan)}">
-      <b>${esc(e.plan)}</b>${live ? `<span class="badge">On now</span>` : e.skip ? `<span class="badge off">Off</span>` : ""}<span>${esc(whenText(e))}</span><span>${e.skip ? "Switched off: never runs" : e.swap ? `Swaps every ${e.swap} min` : "One band set"}</span></button>`;
-  }).join("") + `<button type="button" class="slottab add" id="slotAdd"${!canControl || plans.length >= MAX_PLAN_SLOTS || sched.length >= 12 ? " disabled" : ""}>+ Add time slot</button>`;
+    return `<button type="button" class="slottab${i === selSlot ? " on" : ""}${e.skip ? " skip" : ""}" data-slot="${i}" style="border-left-color:${planColor(e.plan)}" title="${esc(whenText(e))}. ${e.skip ? "Switched off: never runs" : e.swap ? `Swaps every ${e.swap} min` : "One band set"}"><b>${esc(e.plan)}</b><span>${esc(shortWhen(e))}</span>${live ? `<span class="badge">On now</span>` : e.skip ? `<span class="badge off">Off</span>` : ""}${e.swap && !e.skip ? `<span>⇄ ${e.swap} min</span>` : ""}</button>`;
+  }).join("") + `<button type="button" class="slottab add" id="slotAdd"${!canControl || plans.length >= MAX_PLAN_SLOTS || sched.length >= 12 ? " disabled" : ""}>+ Time slot</button>`;
   $("slotTabs").querySelectorAll("[data-slot]").forEach(b => b.addEventListener("click", () => { selSlot = +b.dataset.slot; selSet = 0; renderSlotsAll(); }));
   $("slotAdd").addEventListener("click", addSlot);
   $("slotEd").classList.toggle("hidden", !sched.length);
@@ -378,8 +382,7 @@ function renderSlotEd() {
   const curTurn = span && now >= span.t0 && now < span.t1 ? Math.max(0, turns.findIndex((t, k) => k + 1 >= turns.length || turns[k + 1].t > now)) : 0;
   const moreTurns = turns.length - curTurn > 10;
   turns = turns.slice(curTurn, curTurn + 10);
-  const turnHtml = e.swap ? turns.map(t => `<div class="turn s${t.set + 1}${t.set !== selSet ? " dim" : ""}"><b>Set ${t.set + 1}</b><span>${t.t ? hmLocal(t.t) : ""}</span></div>`).join("")
-    : `<div class="turn s1"><b>Set 1</b><span>${span && !allDay ? `${hmLocal(span.t0)} to ${hmLocal(span.t1)}` : "the whole slot"}</span></div>`;
+  const turnHtml = e.swap ? turns.map(t => `<div class="turn s${t.set + 1}${t.set !== selSet ? " dim" : ""}"><b>Set ${t.set + 1}</b><span>${t.t ? hmLocal(t.t) : ""}</span></div>`).join("") : "";
   const turnNote = e.swap ? `Set 1 and Set 2 take turns every ${e.swap} minutes${span && !allDay ? ` from ${hmLocal(span.t0)} until ${hmLocal(span.t1)} your time` : ", all day"}. Turns change on an even minute, in the gap between WSPR slots, so each set gets ${e.swap / 2} whole WSPR slot${e.swap === 2 ? "" : "s"} a turn, the changed bands included.${moreTurns ? ` The ${curTurn ? "next" : "first"} 10 turns are shown.` : ""}`
     : "This slot runs one band set the whole time. Pick a swap time to add a second set that takes turns with it.";
   // the three summary cards
@@ -398,38 +401,35 @@ function renderSlotEd() {
     if (r1.slices.length !== r2.slices.length || r1.iq.length !== r2.iq.length)
       swWarn = `Set 1 needs ${r1.slices.length} slices + ${r1.iq.length} IQ, Set 2 ${r2.slices.length} + ${r2.iq.length}. With different counts every swap sets the radio up again (about 10 seconds without decoding). With the same counts, OctoSkim just retunes the receivers that change.`;
   }
+  const sum = `<span class="ms${ck.why.includes("antenna") ? " warn" : ""}" title="${esc(scuNote)}">${esc(scuTxt)}</span>
+    <span class="ms${!ck.ok && !ck.why.includes("antenna") ? " warn" : ""}" title="${esc(rxNote)}" style="${ck.ok ? "color:var(--ok)" : ""}"><b>${rxTxt.replace(" in use", "")}</b> receivers</span>
+    <span class="ms" title="${esc(swNote)}">${esc(e.swap && p2 ? swTxt + " at each swap" : "No swap: bands stay put all slot")}</span>`;
   const iqSel = `<select id="slIq" title="IQ stream width for this set"${dis}>${[192000, 96000, 48000, 24000].map(v => `<option value="${v}"${v === (+P[selSet].iq_rate || 96000) ? " selected" : ""}>${v / 1000} kHz</option>`).join("")}</select>`;
   const nameOk = sched.filter(x => x.plan === e.plan).length > 1 ? `<div class="sub">This band set is also used by another time slot: changes here change both.</div>` : "";
   $("slotEd").innerHTML = `
     <div class="slhead">
-      <label>Name <input id="slName" maxlength="23" value="${esc(e.plan)}"${dis}></label>
-      <label>Starts <select id="slKind"${dis}><option value="utc"${e.kind === "utc" ? " selected" : ""}>At UTC</option><option value="sunrise"${e.kind === "sunrise" ? " selected" : ""}>Sunrise</option><option value="sunset"${e.kind === "sunset" ? " selected" : ""}>Sunset</option></select></label>
-      ${e.kind === "utc" ? `<input id="slTime" value="${esc(e.time || "00:00")}" placeholder="hh:mm" maxlength="5" style="width:72px" title="UTC time, 24-hour (e.g. 23:30)"${dis}>`
-        : `<span><input id="slOff" type="number" min="-720" max="720" step="5" value="${e.off}" style="width:72px" title="Minutes after; a minus sign for before (e.g. -60)"${dis}> <span class="sub">min</span></span>`}
-      <span class="sub">${esc(whenText(e))}${span && !allDay ? `, runs until ${hmLocal(span.t1)}` : span ? ", the only slot: runs all day" : ""}</span>
+      <label>Slot <input id="slName" maxlength="23" value="${esc(e.plan)}"${dis}></label>
+      <label title="${esc(whenText(e))}${span && !allDay ? `, until ${hmLocal(span.t1)}` : span ? ", the only slot: runs all day" : ""}">Starts <select id="slKind"${dis}><option value="utc"${e.kind === "utc" ? " selected" : ""}>At UTC</option><option value="sunrise"${e.kind === "sunrise" ? " selected" : ""}>Sunrise</option><option value="sunset"${e.kind === "sunset" ? " selected" : ""}>Sunset</option></select></label>
+      ${e.kind === "utc" ? `<input id="slTime" value="${esc(e.time || "00:00")}" placeholder="hh:mm" maxlength="5" style="width:64px" title="UTC time, 24-hour (e.g. 23:30)"${dis}>`
+        : `<span><input id="slOff" type="number" min="-720" max="720" step="5" value="${e.off}" style="width:64px" title="Minutes after; a minus sign for before (e.g. -60)"${dis}> <span class="sub">min</span></span>`}
+      <label title="${esc(turnNote)}">Swap <select id="slSwap"${dis}>${(SWAPS.includes(e.swap || 0) ? SWAPS : SWAPS.concat([e.swap]).sort((a, b) => a - b)).map(m => `<option value="${m}"${m === (e.swap || 0) ? " selected" : ""}>${m ? "every " + m + " min" : "No swap"}</option>`).join("")}</select></label>
+      <span class="chips">${[0, 1].map(k => `<button type="button" class="pchip${k === selSet ? " on" + (k ? "2" : "") : ""}" data-set="${k}"${k && !e.swap ? " disabled title=\"Pick a swap time first\"" : ""}>Set ${k + 1}${k && !e.swap ? " (off)" : ""}</button>`).join("")}</span>
       <span class="spacer" style="flex:1"></span>
       <button type="button" class="sw-btn small${e.skip ? "" : " on"}" id="slOnOff" aria-pressed="${!e.skip}" title="${e.skip ? "Switched off: this slot never runs and the slot before it carries on. Its bands are kept." : "Switch this slot off without losing its bands"}"${dis}><span class="sw"><i></i></span>${e.skip ? "Slot off" : "Slot on"}</button>
       <button type="button" class="small" id="slRun" title="Put this set's bands on the radio now"${dis}>Run set ${selSet + 1} now</button>
-      <button type="button" class="small danger" id="slDel" title="Delete this time slot"${dis}>Delete slot</button>
+      <button type="button" class="small danger" id="slDel" title="Delete this time slot"${dis}>Delete</button>
     </div>${nameOk}
-    <div class="slsets">
-      <div class="chips"><span class="sub">Editing</span>${[0, 1].map(k => `<button type="button" class="pchip${k === selSet ? " on" + (k ? "2" : "") : ""}" data-set="${k}"${k && !e.swap ? " disabled title=\"Pick a swap time first\"" : ""}>Set ${k + 1}${k && !e.swap ? " (off)" : ""}</button>`).join("")}</div>
-      <div class="chips"><span class="sub">Swap every</span>${(SWAPS.includes(e.swap || 0) ? SWAPS : SWAPS.concat([e.swap]).sort((a, b) => a - b)).map(m => `<button type="button" class="pchip${m === (e.swap || 0) ? " on" : ""}" data-swap="${m}"${dis}>${m ? m + " min" : "No swap"}</button>`).join("")}</div>
-    </div>
-    <div class="turns">${turnHtml}</div><div class="sub">${turnNote}</div>
+    ${e.swap ? `<div class="turns" title="${esc(turnNote)}">${turnHtml}</div>` : ""}
     <div class="mxwrap">${grid}
-      <div class="mxlegend"><span><span class="bar2"><i class="h1"></i><i class="h2"></i></span><b>STAYS</b> in both sets, on air the whole time</span><span><span class="bar2"><i class="h1"></i><i></i></span><b>SET 1 ONLY</b></span><span><span class="bar2"><i></i><i class="h2"></i></span><b>SET 2 ONLY</b></span><span><b>SIDE BY SIDE</b>: one band on two antennas (WSPRnet gets the better copy)</span><span><b>MOVES ANT</b>: the band changes antenna at each swap</span><span><span class="mxiq">IQ</span> the band comes from one IQ stream (its modes and CW together) instead of a slice per mode</span></div>
-      <div class="mxtools"><button type="button" class="small" id="slCopy" title="Fill this set with the bands OctoSkim runs now"${dis}>Copy what's running now</button>${e.swap ? `<button type="button" class="small" id="slDup"${dis}>Copy Set ${2 - selSet} into Set ${selSet + 1}</button>` : ""}<button type="button" class="small" id="slClear"${dis}>Clear this set</button><span class="spacer" style="flex:1"></span><label class="sub">IQ stream width ${iqSel}</label></div>
-    </div>
-    <div class="mxcards">
-      <div class="card"><div class="sub">Antenna inputs (SCUs) in Set ${selSet + 1}</div><div class="big"${ck.why.includes("antenna") ? ' style="color:var(--warn)"' : ""}>${esc(scuTxt)}</div><div class="sub">${esc(scuNote)}</div></div>
-      <div class="card"><div class="sub">Receivers in Set ${selSet + 1}</div><div class="big"${!ck.ok && !ck.why.includes("antenna") ? ' style="color:var(--warn)"' : ""}>${rxTxt}</div><div class="sub">${esc(rxNote)}</div></div>
-      <div class="card"><div class="sub">At each swap</div><div class="big">${swTxt}</div><div class="sub">${esc(swNote)}</div>${swWarn ? `<div class="sub" style="color:var(--warn);margin-top:6px">${esc(swWarn)}</div>` : ""}</div>
+      <div class="mxtools">${sum}<span class="spacer" style="flex:1"></span><label class="sub">IQ width ${iqSel}</label><button type="button" class="small" id="slCopy" title="Fill this set with the bands OctoSkim runs now"${dis}>Copy what's running</button>${e.swap ? `<button type="button" class="small" id="slDup"${dis}>Copy Set ${2 - selSet} into Set ${selSet + 1}</button>` : ""}<button type="button" class="small" id="slClear"${dis}>Clear set</button><button type="button" class="qhelp" id="slLeg" title="What the colours and tags mean" aria-expanded="false">?</button></div>
+      ${swWarn ? `<div class="sub" style="color:var(--warn);margin-top:6px">${esc(swWarn)}</div>` : ""}
+      <div class="mxlegend hidden" id="slLegend"><span><span class="bar2"><i class="h1"></i><i class="h2"></i></span><b>STAYS</b> in both sets, on air the whole time</span><span><span class="bar2"><i class="h1"></i><i></i></span><b>SET 1 ONLY</b></span><span><span class="bar2"><i></i><i class="h2"></i></span><b>SET 2 ONLY</b></span><span><b>SIDE BY SIDE</b>: one band on two antennas (WSPRnet gets the better copy)</span><span><b>MOVES ANT</b>: the band changes antenna at each swap</span><span><span class="mxiq">IQ</span> the band comes from one IQ stream (its modes and CW together) instead of a slice per mode</span><span>Hover the summary for details. ${esc(scuNote)}</span></div>
     </div>`;
   const ed = $("slotEd");
   mxBind(ed, editSet);
   ed.querySelectorAll("[data-set]").forEach(c => c.addEventListener("click", () => { selSet = +c.dataset.set; renderSlotEd(); }));
-  ed.querySelectorAll("[data-swap]").forEach(c => c.addEventListener("click", () => setSwap(+c.dataset.swap)));
+  $("slSwap").addEventListener("change", () => setSwap(+$("slSwap").value));
+  $("slLeg").addEventListener("click", () => { const l = $("slLegend"); l.classList.toggle("hidden"); $("slLeg").setAttribute("aria-expanded", !l.classList.contains("hidden")); });
   $("slName").addEventListener("change", () => renameSlot($("slName").value.trim()));
   $("slKind").addEventListener("change", () => { e.kind = $("slKind").value; if (e.kind === "utc" && !e.time) e.time = "00:00"; renderSlotsAll(); saveSchedSoon(); });
   if ($("slTime")) $("slTime").addEventListener("change", () => {
