@@ -48,7 +48,7 @@ int fst4_decode(const float *audio, size_t n, int period_s, bool fst4w, int64_t 
     const int nutc = tm.tm_hour * 100 + tm.tm_min;
     pthread_mutex_lock(&lk);
     const int nres = fs_fst4_decode(s, (int) n, nutc, period_s, fst4w ? 1 : 0, fst4w ? 1400 : 200, fst4w ? 1600 : 2900,
-                                    1500, fst4w ? 100 : 20, 3, 0, call, dir);
+                                    1500, fst4w ? 100 : 20, 3, 0, "", dir); // no own call: OctoSkim never transmits, and "VE6KDX ..." AP hints only made false "?" decodes (CQ hints stay)
     int m = 0;
     for (int i = 1; i <= nres && m < max; ++i) {
         int snr, nap;
