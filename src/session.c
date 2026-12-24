@@ -1305,6 +1305,30 @@ static void fix_moved_slices(void) {
 
 /// Preamp (rfgain) per antenna from Settings, on OctoSkim's own panadapters (0.28.1). The radio sets the gain per
 /// receiver (SCU), so every pan on that antenna shares it. Checked every few seconds; 3 tries per pan per session.
+/// IQ-only panadapters are opened with "display pan c ... ant=", but the radio can ignore ant= and open the pan on the
+/// antenna it last used for that band (band persistence). Then the stream silently listens to the wrong input: on
+/// VE6KDX's 6700 80 m and 160 m heard nothing for a night (24-Dec). Compare with what the radio reports for each
+/// pan and move it; 3 tries per stream per session, each logged.
+static void fix_iq_pan_ant(void) {
+    static uint32_t tried_pan[8];
+    static int tries[8];
+    for (int k = 0; k < iq_count() && k < 8; ++k) {
+        struct iq_stream *s = iq_get(k);
+        if (!s || !s->pan || !s->ant[0]) continue;
+        if (tried_pan[k] != s->pan) tried_pan[k] = s->pan, tries[k] = 0;
+        char have[12] = "";
+        pthread_mutex_lock(&g.disc_lock);
+        for (int i = 0; i < 32; ++i)
+            if (g.radio_pans[i].alive && g.radio_pans[i].id == s->pan) snprintf(have, sizeof(have), "%s", g.radio_pans[i].ant);
+        pthread_mutex_unlock(&g.disc_lock);
+        snprintf(s->ant_radio, sizeof(s->ant_radio), "%s", have);
+        if (!have[0] || !strcmp(have, s->ant) || tries[k] >= 3) continue;
+        ++tries[k];
+        fprintf(stderr, "[iq %sm] the radio has the panadapter on %s, not %s: moving it\n", s->band, have, s->ant);
+        flex_api_send(&g.api, "display pan set 0x%08X rxant=%s", s->pan, s->ant);
+    }
+}
+
 static void fix_pan_gain(void) {
     const uint32_t mine[3] = {g.api.handle, g.iq_api_open ? g.iq_api.handle : 0, g.gui_handle};
     if (!g.rfg_step) { // ask the radio once for its preamp range (the 6700 goes to +40 dB), for the Settings choices
@@ -2506,6 +2530,7 @@ slices_ready:
         }
         fix_moved_slices();
         if (tick % 20 == 10) fix_pan_gain();
+        if (tick % 10 == 5) fix_iq_pan_ant();
         if (!cfg->manage_slices && tick % 60 == 59 && follow_set_changed(cfg)) {
             // The operator opened, closed or retuned a slice: set up again with the new set (0.34.1)
             fprintf(stderr, "[slices] your slices changed in SmartSDR: setting up again\n");

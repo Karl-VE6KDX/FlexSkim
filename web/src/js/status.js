@@ -134,15 +134,15 @@ async function pollStatus() {
   // CW skimmer: DAX IQ streams.
   const iq = st.iq || [], rec = st.iq_rec || { state: "idle" };
   const recBusy = rec.state === "recording" || rec.state === "saving";
-  const iqCard = iq.length ? `<div class="card scard" style="grid-column: 1 / -1"><h4>IQ streams</h4><div class="tscroll"><table><thead><tr><th>Band</th><th title="What OctoSkim decodes from this stream">Modes</th><th>Centre MHz</th><th>IQ ch</th><th>Width</th><th title="IQ samples per second arriving, against the rate asked for">IQ arriving</th><th>Packets/s</th><th title="Packets missing according to the radio's packet counter">Lost / min</th><th title="Average power of the whole stream, dB below full scale">Level</th><th></th></tr></thead><tbody>${iq.map((q, i) => {
+  const iqCard = iq.length ? `<div class="card scard" style="grid-column: 1 / -1"><h4>IQ streams</h4><div class="tscroll"><table><thead><tr><th>Band</th><th title="What OctoSkim decodes from this stream">Modes</th><th>Centre MHz</th><th title="The antenna the radio reports for this stream's panadapter">Antenna</th><th>IQ ch</th><th>Width</th><th title="IQ samples per second arriving, against the rate asked for">IQ arriving</th><th>Packets/s</th><th title="Packets missing according to the radio's packet counter">Lost / min</th><th title="Average power of the whole stream, dB below full scale">Level</th><th></th></tr></thead><tbody>${iq.map((q, i) => {
     const rate = q.rate_class || q.rate_set;
     const pct = q.rate_measured >= 0 && rate ? q.rate_measured / rate * 100 : null;
     const col = pct == null ? "inherit" : pct >= 99 ? "var(--ok)" : pct >= 90 ? "var(--warn)" : "var(--bad)";
     const btn = q.stream && canControl ? `<button class="small" ${recBusy || !q.packets ? "disabled" : ""} onclick="iqRecord(${i})">Record 60 s</button>` : "";
-    return `<tr><td><b>${esc(q.band)} m</b></td><td>${esc(q.modes || "–")}</td><td>${q.centre_mhz.toFixed(3)}</td><td>${q.channel}</td><td>${q.rate_class ? q.rate_class / 1000 + " kHz" : q.stream ? "?" : "–"}</td>
+    return `<tr><td><b>${esc(q.band)} m</b></td><td>${esc(q.modes || "–")}</td><td>${q.centre_mhz.toFixed(3)}</td><td${q.ant_radio && q.ant && q.ant_radio !== q.ant ? ` style="color:var(--bad)" title="Should be ${esc(q.ant)}: OctoSkim is moving it"` : ""}>${esc((q.ant_radio || q.ant || "–").replace("_", " "))}</td><td>${q.channel}</td><td>${q.rate_class ? q.rate_class / 1000 + " kHz" : q.stream ? "?" : "–"}</td>
       <td style="color:${col}">${!q.stream ? "–" : pct == null ? "measuring..." : pct.toFixed(1) + "% (" + (q.rate_measured / 1000).toFixed(1) + " k/s)"}</td>
       <td>${q.packets_per_s >= 0 ? q.packets_per_s : "–"}</td><td>${q.lost_per_min >= 0 ? q.lost_per_min : "–"}</td>
-      <td>${q.level_dbfs != null ? q.level_dbfs.toFixed(1) + " dBFS" : "–"}</td><td>${btn}</td></tr>${q.note ? `<tr><td></td><td colspan="9" class="sub" style="color:var(--warn)">${esc(q.note)}</td></tr>` : ""}`;
+      <td>${q.level_dbfs != null ? q.level_dbfs.toFixed(1) + " dBFS" : "–"}</td><td>${btn}</td></tr>${q.note ? `<tr><td></td><td colspan="10" class="sub" style="color:var(--warn)">${esc(q.note)}</td></tr>` : ""}`;
   }).join("")}</tbody></table></div>
   <div class="sub" style="margin-top:8px">${rec.state === "idle" ? "Recordings are IQ WAV files (I left, Q right, 32-bit float, about 1.5 MB per second at 192 kHz), saved next to the settings file. HDSDR and SDR# can play them." :
     rec.state === "recording" ? `Recording ${esc(rec.band)} m: ${rec.done_s.toFixed(0)} of ${rec.seconds} s...` :

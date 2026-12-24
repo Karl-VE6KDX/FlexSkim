@@ -440,6 +440,8 @@ void iq_json(struct jbuf *j) {
         jbuf_kv_int(j, "lost_per_min", atomic_load(&s->meas_lost_pm));
         const int32_t cdb = atomic_load(&s->meas_level_cdb);
         if (cdb != INT32_MIN) jbuf_kv_num(j, "level_dbfs", cdb / 100.0, 1);
+        jbuf_kv_str(j, "ant", s->ant);
+        jbuf_kv_str(j, "ant_radio", s->ant_radio);
         jbuf_kv_str(j, "note", s->note);
         // What is decoded from this stream right now (CW skimmer and/or the band's ticked modes).
         char modes[48] = "";

@@ -152,7 +152,7 @@ void on_status(uint32_t from, int ntok, char **tok, void *user) {
                 g.radio_pans[at].alive = true;
             }
             if (at >= 0 && ch) g.radio_pans[at].handle = (uint32_t) strtoul(ch, NULL, 16);
-            const char *ant = flex_kv(ntok, tok, "ant"), *rfg = flex_kv(ntok, tok, "rfgain");
+            const char *ant = flex_kv(ntok, tok, "rxant") ? flex_kv(ntok, tok, "rxant") : flex_kv(ntok, tok, "ant"), *rfg = flex_kv(ntok, tok, "rfgain");
             if (at >= 0 && ant) snprintf(g.radio_pans[at].ant, sizeof(g.radio_pans[at].ant), "%s", ant);
             if (at >= 0 && rfg) { g.radio_pans[at].rfgain = atoi(rfg); g.radio_pans[at].has_rfgain = true; }
         }
