@@ -270,13 +270,17 @@ function mxHtml(cur, o) {
   const modeRow = `<div class="mxa"><b>Modes</b><span>${o.modeSub || ""}</span></div>` + MX_BANDS.map(b => {
     const x = cur.bands[b];
     if (!x || !x.ants.length) return `<div class="mxm"></div>`;
-    const row = bandRow(b), list = isLf(b) ? [["w", "WSPR"], ["fw", "FST4W"], ["f", "FST4"]] : MODES.map((m, k) => row[k + 1] ? [m, m] : null).filter(Boolean);
-    if (CW_BANDS.includes(b)) list.push(["CW", "CW"]);
-    return `<div class="mxm">${list.map(([k, n]) => {
-      const v = k === "CW" ? !!x.m.CW : isLf(b) ? x.lf[k] : !!x.m[k];
-      const per = isLf(b) && v && LF_PERIODS[k] ? `<select class="mper${mod(k)}" data-b="${b}" data-m="${k}" title="${n} period in seconds"${dis}>${LF_PERIODS[k].map(s => `<option${s === v ? " selected" : ""}>${s}</option>`).join("")}</select>` : "";
-      return `<button type="button" class="mmode${v ? on : ""}${mod(k)}" data-b="${b}" data-m="${k}" title="${n} on ${b} m"${dis}>${n}</button>${per}`;
-    }).join("")}</div>`;
+    // fixed rows, so each mode lines up across the bands: WSPR, FT8 / FST4W, FT4 / FST4, CW; then FST4W/FST4 periods
+    const row = bandRow(b), list = isLf(b) ? [["w", "WSPR"], ["fw", "FST4W"], ["f", "FST4"]] : MODES.map((m, k) => row[k + 1] ? [m, m] : null);
+    list.push(CW_BANDS.includes(b) ? ["CW", "CW"] : null);
+    const pers = [];
+    const cells = list.map(it => {
+      if (!it) return `<button type="button" class="mmode mmgap" tabindex="-1" aria-hidden="true" disabled>-</button>`;
+      const [k, n] = it, v = k === "CW" ? !!x.m.CW : isLf(b) ? x.lf[k] : !!x.m[k];
+      if (isLf(b) && v && LF_PERIODS[k]) pers.push(`<select class="mper${mod(k)}" data-b="${b}" data-m="${k}" title="${n} period in seconds"${dis}>${LF_PERIODS[k].map(s => `<option${s === v ? " selected" : ""}>${s}</option>`).join("")}</select>`);
+      return `<button type="button" class="mmode${v ? on : ""}${mod(k)}" data-b="${b}" data-m="${k}" title="${n} on ${b} m"${dis}>${n}</button>`;
+    });
+    return `<div class="mxm">${cells.join("")}${pers.join("")}</div>`;
   }).join("");
   return `<div class="mx" style="grid-template-columns:110px repeat(${MX_BANDS.length},minmax(58px,1fr))"><div class="mxa"><span>Antenna \\ band</span></div>${head}${rows}${modeRow}</div>`;
 }

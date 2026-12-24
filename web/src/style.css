@@ -269,6 +269,7 @@
   .mxh { display: flex; flex-direction: column; align-items: center; gap: 3px; } .mxh b { font-size: 13px; }
   .mxiq { margin-left: 4px; vertical-align: 1px; font-size: 10px; font-weight: 700; color: #06121f; background: var(--accent); border-radius: 4px; padding: 0 5px; line-height: 15px; }
   .mxiqrow { min-height: 15px; display: block; } .mxiqrow .mxiq { margin-left: 0; }
+  .mmode.mmgap { visibility: hidden; }
   .mxtag { font-size: 9.5px; font-weight: 700; letter-spacing: .04em; min-height: 13px; white-space: nowrap; }
   .bar2 { display: inline-flex; gap: 2px; } .bar2 i { width: 20px; height: 8px; background: #1a2733; border: 1px solid #2a3c4c; }
   .bar2 i:first-child { border-radius: 4px 0 0 4px; } .bar2 i:last-child { border-radius: 0 4px 4px 0; }
