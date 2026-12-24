@@ -1593,6 +1593,22 @@ static int slice_kind(double mhz) {
 }
 
 /// Makes the turn to band set nw_in (effective settings) in place. Returns false if it can't (the caller sets up again).
+/// Which receiver (SCU) each antenna gets on a 2-SCU radio, as the radio does it: RX_A on A, RX_B on B, the others on
+/// whichever is free, in order. scu[i] = 'A', 'B' or 0.
+static void scu_assign(char used[][8], int n, char *scu) {
+    bool a = false, b = false;
+    for (int i = 0; i < n; ++i) {
+        scu[i] = 0;
+        if (!strcmp(used[i], "RX_A")) scu[i] = 'A', a = true;
+        if (!strcmp(used[i], "RX_B")) scu[i] = 'B', b = true;
+    }
+    for (int i = 0; i < n; ++i)
+        if (!scu[i]) {
+            if (!a) scu[i] = 'A', a = true;
+            else if (!b) scu[i] = 'B', b = true;
+        }
+}
+
 static bool swap_in_place(const struct config *nw_in) {
     const double t_start = now_s();
     struct config nw = *nw_in;
@@ -1708,6 +1724,7 @@ static bool swap_in_place(const struct config *nw_in) {
         int nl = 0;
         for (int j = 0; j < nw.nfreqs; ++j) list[nl++] = config_band_ant(&nw, j);
         for (int j = 0; j < nnp; ++j) list[nl++] = np[j].ant;
+        const int nfreqs_list_start = nl;
         if (g.aprs_idx >= 0 && g.created[g.aprs_idx]) list[nl++] = g.want_ant[g.aprs_idx];
         char ops[16][8];
         pthread_mutex_lock(&g.disc_lock);
@@ -1723,6 +1740,34 @@ static bool swap_in_place(const struct config *nw_in) {
             fprintf(stderr, "[turn] the next band set needs %d antennas (with SmartSDR's slices) and the radio has %d receivers: "
                             "setting up again\n", nu, rc->scus);
             return false;
+        }
+        // An antenna that stays on the air but has to change receiver: RX_A only works on SCU A and RX_B on SCU B, so
+        // ANT1 going from "with RX_B" to "with RX_A" means its panadapters move from SCU A to SCU B. The radio doesn't
+        // move a panadapter to the other SCU when only another one's antenna changes (VE6KDX 24-Dec: 20 m RX_B -> RX_A
+        // did nothing until a restart), so set the radio up again, which opens everything on the right SCU.
+        if (rc->scus >= 2) {
+            const char *olist[40];
+            int no = 0;
+            for (int i = 0; i < nold && no < 40; ++i) olist[no++] = g.want_ant[old_idx[i]];
+            for (int k = 0; k < nold_iq && no < 40; ++k) olist[no++] = iqp[k].ant;
+            for (int j = nfreqs_list_start; j < nl && no < 40; ++j) olist[no++] = list[j]; // 2 m and SmartSDR's: the same
+            char oscu[12], nscu[12];
+            char oused[12][8];
+            int nou = 0;
+            for (int j = 0; j < no; ++j) {
+                bool dup = !olist[j][0];
+                for (int q = 0; q < nou && !dup; ++q) dup = !strcmp(oused[q], olist[j]);
+                if (!dup && nou < 12) snprintf(oused[nou++], 8, "%s", olist[j]);
+            }
+            scu_assign(oused, nou, oscu);
+            scu_assign(used, nu, nscu);
+            for (int a = 0; a < nou; ++a)
+                for (int b = 0; b < nu; ++b)
+                    if (!strcmp(oused[a], used[b]) && oscu[a] && nscu[b] && oscu[a] != nscu[b]) {
+                        fprintf(stderr, "[turn] %s moves from SCU %c to SCU %c in the next band set: setting up again\n",
+                                used[b], oscu[a], nscu[b]);
+                        return false;
+                    }
         }
     }
 
