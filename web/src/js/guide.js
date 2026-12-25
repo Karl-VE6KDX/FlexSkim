@@ -12,8 +12,8 @@ const MODS = [
   ["spots", "Spots and alerts", "DX cluster and RBN spots checked against your log, with alerts for the ones you need."],
   ["sched", "Schedule", "Switch band plans by the clock, or by sunrise and sunset."],
   ["ag", "Antenna Genius", "Let OctoSkim pick 4O3A Antenna Genius antennas for its bands."],
-  ["antennas", "Antennas", "Name your antennas and the bands each one hears; warns before a band goes on an antenna that can't hear it."],
   ["amp", "Amplifier", "Set the amplifier's band per time slot, for a receive antenna that goes through the amp."],
+  ["antennas", "Antennas", "Name your antennas and the bands each one hears; warns before a band goes on an antenna that can't hear it."],
 ];
 let modsOn = new Set(["wspr", "ft8"]);
 const modOn = m => modsOn.has(m);
