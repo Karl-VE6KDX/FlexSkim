@@ -442,7 +442,7 @@ int config_set(struct config *c, const char *key, const char *v) {
     }
     if (!strcmp(key, "modules")) {
         // keep only known names, in a tidy comma list
-        char buf[128], out[96] = "";
+        char buf[160], out[128] = "";
         snprintf(buf, sizeof(buf), "%s", v);
         for (char *save = NULL, *t = strtok_r(buf, " ,", &save); t; t = strtok_r(NULL, " ,", &save)) {
             char pat[16];

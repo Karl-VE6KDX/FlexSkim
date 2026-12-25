@@ -27,6 +27,7 @@
 #ifdef HAVE_CW
 #include "cw.h"
 #include "ftx.h"
+#include "rtty.h"
 #include "outfeed.h"
 #include "sched.h"
 #endif
@@ -1029,6 +1030,12 @@ static void iq_geometry(const struct iq_plan *pl, int iq_rate, bool verbose, int
     if (pl->f4) lo = lo ? fmin(lo, pl->f4mhz) : pl->f4mhz, hi = fmax(hi, pl->f4mhz + 0.0032);
     if (pl->w) lo = lo ? fmin(lo, pl->wmhz + 0.0003) : pl->wmhz + 0.0003, hi = fmax(hi, pl->wmhz + 0.0027);
     if (pl->ap) lo = lo ? fmin(lo, pl->apmhz + 0.0012) : pl->apmhz + 0.0012, hi = fmax(hi, pl->apmhz + 0.0022);
+#ifdef HAVE_CW
+    // RTTY skimmer on (0.38.0): the CW stream reaches up over the band's RTTY sub-band too, so it gets wider
+    // (192 kHz on 80, 40 and 20 m) instead of losing the bottom of the CW segment.
+    double rlo, rhi;
+    if (pl->cw && g.run_cfg.rtty && low >= 1.0 && rtty_band_segment(t, &rlo, &rhi)) hi = fmax(hi, rhi);
+#endif
     int rate;
     double half, centre;
     if (pl->cw && low < 1.0) {
@@ -1828,14 +1835,16 @@ static bool swap_in_place(const struct config *nw_in) {
         // Unhook the decoders from the IQ thread, then stop them.
         struct cw_band *cb = atomic_exchange(&s->cw, NULL);
         struct ftx_band *fb = atomic_exchange(&s->ftx, NULL);
+        struct rtty_band *rb = atomic_exchange(&s->rtty, NULL);
         atomic_store(&s->tap_user, NULL);
         atomic_store(&s->tap_user2, NULL);
         wait_gen(&g.iq_gen);
 #ifdef HAVE_CW
         if (cb) cw_band_stop(cb);
         if (fb) ftx_band_stop(fb);
+        if (rb) rtty_band_stop(rb);
 #else
-        (void) cb, (void) fb;
+        (void) cb, (void) fb, (void) rb;
 #endif
         struct channel *wc = NULL;
         for (int i = 0; i < atomic_load(&g.nch); ++i)
@@ -1860,7 +1869,7 @@ static bool swap_in_place(const struct config *nw_in) {
         s->rate_set = rate;
         s->want_cw = q->cw, s->want8 = q->f8, s->want4 = q->f4, s->want_wspr = q->w, s->want_aprs = q->ap;
         snprintf(s->ant, sizeof(s->ant), "%s", q->ant);
-        s->ftx_tried = s->cw_failed = s->warned = false;
+        s->ftx_tried = s->cw_failed = s->rtty_failed = s->warned = false;
         s->note[0] = 0;
         s->first_tick = 0;
         iqp[k] = *q; // wspr_tap and the log name the stream by iqp[]

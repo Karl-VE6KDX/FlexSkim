@@ -527,6 +527,11 @@ static void detect(struct rtty_band *b) {
             hit->snr_db = snr;
             continue;
         }
+        // keying sidebands of a much stronger signal close by are not a signal of their own
+        bool shadow = false;
+        for (int i = 0; i < MAX_SIGS && !shadow; ++i)
+            shadow = b->sigs[i].used && fabs(b->sigs[i].fc_hz - fc) < 800 && b->sigs[i].snr_db > snr + 20;
+        if (shadow) continue;
         int slot = -1;
         for (int i = 0; i < MAX_SIGS && slot < 0; ++i)
             if (!b->sigs[i].used) slot = i;

@@ -7,6 +7,7 @@ const MODS = [
   ["ft8", "FT8 and FT4", "FT8 and FT4 on any band, reported to PSKReporter."],
   ["fst4", "FST4 and FST4W", "The slow WSJT-X modes on 630 m and 2200 m."],
   ["cw", "CW skimmer", "Every CW signal across a band, from a wide IQ stream. Uses the most CPU."],
+  ["rtty", "RTTY skimmer", "Every RTTY signal (45 baud) on the CW bands' IQ streams. Light on CPU."],
   ["aprs", "APRS", "Packet stations on 2 m and HF, on a map, with an optional iGate."],
   ["spots", "Spots and alerts", "DX cluster and RBN spots checked against your log, with alerts for the ones you need."],
   ["sched", "Schedule", "Switch band plans by the clock, or by sunrise and sunset."],
@@ -23,8 +24,8 @@ function modCards(boxId) {
   $(boxId).querySelectorAll(".modcard").forEach(b => b.addEventListener("click", () => {
     const k = b.dataset.m;
     if (modsOn.has(k)) modsOn.delete(k); else modsOn.add(k);
-    if (!modsOn.has("wspr") && !modsOn.has("ft8") && !modsOn.has("fst4") && !modsOn.has("cw") && !modsOn.has("aprs")) {
-      modsOn.add(k); toast("Keep at least one decoding module on (WSPR, FT8, FST4, CW or APRS)."); return;
+    if (!["wspr", "ft8", "fst4", "cw", "rtty", "aprs"].some(m => modsOn.has(m))) {
+      modsOn.add(k); toast("Keep at least one decoding module on (WSPR, FT8, FST4, CW, RTTY or APRS)."); return;
     }
     document.querySelectorAll(`.modcard[data-m="${k}"]`).forEach(c => { c.classList.toggle("on", modsOn.has(k)); c.setAttribute("aria-pressed", modsOn.has(k)); });
     applyModules();

@@ -36,6 +36,38 @@ function renderCw() {
 for (const id of ["cwBand", "cwCq"]) $(id).addEventListener("change", renderCw);
 $("cwCall").addEventListener("input", renderCw);
 
+// ---------- RTTY skimmer (0.38.0) ----------
+async function pollRtty() {
+  try { const r = await fetch("/api/rtty"); if (r.ok) { rtData = (await r.json()).rtty; renderRtty(); } } catch (e) { }
+}
+function renderRtty() {
+  const d = rtData; if (!d) return;
+  const bands = [...new Set([...(d.bands || []).map(b => b.band), ...(d.spots || []).map(s => s.band)])];
+  const sel = $("rtBand"), cur = sel.value, want = ["", ...bands].join(",");
+  if (sel.dataset.opts !== want) {
+    sel.innerHTML = '<option value="">All bands</option>' + bands.map(b => `<option value="${esc(b)}">${esc(b)} m</option>`).join("");
+    sel.value = bands.includes(cur) ? cur : ""; sel.dataset.opts = want;
+  }
+  const fb = sel.value, fc = $("rtCall").value.trim().toUpperCase(), cq = $("rtCq").checked;
+  $("rtInfo").textContent = !(d.bands || []).length
+    ? (modOn("cw") || modOn("rtty") ? "Not skimming. RTTY is decoded on the CW bands' IQ streams: tick bands (CW mode) and press Start." : "")
+    : d.bands.map(b => `${b.band} m ${b.lo_khz.toFixed(1)}-${b.hi_khz.toFixed(1)} kHz: ${b.signals.length} signals` + (b.dropped ? `, ${b.dropped} samples dropped` : "")).join(" · ");
+  const spots = (d.spots || []).filter(s => (!fb || s.band === fb) && (!fc || s.call.includes(fc)) && (!cq || s.cq));
+  $("rtRows").innerHTML = spots.length ? spots.map(s =>
+    `<tr><td>${fmtTime(s.t, false)}</td><td>${esc(s.band)} m</td><td class="num">${s.khz.toFixed(1)}</td><td class="call">${esc(s.call)}${s.known ? ' <span class="dim" title="In the Super Check Partial list">✓</span>' : ""}</td>` +
+    `<td class="dim">${s.cq ? "CQ" : ""}${s.rev ? ' <span title="Sent with mark and space swapped">rev</span>' : ""}</td><td class="num">${s.snr}</td><td class="dim">${esc(s.text)}</td></tr>`).join("")
+    : '<tr><td colspan="7" class="dim">No RTTY spots yet. A call is spotted once it has been copied twice after CQ or DE.</td></tr>';
+  const sigs = [];
+  for (const b of d.bands || []) if (!fb || b.band === fb) for (const g of b.signals) if (g.text.replace(/\s/g, "").length >= 4) sigs.push({ band: b.band, ...g });
+  $("rtSigs").innerHTML = sigs.length ? sigs.map(g =>
+    `<tr class="${g.q < 80 ? "dimrow" : ""}"><td>${esc(g.band)} m</td><td class="num">${g.khz.toFixed(1)}</td><td class="num">${g.snr}</td>` +
+    `<td class="num" title="Characters that ended with a good stop bit">${g.q}%</td><td class="call">${esc(g.call)}</td>` +
+    `<td class="dim" style="font-family:ui-monospace,monospace;white-space:pre">${esc(g.text.slice(-70))}</td></tr>`).join("")
+    : '<tr><td colspan="6" class="dim">Nothing being copied.</td></tr>';
+}
+for (const id of ["rtBand", "rtCq"]) $(id).addEventListener("change", renderRtty);
+$("rtCall").addEventListener("input", renderRtty);
+
 // ---------- FT8 / FT4 ----------
 let ftData = null;
 async function pollFt() {

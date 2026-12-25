@@ -1,6 +1,10 @@
 // ---------- Console (0.23.0): live waterfall of one slice or IQ stream, drawn from what OctoSkim receives ----------
 const CW_SEG = { "160": [1.800, 1.840], "80": [3.500, 3.570], "40": [7.000, 7.045], "30": [10.100, 10.130], "20": [14.000, 14.070],
   "17": [18.068, 18.095], "15": [21.000, 21.070], "12": [24.890, 24.915], "10": [28.000, 28.070], "6": [50.000, 50.100] };
+// RTTY sub-bands the RTTY skimmer decodes (rtty.c segments)
+const RTTY_SEG = { "160": [1.800, 1.850], "80": [3.570, 3.650], "40": [7.025, 7.100], "30": [10.130, 10.150], "20": [14.0775, 14.150],
+  "17": [18.095, 18.110], "15": [21.075, 21.150], "12": [24.910, 24.930], "10": [28.0775, 28.150] };
+let rtData = null;
 const CX_PALS = {
   ocean: [[0, 4, 10, 22], [.25, 10, 40, 90], [.5, 20, 120, 190], [.7, 80, 210, 240], [.85, 255, 220, 110], [1, 255, 255, 255]],
   classic: [[0, 0, 0, 20], [.2, 0, 0, 140], [.4, 0, 160, 220], [.6, 40, 220, 60], [.8, 255, 230, 0], [1, 255, 40, 20]],
@@ -120,6 +124,8 @@ function cxSegments() {
   // a part the stream isn't decoding is labelled "(not decoded)" and drawn fainter
   const has = m => new RegExp("\\b" + m + "\\b").test(q.modes || ""), nm = m => has(m) ? m : m + " (not decoded)";
   if (seg) out.push({ lo: seg[0], hi: seg[1], name: nm("CW"), key: "CW", col: "#4cc9f0", off: !has("CW") });
+  const rs = RTTY_SEG[q.band];
+  if (rs && (has("RTTY") || modOn("rtty"))) out.push({ lo: rs[0], hi: rs[1], name: nm("RTTY"), key: "RTTY", col: "#ff8fc8", off: !has("RTTY") });
   const b = BANDS.find(x => x[0] === q.band + "m");
   if (b) {
     if (b[2]) out.push({ lo: b[2], hi: b[2] + 0.0032, name: nm("FT8"), key: "FT8", col: "#3fd28a", off: !has("FT8") });
@@ -178,6 +184,9 @@ function cxDrawSpec() {
       if (!sg.call) continue;
       cxLabel(ctx, cxX(sg.khz / 1000, W), 6 + 12 * segRows, sg.call + (sg.wpm ? " " + sg.wpm : ""), "#ffd166", boxes, W, true);
     }
+    // RTTY signals being copied (0.38.0), pink, at their mark frequency
+    const rb = q && rtData && (rtData.bands || []).find(x => x.band === q.band);
+    for (const sg of rb ? rb.signals : []) if (sg.call && sg.q >= 80) cxLabel(ctx, cxX(sg.khz / 1000, W), 6 + 12 * segRows, sg.call + " RTTY", "#ff8fc8", boxes, W, true);
   }
 }
 function cxColour(call, text, cq) {
@@ -449,6 +458,7 @@ async function cxPoll() {
     const lfq = cxLfOf(cxChFor());
     if (k !== "wspr" || (lfq && lfq.f)) pollFt(); // FST4 messages of a 630/2200 m slice come with the FT8/FT4 data
     if (k === "iq") { try { const r = await fetch("/api/cw"); if (r.ok) cwData = (await r.json()).cw; } catch (e) { } }
+    if (k === "iq" && modOn("rtty")) { try { const r = await fetch("/api/rtty"); if (r.ok) rtData = (await r.json()).rtty; } catch (e) { } }
     cxRenderSide();
   }
   if (now - cxLastNeed > 20000) {

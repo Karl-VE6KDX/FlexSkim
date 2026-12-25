@@ -557,3 +557,4 @@ table.agt tr.agon td:nth-child(2) { color: var(--ok); font-weight: 600; }
   .schedbar .tllegend { flex-basis: 100%; font-size: 11.5px; margin-top: -4px; }
   .slotcard { padding: 10px 14px; }
   #cmpCard summary { cursor: pointer; } #cmpCard summary .sub { display: inline; margin: 0; }
+.dimrow td { opacity: .55; }

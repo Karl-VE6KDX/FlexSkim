@@ -261,7 +261,7 @@ const antNote = a => ({ ANT1: "SCU A or B", ANT2: "SCU A or B", RX_A: "SCU A onl
 function mxHtml(cur, o) {
   const ants = antList().filter(a => a !== "XVTR"), on = o.set ? " on2" : " on", dis = o.dis || "";
   for (const b of MX_BANDS) for (const a of (cur.bands[b] || { ants: [] }).ants) if (!ants.includes(a)) ants.push(a);
-  const mod = k => typeof modOn === "function" && !modOn(MODE_MOD[k]) ? " modoff" : "";
+  const mod = k => typeof modOn === "function" && !(k === "CW" ? modOn("cw") || modOn("rtty") : modOn(MODE_MOD[k])) ? " modoff" : "";
   const head = MX_BANDS.map(b => { const [t, c, x, badge] = o.head(b); return `<div class="mxh"><b>${b} m${badge || ""}</b>${x || ""}<span class="mxtag" style="color:${c}">${t}</span></div>`; }).join("");
   const rows = ants.map(a => `<div class="mxa"><b>${esc(a)}</b><span>${antNote(a)}</span></div>` + MX_BANDS.map(b => {
     const in_ = ((cur.bands[b] || {}).ants || []).includes(a);

@@ -27,6 +27,7 @@
 #ifdef HAVE_CW
 #include "cw.h"
 #include "ftx.h"
+#include "rtty.h"
 #include "outfeed.h"
 #include "sched.h"
 #include "compare.h"
@@ -1079,6 +1080,26 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
         respond_json(resp, buf, jbuf_done(&j));
         return;
     }
+    if (get && !strcmp(req->path, "/api/rtty")) {
+        const size_t cap = 262144;
+        char *buf = malloc(cap);
+        if (!buf) {
+            respond_json(resp, NULL, -1);
+            return;
+        }
+        struct jbuf j;
+        jbuf_init(&j, buf, cap);
+        jbuf_raw(&j, "{");
+#ifdef HAVE_CW
+        rtty_json(&j, 200);
+#else
+        jbuf_key(&j, "rtty");
+        jbuf_raw(&j, "{\"bands\":[],\"spots\":[]}");
+#endif
+        jbuf_raw(&j, "}");
+        respond_json(resp, buf, jbuf_done(&j));
+        return;
+    }
     if (get && !strcmp(req->path, "/api/aprs")) { // ?t=<stations changed since, UNIX s>&seq=<packets after>
         char v[32];
         int64_t t = 0, sq = 0;
@@ -1176,6 +1197,7 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
         state_clear_history();
 #ifdef HAVE_CW
         cw_clear_spots();
+        rtty_clear_spots();
         ftx_clear();
 #endif
         respond_text(resp, 200, "application/json", "{\"ok\":true}");

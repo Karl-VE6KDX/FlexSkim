@@ -15,6 +15,7 @@
 #ifdef HAVE_CW
 #include "cw.h"
 #include "ftx.h"
+#include "rtty.h"
 #endif
 
 // Centre of a 192 kHz stream per band: CW segment + WSPR frequency inside the middle ~170 kHz.
@@ -220,6 +221,11 @@ void iq_on_packet(struct iq_stream *s, const struct vita_packet *p) {
                 static const float zeros[2 * 512];
                 for (unsigned q = 0; q < gap; ++q) ftx_band_push(fb, zeros, frames < 512 ? frames : 512);
             }
+            struct rtty_band *rb = atomic_load(&s->rtty);
+            if (rb && iq_class_rate(p->packet_class) == s->rate_set) {
+                static const float zeros[2 * 512];
+                for (unsigned q = 0; q < gap; ++q) rtty_band_push(rb, zeros, frames < 512 ? frames : 512);
+            }
 #endif
             void *tu = atomic_load(&s->tap_user);
             if (tu && tap_fn && iq_class_rate(p->packet_class) == s->rate_set) tap_fn(tu, NULL, gap * frames);
@@ -253,6 +259,8 @@ void iq_on_packet(struct iq_stream *s, const struct vita_packet *p) {
     if (cwb && iq_class_rate(p->packet_class) == s->rate_set) cw_band_push(cwb, iq, m / 2);
     struct ftx_band *fb = atomic_load(&s->ftx);
     if (fb && iq_class_rate(p->packet_class) == s->rate_set) ftx_band_push(fb, iq, m / 2);
+    struct rtty_band *rb = atomic_load(&s->rtty);
+    if (rb && iq_class_rate(p->packet_class) == s->rate_set) rtty_band_push(rb, iq, m / 2);
 #endif
     void *tu = atomic_load(&s->tap_user);
     if (tu && tap_fn && iq_class_rate(p->packet_class) == s->rate_set) tap_fn(tu, iq, m / 2);
@@ -447,9 +455,9 @@ void iq_json(struct jbuf *j) {
         char modes[48] = "";
 #ifdef HAVE_CW
         const char *fd = ftx_band_describe(atomic_load(&streams[i].ftx));
-        snprintf(modes, sizeof(modes), "%s%s%s%s", atomic_load(&streams[i].cw) ? "CW " : "",
-                 atomic_load(&streams[i].tap_user) ? "WSPR " : "", strstr(fd, "FT8") ? "FT8 " : "",
-                 strstr(fd, "FT4") ? "FT4 " : "");
+        snprintf(modes, sizeof(modes), "%s%s%s%s%s", atomic_load(&streams[i].cw) ? "CW " : "",
+                 atomic_load(&streams[i].rtty) ? "RTTY " : "", atomic_load(&streams[i].tap_user) ? "WSPR " : "",
+                 strstr(fd, "FT8") ? "FT8 " : "", strstr(fd, "FT4") ? "FT4 " : "");
 #endif
         if (modes[0]) modes[strlen(modes) - 1] = 0;
         jbuf_kv_str(j, "modes", modes);

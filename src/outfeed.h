@@ -23,6 +23,8 @@ void outfeed_stop(void);
 
 /// A CW spot (already through OctoSkim's spot rules).
 void outfeed_cw(const char *band, double freq_mhz, const char *call, int snr_db, int wpm, bool cq, int64_t t);
+/// An RTTY spot (0.38.0): telnet "RTTY nn dB 45 BPS CQ" line and PSKReporter mode RTTY.
+void outfeed_rtty(const char *band, double freq_mhz, const char *call, int snr_db, bool cq, int64_t t);
 /// Every FT8/FT4 decode (WSJT-X UDP gets them all; PSKReporter de-duplicates per call/band/mode).
 void outfeed_ftx_decode(const char *band, const char *mode, int64_t slot, double freq_mhz, int audio_hz, int snr_db,
                         double dt_s, const char *text, const char *call, const char *grid);

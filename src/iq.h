@@ -26,6 +26,7 @@ double iq_band_low(const char *band);
 
 struct cw_band;
 struct ftx_band;
+struct rtty_band;
 
 struct iq_stream {
     char band[8];              ///< "20" (meters)
@@ -71,6 +72,8 @@ struct iq_stream {
     bool cw_failed;             ///< cw_band_start refused (no CW segment in the stream)
     struct cw_band *_Atomic cw; ///< CW decoder fed from the UDP thread (started by main once the rate is right)
     struct ftx_band *_Atomic ftx; ///< FT8/FT4 decoder fed the same way
+    bool rtty_failed;           ///< rtty_band_start refused (the stream doesn't cover the RTTY sub-band)
+    struct rtty_band *_Atomic rtty; ///< RTTY decoder (0.38.0), fed the same way
 };
 
 /// Called on the IQ UDP thread with each packet's IQ (iq = NULL: `frames` lost, give silence), once tap_user is set.
