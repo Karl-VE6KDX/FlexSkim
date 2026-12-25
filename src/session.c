@@ -1958,8 +1958,13 @@ static void amp_apply(void) {
             g.slices[g.ch[best].slice_idx].tx = true;
             pthread_mutex_unlock(&g.disc_lock);
             letter = g.ch[best].letter;
-            fprintf(stderr, "[amp] slice %c (%.4f MHz) is the TX slice, so the amplifier's band data follows it\n",
-                    g.ch[best].letter, (double) atomic_load(&g.ch[best].dial_hz) / 1e6);
+            static char last_letter;
+            static int64_t last_hz;
+            const int64_t hz = atomic_load(&g.ch[best].dial_hz);
+            if (letter != last_letter || hz != last_hz) // each turn sends it again; say so only when it changes
+                fprintf(stderr, "[amp] slice %c (%.4f MHz) is the TX slice, so the amplifier's band data follows it\n",
+                        letter, (double) hz / 1e6);
+            last_letter = letter, last_hz = hz;
         } else {
             snprintf(note, sizeof(note), "the radio refused to make slice %c the TX slice", g.ch[best].letter);
             fprintf(stderr, "[amp] radio refused to make slice %c the TX slice (%s0x%08X %s)\n", g.ch[best].letter,
