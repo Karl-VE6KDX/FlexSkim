@@ -27,6 +27,7 @@
 #ifdef HAVE_CW
 #include "cw.h"
 #include "ftx.h"
+#include "rtty.h"
 #include "outfeed.h"
 #include "sched.h"
 #endif
@@ -1029,6 +1030,12 @@ static void iq_geometry(const struct iq_plan *pl, int iq_rate, bool verbose, int
     if (pl->f4) lo = lo ? fmin(lo, pl->f4mhz) : pl->f4mhz, hi = fmax(hi, pl->f4mhz + 0.0032);
     if (pl->w) lo = lo ? fmin(lo, pl->wmhz + 0.0003) : pl->wmhz + 0.0003, hi = fmax(hi, pl->wmhz + 0.0027);
     if (pl->ap) lo = lo ? fmin(lo, pl->apmhz + 0.0012) : pl->apmhz + 0.0012, hi = fmax(hi, pl->apmhz + 0.0022);
+#ifdef HAVE_CW
+    // RTTY skimmer on (0.38.0): the CW stream reaches up over the band's RTTY sub-band too, so it gets wider
+    // (192 kHz on 80, 40 and 20 m) instead of losing the bottom of the CW segment.
+    double rlo, rhi;
+    if (pl->cw && g.run_cfg.rtty && low >= 1.0 && rtty_band_segment(t, &rlo, &rhi)) hi = fmax(hi, rhi);
+#endif
     int rate;
     double half, centre;
     if (pl->cw && low < 1.0) {
@@ -1828,14 +1835,16 @@ static bool swap_in_place(const struct config *nw_in) {
         // Unhook the decoders from the IQ thread, then stop them.
         struct cw_band *cb = atomic_exchange(&s->cw, NULL);
         struct ftx_band *fb = atomic_exchange(&s->ftx, NULL);
+        struct rtty_band *rb = atomic_exchange(&s->rtty, NULL);
         atomic_store(&s->tap_user, NULL);
         atomic_store(&s->tap_user2, NULL);
         wait_gen(&g.iq_gen);
 #ifdef HAVE_CW
         if (cb) cw_band_stop(cb);
         if (fb) ftx_band_stop(fb);
+        if (rb) rtty_band_stop(rb);
 #else
-        (void) cb, (void) fb;
+        (void) cb, (void) fb, (void) rb;
 #endif
         struct channel *wc = NULL;
         for (int i = 0; i < atomic_load(&g.nch); ++i)
@@ -1860,7 +1869,7 @@ static bool swap_in_place(const struct config *nw_in) {
         s->rate_set = rate;
         s->want_cw = q->cw, s->want8 = q->f8, s->want4 = q->f4, s->want_wspr = q->w, s->want_aprs = q->ap;
         snprintf(s->ant, sizeof(s->ant), "%s", q->ant);
-        s->ftx_tried = s->cw_failed = s->warned = false;
+        s->ftx_tried = s->cw_failed = s->rtty_failed = s->warned = false;
         s->note[0] = 0;
         s->first_tick = 0;
         iqp[k] = *q; // wspr_tap and the log name the stream by iqp[]
@@ -1904,10 +1913,79 @@ static bool swap_in_place(const struct config *nw_in) {
     memcpy(run->freqs, nw.freqs, sizeof(run->freqs));
     run->nants = nw.nants;
     memcpy(run->ants, nw.ants, sizeof(run->ants));
+    run->amp_mhz = nw.amp_mhz;
     atomic_fetch_add(&g.swaps_done, 1);
     fprintf(stderr, "[turn] band set \"%s\": %d receiver(s) retuned in place in %.1f s (%.1f s after the minute), %d untouched%s%s\n",
             nw.sched_plan, moved, now_s() - t_start, fmod(now_s(), 60.0), kept, wo ? ": " : "", what);
     return true;
+}
+
+/// Amplifier band data (0.11.0; per time slot and live since 0.38.0): a CAT/BCD cable set to "TX Slice" reports the
+/// TX slice's frequency, and a band-switched amp picks its band and antenna from it. OctoSkim's slices are opened with
+/// tx=0; without a TX slice the radio reports some other slice (VE6KDX's amp went to 6 m, and on 24-Dec sat on 20 m
+/// while 40 m on ANT1 went deaf through the amp's filters). Makes the slice nearest g.run_cfg.amp_mhz the TX slice.
+/// OctoSkim never transmits.
+static char amp_letter;          // slice now carrying the band data, 0 = none
+static double amp_applied_mhz;   // amp_mhz it was set for
+static char amp_note[96];
+static pthread_mutex_t amp_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static void amp_apply(void) {
+    const double want = g.run_cfg.amp_mhz;
+    pthread_mutex_lock(&amp_lock);
+    amp_applied_mhz = want;
+    amp_letter = 0;
+    amp_note[0] = 0;
+    pthread_mutex_unlock(&amp_lock);
+    if (want <= 0) return;
+    const int n = atomic_load(&g.nch);
+    int best = -1;
+    int64_t best_d = 0;
+    for (int i = 0; i < n; ++i) {
+        if (g.ch[i].aprs || g.ch[i].slice_idx < 0) continue;
+        const int64_t d = llabs(atomic_load(&g.ch[i].dial_hz) - llround(want * 1e6));
+        if (best < 0 || d < best_d) best = i, best_d = d;
+    }
+    char note[96] = "";
+    char letter = 0;
+    if (best >= 0 && best_d <= 50000) {
+        uint32_t code = 0;
+        char msg[128] = "";
+        const int rc = flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "slice set %d tx=1", g.ch[best].slice_idx);
+        if (rc == 0 && code == 0) {
+            pthread_mutex_lock(&g.disc_lock);
+            for (size_t k = 0; k < sizeof(g.slices) / sizeof(g.slices[0]); ++k) g.slices[k].tx = false;
+            g.slices[g.ch[best].slice_idx].tx = true;
+            pthread_mutex_unlock(&g.disc_lock);
+            letter = g.ch[best].letter;
+            static char last_letter;
+            static int64_t last_hz;
+            const int64_t hz = atomic_load(&g.ch[best].dial_hz);
+            if (letter != last_letter || hz != last_hz) // each turn sends it again; say so only when it changes
+                fprintf(stderr, "[amp] slice %c (%.4f MHz) is the TX slice, so the amplifier's band data follows it\n",
+                        letter, (double) hz / 1e6);
+            last_letter = letter, last_hz = hz;
+        } else {
+            snprintf(note, sizeof(note), "the radio refused to make slice %c the TX slice", g.ch[best].letter);
+            fprintf(stderr, "[amp] radio refused to make slice %c the TX slice (%s0x%08X %s)\n", g.ch[best].letter,
+                    rc ? "no response, " : "", rc ? 0 : code, rc ? "" : msg);
+        }
+    } else {
+        snprintf(note, sizeof(note), "no slice on that band (a band in an IQ stream can't carry the band data)");
+        fprintf(stderr, "[amp] amplifier band %.4f MHz has no slice of its own (bands in IQ streams can't carry the band "
+                        "data); no TX slice set\n", want);
+    }
+    pthread_mutex_lock(&amp_lock);
+    amp_letter = letter;
+    snprintf(amp_note, sizeof(amp_note), "%s", note);
+    pthread_mutex_unlock(&amp_lock);
+}
+
+void amp_state_json(char *out, size_t len) {
+    pthread_mutex_lock(&amp_lock);
+    const char l[2] = {amp_letter, 0};
+    snprintf(out, len, "\"amp\":{\"mhz\":%.6f,\"slice\":\"%s\",\"note\":\"%s\"}", amp_applied_mhz, l, amp_note);
+    pthread_mutex_unlock(&amp_lock);
 }
 
 /// Runs one connection to the radio until it is stopped, restarted or lost.
@@ -2501,29 +2579,7 @@ slices_ready:
         // amp (a band-switched amplifier) picks its band and antenna from it. OctoSkim's slices are opened with tx=0; without a
         // TX slice the radio reports some other slice (VE6KDX's amp went to 6 m). If the user picked a band, make that
         // slice the TX slice. OctoSkim never transmits.
-        if (g.run_cfg.amp_mhz > 0) {
-            int best = -1;
-            int64_t best_d = 0;
-            for (int i = 0; i < n; ++i) {
-                const int64_t d = llabs(atomic_load(&g.ch[i].dial_hz) - llround(g.run_cfg.amp_mhz * 1e6));
-                if (g.ch[i].slice_idx >= 0 && (best < 0 || d < best_d)) best = i, best_d = d;
-            }
-            if (best >= 0 && best_d <= 50000) {
-                uint32_t code = 0;
-                char msg[128] = "";
-                const int rc = flex_api_call(&g.api, &code, msg, sizeof(msg), 3000, "slice set %d tx=1", g.ch[best].slice_idx);
-                if (rc == 0 && code == 0) {
-                    pthread_mutex_lock(&g.disc_lock);
-                    g.slices[g.ch[best].slice_idx].tx = true;
-                    pthread_mutex_unlock(&g.disc_lock);
-                    fprintf(stderr, "[amp] slice %c (%.4f MHz) is the TX slice, so the amplifier's band data follows it\n",
-                            g.ch[best].letter, (double) atomic_load(&g.ch[best].dial_hz) / 1e6);
-                } else
-                    fprintf(stderr, "[amp] radio refused to make slice %c the TX slice (%s0x%08X %s)\n", g.ch[best].letter,
-                            rc ? "no response, " : "", rc ? 0 : code, rc ? "" : msg);
-            } else
-                fprintf(stderr, "[amp] amplifier band %.4f MHz is not one of the skimmed bands; no TX slice set\n", g.run_cfg.amp_mhz);
-        }
+        amp_apply();
         // Zoom each slice's panadapter onto the 200 Hz WSPR window (audio 1400-1600 Hz = dial + 1.5 kHz). Sent again
         // here because SmartSDR can re-centre a panadapter when it adds its own slice to it.
         if (g.run_cfg.pan_zoom_khz > 0) {
@@ -2571,7 +2627,7 @@ slices_ready:
             if (!cfg->manage_slices || !swap_in_place(&nw)) {
                 atomic_fetch_add(&g.swaps_restarted, 1);
                 atomic_store(&g.restart, true);
-            }
+            } else amp_apply(); // the amp's band may have moved with the set, or its slice was retuned
         }
         fix_moved_slices();
         if (tick % 20 == 10) fix_pan_gain();

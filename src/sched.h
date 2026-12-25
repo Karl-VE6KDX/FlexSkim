@@ -27,11 +27,13 @@ struct sched_state {
     int64_t swap_t;    ///< when the turn now running started (= active_t without a swap)
     int64_t swap_next; ///< when the next turn starts, 0 = none
     int slot_index;    ///< position of the active entry in the schedule text, -1 = none
+    char amp_band[8];  ///< the active slot's amplifier band ("40"), "" = leave the amp as it is (0.38.0)
 };
 
 /// Start of turn k of a slot that began at t0 with turns of `swap_min` minutes: turns line up with even UTC minutes.
 int64_t sched_turn_start(int64_t t0, int swap_min, int64_t k);
 
+/// Works out the active and next plan at time `now`. Entries are "when>Set1[|Set2|minutes[|amp band]]".
 /// Works out the active and next plan at time `now`. Entries naming a plan that doesn't exist are ignored.
 void sched_eval(const struct config *cfg, int64_t now, struct sched_state *st);
 

@@ -40,6 +40,30 @@ function renderAmp(sel) {
   el.innerHTML = opts;
   el.value = sel > 0 ? (hit !== undefined ? hit : +sel).toFixed(6) : "0";
 }
+// Settings > Antennas (0.38.0): a row per radio antenna input, kept as ant_info "ANT1=Name|160 80 40|1;...".
+function renderAntRows() {
+  const box = $("antRows"); if (!box || !cfg) return;
+  const info = {};
+  for (const it of (cfg.ant_info || "").split(";")) { const m = /^([A-Z0-9_]+)=([^|]*)\|([^|]*)\|?([01]?)$/.exec(it.trim()); if (m) info[m[1]] = { name: m[2], bands: m[3].split(" ").filter(Boolean), amp: m[4] === "1" }; }
+  box.innerHTML = antList().map(a => {
+    const x = info[a] || { name: "", bands: [], amp: false }, all = !x.bands.length;
+    return `<div class="antrow" data-a="${esc(a)}"><b>${esc(a)}</b><input class="antName" maxlength="24" value="${esc(x.name)}" placeholder="${esc(antNoteDefault(a) || "name")}" aria-label="${esc(a)} name">
+      <label class="chk" title="This input goes through an amplifier that picks its band from the radio's band data"><input type="checkbox" class="antAmp"${x.amp ? " checked" : ""}> Through the amp</label>
+      <span class="antbands">${MX_BANDS.map(b => `<button type="button" class="pchip small${all || x.bands.includes(b) ? " on" : ""}" data-b="${b}" aria-pressed="${all || x.bands.includes(b)}" title="${esc(a)} hears ${b} m">${b}</button>`).join("")}</span></div>`;
+  }).join("");
+  box.querySelectorAll(".antbands .pchip").forEach(c => c.addEventListener("click", () => {
+    const on = !c.classList.contains("on"); c.classList.toggle("on", on); c.setAttribute("aria-pressed", on); markDirty({ target: box });
+  }));
+}
+const antNoteDefault = a => ({ ANT1: "e.g. Yagi", ANT2: "e.g. Inverted L", RX_A: "e.g. Loop", RX_B: "e.g. Beverage" })[a] || "";
+function antInfoFromForm() {
+  const box = $("antRows"); if (!box || !box.children.length) return cfg ? cfg.ant_info || "" : "";
+  return [...box.querySelectorAll(".antrow")].map(r => {
+    const name = r.querySelector(".antName").value.replace(/[|;=<>"\\]/g, "").trim(), amp = r.querySelector(".antAmp").checked;
+    const on = [...r.querySelectorAll(".antbands .pchip.on")].map(c => c.dataset.b), bands = on.length === MX_BANDS.length ? "" : on.join(" ");
+    return name || bands || amp ? `${r.dataset.a}=${name}|${bands}|${amp ? 1 : 0}` : "";
+  }).filter(Boolean).join(";");
+}
 let IQ_MAX = 4, MAX_PANS = 8;
 const IQ_BANDS = ["160", "80", "60", "40", "30", "20", "17", "15", "12", "10", "6"]; // CW bands + 60 m (digital only, 0.28.0)
 function bandKeyOf(f) {
@@ -273,6 +297,7 @@ async function loadConfig() {
   bandsM = null; // lf630 / lf2200 from cfg
   renderBandGrid(cfg.freqs, cfg.ants);
   renderAmp(cfg.amp_mhz || 0);
+  renderAntRows();
   renderCwGrid();
   if (!schedSaveTimer) { // keep edits that are still being saved
     clearTimeout(schedSaveTimer);

@@ -155,11 +155,12 @@ void sched_eval(const struct config *cfg, int64_t now, struct sched_state *st) {
         char *gt = strchr(e, '>');
         if (!gt || *e == '!') continue; // "!" = the time slot is switched off: the slot before it carries on
         *gt = '\0';
-        char *p1 = gt + 1, *p2 = strchr(p1, '|'), *mins = NULL;
+        char *p1 = gt + 1, *p2 = strchr(p1, '|'), *mins = NULL, *amp = NULL;
         if (p2) {
             *p2++ = '\0';
             mins = strchr(p2, '|');
             if (mins) *mins++ = '\0';
+            if (mins && (amp = strchr(mins, '|')) != NULL) *amp++ = '\0';
         }
         const int p = sched_find_plan(cfg, p1);
         if (p < 0) continue;
@@ -171,6 +172,7 @@ void sched_eval(const struct config *cfg, int64_t now, struct sched_state *st) {
             if (t <= now && t > best_past) {
                 best_past = t, st->active = p, st->active_t = t;
                 st->slot_set[0] = p, st->slot_set[1] = q, st->swap_min = q >= 0 ? sm : 0, st->slot_index = idx;
+                snprintf(st->amp_band, sizeof(st->amp_band), "%s", amp ? amp : "");
                 snprintf(st->active_when, sizeof(st->active_when), "%s", e);
             }
             if (t > now && t < best_next) best_next = t, st->next = p, st->next_t = t,

@@ -71,6 +71,7 @@
   <a href="#decodes">5. WSPR page: Decodes</a>
   <a href="#bands">6. WSPR page: Bands</a>
   <a href="#cw">7. CW page (CW skimmer)</a>
+  <a href="#rtty">7a. RTTY page (RTTY skimmer)</a>
   <a href="#ft8">7b. FT8/FT4 page</a>
   <a href="#feeds">7c. Sending spots out (PSKReporter, telnet, RBN)</a>
   <a href="#sched">7e. Schedule page (antennas by time)</a>
@@ -83,9 +84,11 @@
   <a class="sub" href="#set-modules">Modules</a>
   <a class="sub" href="#set-slices">Bands and slices</a>
   <a class="sub" href="#set-reporting">Reporting</a>
-  <a class="sub" href="#set-cw">CW skimmer</a>
+  <a class="sub" href="#set-cw">CW and RTTY</a>
   <a class="sub" href="#set-spots">Spots and log</a>
   <a class="sub" href="#set-aprs">APRS</a>
+  <a class="sub" href="#set-ants">Antennas</a>
+  <a class="sub" href="#set-amp">Amplifier</a>
   <a class="sub" href="#set-ag">Antenna Genius</a>
   <a class="sub" href="#set-look">Appearance</a>
   <a class="sub" href="#set-startup">Start-up and devices</a>
@@ -233,6 +236,20 @@ sh install.sh</pre>
 <p><b>CPU.</b> About 10% of one core per 192 kHz band on a recent PC, less at 96 kHz.</p>
 <p>If the page says "CW decoder off", the ONNX Runtime library is missing: on Windows <code>onnxruntime.dll</code> must be next to OctoSkim.exe (it is in the zip). WSPR works without it.</p>
 
+<h2 id="rtty">7a. RTTY page (RTTY skimmer)</h2>
+{{IMG:rtty|RTTY: spots at the top, every RTTY signal being copied below.}}
+<p>Switch on the <b>RTTY skimmer</b> module (Settings &gt; Modules) and OctoSkim copies every RTTY signal at 45 baud with 170 Hz shift, the standard for amateur RTTY and contests, in the RTTY part of each band its CW skimmer streams cover. It needs no extra receivers: it listens to the same IQ streams as the CW skimmer, so pick the bands under <b>Settings &gt; CW and RTTY &gt; Bands to skim</b>. With the RTTY module on, those streams are made wide enough to reach the RTTY sub-band (192 kHz on 80, 40, 20, 15 and 10 m), which is a little more load on the radio. The CW skimmer module can be off: the streams then carry RTTY only.</p>
+<p>RTTY parts listened to (the FT8 and FT4 frequencies inside them are left out): 160 m 1.800 to 1.850, 80 m 3.570 to 3.650, 40 m 7.025 to 7.100, 30 m 10.130 to 10.150, 20 m 14.0775 to 14.150, 17 m 18.095 to 18.110, 15 m 21.075 to 21.150, 12 m 24.910 to 24.930, 10 m 28.0775 to 28.150 MHz.</p>
+<div class="tscroll"><table>
+  <tr><th>Part</th><th>Meaning</th></tr>
+  <tr><td>Filters</td><td>Band, a call or part of one, and "CQ only".</td></tr>
+  <tr><td>Spots table</td><td>One line per call spotted: time, band, frequency (the <b>mark</b> tone, the higher of the two, as RTTY spots on the clusters and RBN give it), call, CQ if it was calling CQ, TEST or DE, "rev" if the station sends with mark and space swapped, signal over the noise, and the text around the call.</td></tr>
+  <tr><td>Signals being copied</td><td>Every RTTY signal heard now: frequency, strength, how clean the copy is (Good %: the share of characters that arrived with correct start and stop bits), the last call found and the latest text. Signals with a poor copy are greyed out.</td></tr>
+</table></div>
+<p><b>When a call is spotted.</b> The same rules as the CW skimmer: a call is spotted once it has been copied twice after CQ or DE, three times elsewhere, one fewer if it is in the Super Check Partial list, and four times for unusual call shapes. A call is spotted again on the same frequency after 10 minutes. Calls are only read from signals with a clean copy, so noise that happens to look like RTTY doesn't make up calls.</p>
+<p><b>Where the spots go.</b> To the radio's panadapters (mode RTTY), the Console (RTTY parts shaded pink with the calls on them), PSKReporter, the telnet port (as <code>RTTY 12 dB 45 BPS CQ</code>, the way RTTY skimmers report to RBN Aggregator) and the Spots page list.</p>
+<p><b>CPU.</b> Light: well under 5% of one core per band on a recent PC.</p>
+
 <h2 id="ft8">7b. FT8/FT4 page</h2>
 <p>Each band card has an activity bar like the WSPR cards: decodes per 2 minutes over the last hour, with FT8 and FT4 stacked in two shades on a band that has both, plus the decodes and stations of the last hour.</p>
 <p>FT8 and FT4 come from two places: slices you set to FT8 or FT4 in the band grid (<a href="#set-slices">Settings, Slices</a>), and the CW skimmer's IQ streams. When <b>Settings &gt; CW skimmer &gt; Also decode FT8 and FT4 inside these streams</b> is ticked, OctoSkim also decodes FT8 and FT4 from the CW skimmer's IQ streams, on every band whose stream covers the mode's dial frequency (at 96 kHz: FT8 and FT4 on 20 m and 17 m, FT8 on 15 m and 10 m). It needs no extra slices, and bands where a slice already decodes that mode are skipped. Like the WSPR page, the FT8/FT4 page has two views. <b>Bands</b> shows a card for each FT8 or FT4 slice (slice, dial, DAX, antenna, decodes and stations calling CQ in the last cycle, the strongest and furthest station, audio captured) and one for each IQ stream that decodes FT8/FT4. <b>Decodes</b> lists the messages of the last two cycles of each band and mode, newest first, with SNR, DT, frequency and the distance to stations that send a grid. Each station is also spotted on the panadapter, at most every 10 minutes per band and mode. Decoding uses WSJT-X's own FT8 and FT4 decoders (since 0.34.0), with AP decoding for your callsign; <b>Settings &gt; Performance &gt; FT8/FT4 decoding</b> sets the depth (Deep, Normal or Fast, as in WSJT-X).</p>
@@ -267,6 +284,7 @@ sh install.sh</pre>
   <tr><td>Schedule on / off</td><td>The big switch. <b>On</b>: OctoSkim follows the time slots by itself, and the line beside it says which slot and set run now and what comes next, in your own time. <b>Off</b>: OctoSkim keeps the bands it has.</td></tr>
   <tr><td>Today</td><td>Beside the switch: a 24-hour bar from midnight to midnight in your own time (UTC underneath), coloured by time slot; a teal and amber stripe marks slots that swap between two sets. Night at your grid is shaded, sunrise and sunset are the yellow lines, the white line is now. Click a part of the bar to edit that slot.</td></tr>
   <tr><td>Time slots</td><td>Up to 12, one small button each (name, start time, On now / Off, swap time; hover for details). <b>+ Time slot</b> starts a new one from the bands running now. The slot picked opens underneath, all on one line: its <b>Name</b>, when it <b>Starts</b> (At UTC, 24-hour, or Sunrise / Sunset with minutes after; a minus sign means before), <b>Swap</b>, <b>Set 1 / Set 2</b>, <b>Slot on</b>, <b>Run set now</b> (asks first, and turns the schedule off) and <b>Delete</b>.</td></tr>
+  <tr><td>Amp</td><td>With the Amplifier module on: the band the amplifier is set to while this slot runs. OctoSkim makes the slot's slice on that band the TX slice, so the amplifier's band data follows it. The band needs a slice of its own: a band that comes from an IQ stream (two or more modes) can't carry band data, and the page says so in red. "leave as is" keeps the amplifier where it was.</td></tr>
   <tr><td>Slot on / Slot off</td><td>Switch a slot off to keep its band sets without running it. It is greyed out on the tabs and left off the timeline; the slot before it carries on until the next slot that is on. At least one slot stays on while the schedule is on.</td></tr>
   <tr><td>Set 1 / Set 2 and Swap every</td><td><b>No swap</b>: the slot runs one band set. <b>Every 4, 6, 8, 10, 12, 16, 20, 30 or 60 min</b>: Set 1 and Set 2 take turns for the whole slot. A thin row shows the next turns in teal (Set 1) and amber (Set 2). Turns change on an even minute, so each set gets whole WSPR slots. <b>Set 1 / Set 2</b> picks which set the matrix shows.</td></tr>
   <tr><td>Antenna matrix</td><td>One row per antenna, one column per band: tick where each band listens in this set. On a 6700, RX_A always uses SCU A and RX_B SCU B; ANT1 and ANT2 take whichever is free, and each ticked box shows its SCU. A band ticked on two antennas runs <b>side by side</b>, one receiver each, and WSPRnet gets the better copy of each spot. Over each band a two-part bar shows whether it is in Set 1 (teal) and Set 2 (amber), with a tag: <b>STAYS</b> (on air through every swap), <b>SET 1 ONLY</b>, <b>SET 2 ONLY</b>, <b>SIDE BY SIDE</b> or <b>MOVES ANT</b> (changes antenna at each swap, an A/B test on the same stations).</td></tr>
@@ -377,8 +395,13 @@ sh install.sh</pre>
 
 <h3 id="set-modules">Modules</h3>
 {{IMG:set_modules|Settings, Modules.}}
-<p>One switch per module: <b>WSPR</b>, <b>FT8 and FT4</b>, <b>FST4 and FST4W</b> (630 m and 2200 m), <b>CW skimmer</b>, <b>APRS</b>, <b>Spots and alerts</b>, <b>Schedule</b> and <b>Antenna Genius</b>. A module that is off is hidden: its page, its Settings section, its band chips and its header pill. It also never starts: no slices or IQ streams for its modes, no decoder, no uploads for it, no cluster or Antenna Genius connection. Its settings stay saved, so switching it back on brings everything back as it was. Console, Status, Settings and Help are always there. A new install starts with WSPR and FT8/FT4; an update from before 0.35.0 switches on every module the settings already use. <b>Run the setup again</b> opens the first-start setup.</p>
+<p>One switch per module: <b>WSPR</b>, <b>FT8 and FT4</b>, <b>FST4 and FST4W</b> (630 m and 2200 m), <b>CW skimmer</b>, <b>RTTY skimmer</b>, <b>APRS</b>, <b>Spots and alerts</b>, <b>Schedule</b>, <b>Antenna Genius</b>, <b>Antennas</b> and <b>Amplifier</b>. A module that is off is hidden: its page, its Settings section, its band chips and its header pill. It also never starts: no slices or IQ streams for its modes, no decoder, no uploads for it, no cluster or Antenna Genius connection. Its settings stay saved, so switching it back on brings everything back as it was. Console, Status, Settings and Help are always there. A new install starts with WSPR and FT8/FT4; an update from before 0.35.0 switches on every module the settings already use. <b>Run the setup again</b> opens the first-start setup.</p>
 
+<h3 id="set-ants">Antennas</h3>
+{{IMG:set_ants|Settings, Antennas: ANT1 goes through the amplifier and hears 40, 20, 15 and 10 m; RX_A is a loop.}}
+<p>Shown when the <b>Antennas</b> module is on. One row per antenna input of the radio (XVTR is left out): a <b>name</b> (it shows under the antenna on the Schedule page and in Settings &gt; Bands and slices), the <b>bands it hears</b> (all are ticked to start with; untick the ones it doesn't), and <b>Through the amp</b> for an input that goes through an amplifier, which then only passes the band the amplifier is set to. On the Schedule page a band the antenna isn't ticked for is striped and asks before you use it, and a red line under the matrix (and in the bar at the top while it runs) warns about bands that won't get through: for example 20 m on ANT1 while the amplifier sits on 40 m. See <a href="#station">section 12</a>.</p>
+<h3 id="set-amp">Amplifier</h3>
+<p>Shown when the <b>Amplifier</b> module is on. <b>Band data follows</b>: for an amplifier switched by the radio's USB cables (CAT or BCD) with Source set to "TX Slice". OctoSkim makes the chosen band's slice the TX slice, so the amplifier goes to that band and picks its antenna for it. OctoSkim never transmits. <b>No TX slice</b> leaves none of OctoSkim's slices as TX; the radio may then report any band to the amplifier. Each time slot on the Schedule page can set its own amp band (the <b>Amp</b> drop-down); a slot left at "leave as is" keeps the band the amplifier already has. The line underneath shows which slice carries the band data now.</p>
 <h3 id="set-ag">Antenna Genius</h3>
 {{IMG:set_ag|Settings, Antenna Genius (with the simulator).}}
 <div class="tscroll"><table>
@@ -412,15 +435,14 @@ sh install.sh</pre>
   <tr id="set-mute"><td>Mute OctoSkim's slices on the radio</td><td>On (the default), OctoSkim mutes the speaker and headphone audio of its own slices, so you don't hear 8 bands of WSPR in your headphones. It only mutes the radio's audio output: the DAX audio OctoSkim decodes is not affected. Slices you open yourself are never muted, and when OctoSkim stops a slice it leaves behind is unmuted.</td></tr>
   <tr><td>Narrow filter and slow AGC</td><td>Sets a 1300-1700 Hz filter and slow AGC on OctoSkim's WSPR slices (FT8 and FT4 slices always get 100-3100 Hz), so strong signals outside the 200 Hz WSPR window can't pump the AGC. Recommended.</td></tr>
   <tr><td>Panadapter zoom</td><td>Zooms each of OctoSkim's panadapters onto the WSPR window so you can see the traces. 2 kHz fills the pan with the window.</td></tr>
-  <tr id="set-amp"><td>Amplifier band data follows</td><td>For an amplifier switched by the radio's USB cables (CAT or BCD) with Source set to "TX Slice". OctoSkim makes the chosen band's slice the TX slice, so the amplifier goes to that band and picks its antenna for it. OctoSkim never transmits. <b>No TX slice</b> leaves none of OctoSkim's slices as TX; the radio may then report any band to the amplifier.</td></tr>
   <tr><td>Slow panadapter and waterfall updates</td><td>Runs OctoSkim's panadapters at 5 frames a second and the slowest waterfall rate. With 8 panadapters at full speed the radio can't send all the audio (about 76% got through); with this on it sends 100%. Recommended.</td></tr>
   <tr><td>When stopping, load SmartSDR profile</td><td>Shown only with Share the radio and multiFLEX off (as its own station OctoSkim can't change SmartSDR's layout, so it never loads a profile). When following SmartSDR: loads a SmartSDR global profile when OctoSkim stops. <i>My layout from before OctoSkim started</i> saves your layout as "OctoSkim saved layout" on each Start and puts it back on Stop.</td></tr>
 </table></div>
 
 <p><b>What restarts and what doesn't.</b> Like SmartSDR, OctoSkim changes a running slice in place where it can: a band's antenna (if the band has its own slice), AGC, the noise tools, WNB, preamp, mute, the narrow filter and the panadapter zoom apply straight away and every band keeps decoding. Adding or removing a band, moving a band in or out of an IQ stream, the CW skimmer bands, APRS and How OctoSkim uses the radio set the slices up again, which takes a few seconds and loses the WSPR slot in progress. After Save and apply the message next to the button says which happened.</p>
 
-<h3 id="set-cw">CW skimmer</h3>
-<p>Bands to skim for CW (up to 4), the IQ stream width, whether to decode FT8 and FT4 inside those streams too, and the Super Check Partial check. See <a href="#cw">section 7</a>. CW bands also show as the CW mode in the Bands and slices grid; ticking one place ticks the other. You can skim CW alone: tick only CW bands; OctoSkim then opens no slices at all. Band sets can be CW-only too. While the schedule is on, its time slots pick the CW bands.</p>
+<h3 id="set-cw">CW and RTTY</h3>
+<p>Shown when the CW or the RTTY skimmer module is on. Bands to skim (up to 4), shared by both skimmers, the IQ stream width, whether to decode FT8 and FT4 inside those streams too, and the Super Check Partial check. See <a href="#cw">section 7</a>. CW bands also show as the CW mode in the Bands and slices grid; ticking one place ticks the other. You can skim CW alone: tick only CW bands; OctoSkim then opens no slices at all. Band sets can be CW-only too. While the schedule is on, its time slots pick the CW bands.</p>
 
 <h3 id="set-plans">Plans and schedule</h3>
 <p>These are time slots on their own page now: see <a href="#sched">section 7e</a>.</p>
@@ -501,10 +523,11 @@ sh install.sh</pre>
 
 <h2 id="station">12. Your station: amplifier, antennas, DAX, clock</h2>
 <h3>Amplifier band data (for example SPE, ACOM, or any amplifier on the radio's USB cables)</h3>
-<p>If your USB cables in SmartSDR (Settings &gt; USB Cables) have <b>Source = TX Slice</b>, the amplifier follows whichever slice is the TX slice. OctoSkim opens its slices with TX off, so without a TX slice the radio may report any band, and the amplifier may switch to a band and antenna you don't want. Pick a band in <a href="#set-amp">Amplifier band data follows</a>, and the amplifier stays on that band and its antenna.</p>
+<p>If your USB cables in SmartSDR (Settings &gt; USB Cables) have <b>Source = TX Slice</b>, the amplifier follows whichever slice is the TX slice. OctoSkim opens its slices with TX off, so without a TX slice the radio may report any band, and the amplifier may switch to a band and antenna you don't want. Switch on the <b>Amplifier</b> module and pick a band in <a href="#set-amp">Settings &gt; Amplifier</a>, and the amplifier stays on that band and its antenna. With the schedule, each time slot can pick its own amp band: for example 40 m at night and 20 m by day.</p>
+<p>This matters most when a receive antenna goes through the amplifier (many amplifiers pass receive through their band filter or tuner, and pick the antenna by band): that antenna then only hears the amplifier's band. Tell OctoSkim with the <b>Antennas</b> module (tick "Through the amp" for that input) and it warns in red whenever a time slot puts other bands on it. The Status page has an Amplifier card that shows which slice carries the band data.</p>
 <p>The TX slice is chosen by band, whatever antenna the slice listens on. With both amplifier inputs on "TX Slice", both follow the same band.</p>
 <h3>Antennas</h3>
-<p>Separate receive antennas (for example loops on RX A and RX B) keep skimming independent of the amplifier's antenna switching. Each receiver (SCU) can only listen on one antenna at a time; OctoSkim checks this when you save.</p>
+<p>Separate receive antennas (for example loops on RX A and RX B) keep skimming independent of the amplifier's antenna switching. Each receiver (SCU) can only listen on one antenna at a time; OctoSkim checks this when you save. With the <b>Antennas</b> module on, give each input a name and tick the bands it hears (<a href="#set-ants">Settings &gt; Antennas</a>): the names show on the Schedule page, and a band put on an antenna that doesn't hear it is striped and asks first.</p>
 <h3 id="ag">Antenna Genius (4O3A)</h3>
 <p>Tick the box under <a href="#set-ag">Settings &gt; Antenna Genius</a> and OctoSkim sets the band of each Antenna Genius port it uses to the band it skims there. With one band on a radio input, the Antenna Genius picks its own antenna for that band, as it does for SmartSDR. When the slices on one input are on several bands, OctoSkim picks the antenna whose receive bands cover the most of them (in the Antenna Genius app, tick an antenna's RX boxes for every band it hears well). OctoSkim never changes the TX antenna and leaves a port alone while it transmits.</p>
 <p><b>Which port is which</b> comes from the Antenna Genius app (Settings &gt; Flex): each port is bound to a radio and one of its inputs. In SO2R on a 6700 or 6600/8600, port A is ANT1 and port B is ANT2. A 6400 or 8400 has one receiver, so only its own port is used. Two radios on one Antenna Genius (for example two 6400s): run one OctoSkim for each radio; each uses only the port bound to its own radio, and the Antenna Genius never gives the same antenna to both.</p>

@@ -373,6 +373,12 @@ int config_set(struct config *c, const char *key, const char *v) {
             if (!isalnum((unsigned char) *q) && *q != '.' && *q != ':' && *q != '-') return -1;
         return snprintf(c->ag_host, sizeof(c->ag_host), "%s", v), 0;
     }
+    if (!strcmp(key, "ant_info")) {
+        if (strlen(v) >= sizeof(c->ant_info)) return -1;
+        for (const char *q = v; *q; ++q)
+            if ((unsigned char) *q < 32 || *q == '"' || *q == '\\' || *q == '<' || *q == '>') return -1;
+        return snprintf(c->ant_info, sizeof(c->ant_info), "%s", v), 0;
+    }
     if (!strcmp(key, "ag_map")) {
         if (strlen(v) >= sizeof(c->ag_map)) return -1;
         for (const char *q = v; *q; ++q)
@@ -440,9 +446,10 @@ int config_set(struct config *c, const char *key, const char *v) {
             if (!isxdigit((unsigned char) *q) && *q != '-') return -1;
         return copy_str(c->gui_client_id, sizeof(c->gui_client_id), v);
     }
+    if (!strcmp(key, "modules_ver")) return 0; // read by config_load
     if (!strcmp(key, "modules")) {
         // keep only known names, in a tidy comma list
-        char buf[128], out[96] = "";
+        char buf[160], out[128] = "";
         snprintf(buf, sizeof(buf), "%s", v);
         for (char *save = NULL, *t = strtok_r(buf, " ,", &save); t; t = strtok_r(NULL, " ,", &save)) {
             char pat[16];
@@ -574,6 +581,13 @@ static int parse_plan(struct config *c, int k, const char *v) {
 /// "06:00>Day,sunset-60>Night|Night 2|6": up to MAX_SCHED time slots, each a UTC time or sunrise/sunset with a minute
 /// offset, then a band set (plan), or two band sets and the minutes after which they take turns (0.37.0: 2-60, even, so
 /// every swap falls between two WSPR slots).
+/// An amp band in a time slot: a band name such as "160", "40", "6" (metres).
+static bool band_amp_ok(const char *b) {
+    static const char *ok[] = { "160", "80", "60", "40", "30", "20", "17", "15", "12", "10", "6" };
+    for (size_t i = 0; i < sizeof(ok) / sizeof(*ok); ++i) if (!strcmp(b, ok[i])) return true;
+    return false;
+}
+
 static int check_sched(const char *v) {
     char tmp[sizeof(((struct config *) 0)->sched)];
     if (strlen(v) >= sizeof(tmp)) return -1;
@@ -590,9 +604,16 @@ static int check_sched(const char *v) {
             char *mins = strchr(p2, '|');
             if (!mins) return -1;
             *mins++ = '\0';
-            char *end;
-            const long m = strtol(mins, &end, 10);
-            if (*end || m < 2 || m > 60 || m % 2 || !plan_name_ok(p2) || !strcmp(p1, p2)) return -1;
+            char *amp = strchr(mins, '|'); // 0.38.0: "when>P1|P2|N|amp band", or "when>P1|||40" with no swap
+            if (amp) {
+                *amp++ = '\0';
+                if (*amp && !band_amp_ok(amp)) return -1;
+            }
+            if (*p2 || *mins || !amp) {
+                char *end;
+                const long m = strtol(mins, &end, 10);
+                if (*end || m < 2 || m > 60 || m % 2 || !plan_name_ok(p2) || !strcmp(p1, p2)) return -1;
+            }
         }
         if (!plan_name_ok(p1)) return -1;
         int hh, mm, off;
@@ -610,7 +631,7 @@ int config_load(struct config *c, const char *path) {
     FILE *f = fopen(path, "r");
     if (!f) return -1;
     char line[1024];
-    bool had_wspr60 = false, had_modules = false;
+    bool had_wspr60 = false, had_modules = false, had_modules38 = false;
     while (fgets(line, sizeof(line), f)) {
         char *p = line;
         while (isspace((unsigned char) *p)) p++;
@@ -625,6 +646,7 @@ int config_load(struct config *c, const char *path) {
         if (config_set(c, key, val) != 0) fprintf(stderr, "[config] ignoring bad setting %s=%s\n", key, val);
         if (!strcmp(key, "wspr60")) had_wspr60 = true;
         if (!strcmp(key, "modules")) had_modules = true;
+        if (!strcmp(key, "modules_ver") && atoi(val) >= 38) had_modules38 = true;
     }
     fclose(f);
     // Settings from before 0.35.0: switch on every module this setup already uses, so nothing disappears on upgrade.
@@ -641,6 +663,10 @@ int config_load(struct config *c, const char *path) {
         if (c->ag) strcat(m, ",ag");
         snprintf(c->modules, sizeof(c->modules), "%s", m);
     }
+    // 0.38.0: "Amplifier band data follows" became the Amplifier module; keep it working for setups that use it.
+    // Only once: files saved by 0.38.0 or later carry modules_ver=38, so the module can be switched off.
+    if (!had_modules38 && c->amp_mhz > 0 && !config_module_on(c, "amp") && strlen(c->modules) + 4 < sizeof(c->modules))
+        strcat(c->modules, c->modules[0] ? ",amp" : "amp");
     // Before 0.25.0 the 60m WSPR chip was always 5.2872 (Europe). Files from then get the dial for their grid.
     if (!had_wspr60) config_move_60m(c, WSPR60_EU, config_wspr60(c));
     return 0;
@@ -731,6 +757,7 @@ int config_save(const struct config *c, const char *path) {
             c->aprs, c->aprs_mhz, c->aprs_ant, c->igate, c->igate_call, c->igate_server, c->igate_beacon, c->igate_comment,
             c->position);
     fprintf(f, "ag=%d\nag_host=%s\nag_map=%s\n", c->ag, c->ag_host, c->ag_map);
+    fprintf(f, "ant_info=%s\n", c->ant_info);
     fprintf(f, "wspr_deep=%d\nwspr60=%s\nlf630=%s\nlf2200=%s\n", c->wspr_deep, c->wspr60, c->lf630, c->lf2200);
     fprintf(f, "ftx=%d\nftx_depth=%d\n", c->ftx, c->ftx_depth);
     fprintf(f, "psk=%d\ntelnet_port=%d\nwsjtx_udp=%s\n", c->psk, c->telnet_port, c->wsjtx_udp);
@@ -740,7 +767,7 @@ int config_save(const struct config *c, const char *path) {
     fprintf(f, "remote_control=%d\npw_salt=%s\npw_hash=%s\n", c->remote_control, c->pw_salt, c->pw_hash);
     fprintf(f, "standalone=%d\ngui_client_id=%s\n", c->standalone, c->gui_client_id);
     fprintf(f, "multiflex=%d\n", c->multiflex);
-    fprintf(f, "modules=%s\nsetup_done=%d\n", c->modules, c->setup_done);
+    fprintf(f, "modules=%s\nmodules_ver=38\nsetup_done=%d\n", c->modules, c->setup_done);
     fprintf(f, "manage_slices=%d\nantenna=%s\nkeep_slice=%s\nfreqs=", c->manage_slices, c->antenna,
             c->keep_slice[0] ? c->keep_slice : "none");
     for (int i = 0; i < c->nfreqs; ++i) fprintf(f, "%s%.6f", i ? "," : "", c->freqs[i]);
@@ -803,6 +830,7 @@ int config_to_json(const struct config *c, char *out, size_t len) {
     jbuf_kv_bool(&j, "ag", c->ag);
     jbuf_kv_str(&j, "ag_host", c->ag_host);
     jbuf_kv_str(&j, "ag_map", c->ag_map);
+    jbuf_kv_str(&j, "ant_info", c->ant_info);
     jbuf_kv_bool(&j, "scp", c->scp);
     jbuf_kv_str(&j, "adif_path", c->adif_path);
     jbuf_kv_str(&j, "lotw_path", c->lotw_path);

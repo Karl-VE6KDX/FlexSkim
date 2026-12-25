@@ -7,10 +7,13 @@ const MODS = [
   ["ft8", "FT8 and FT4", "FT8 and FT4 on any band, reported to PSKReporter."],
   ["fst4", "FST4 and FST4W", "The slow WSJT-X modes on 630 m and 2200 m."],
   ["cw", "CW skimmer", "Every CW signal across a band, from a wide IQ stream. Uses the most CPU."],
+  ["rtty", "RTTY skimmer", "Every RTTY signal (45 baud) on the CW bands' IQ streams. Light on CPU."],
   ["aprs", "APRS", "Packet stations on 2 m and HF, on a map, with an optional iGate."],
   ["spots", "Spots and alerts", "DX cluster and RBN spots checked against your log, with alerts for the ones you need."],
   ["sched", "Schedule", "Switch band plans by the clock, or by sunrise and sunset."],
   ["ag", "Antenna Genius", "Let OctoSkim pick 4O3A Antenna Genius antennas for its bands."],
+  ["amp", "Amplifier", "Set the amplifier's band per time slot, for a receive antenna that goes through the amp."],
+  ["antennas", "Antennas", "Name your antennas and the bands each one hears; warns before a band goes on an antenna that can't hear it."],
 ];
 let modsOn = new Set(["wspr", "ft8"]);
 const modOn = m => modsOn.has(m);
@@ -23,8 +26,8 @@ function modCards(boxId) {
   $(boxId).querySelectorAll(".modcard").forEach(b => b.addEventListener("click", () => {
     const k = b.dataset.m;
     if (modsOn.has(k)) modsOn.delete(k); else modsOn.add(k);
-    if (!modsOn.has("wspr") && !modsOn.has("ft8") && !modsOn.has("fst4") && !modsOn.has("cw") && !modsOn.has("aprs")) {
-      modsOn.add(k); toast("Keep at least one decoding module on (WSPR, FT8, FST4, CW or APRS)."); return;
+    if (!["wspr", "ft8", "fst4", "cw", "rtty", "aprs"].some(m => modsOn.has(m))) {
+      modsOn.add(k); toast("Keep at least one decoding module on (WSPR, FT8, FST4, CW, RTTY or APRS)."); return;
     }
     document.querySelectorAll(`.modcard[data-m="${k}"]`).forEach(c => { c.classList.toggle("on", modsOn.has(k)); c.setAttribute("aria-pressed", modsOn.has(k)); });
     applyModules();
@@ -45,6 +48,7 @@ function applyModules() {
   if (sb && sb.classList.contains("modoff")) showSec("modules");
   if (typeof updateBandCount === "function") updateBandCount(); // the matrix hides modes of switched-off modules
   if (cfg && typeof refreshBandsLock === "function") { renderPlanNote(); refreshBandsLock(); } // the Schedule module on or off
+  if (cfg && typeof renderSlotsAll === "function" && typeof sched !== "undefined" && sched.length) renderSlotsAll(); // amp drop-down, antenna names
 }
 const firstTab = () => document.querySelector('#mainNav button:not(.modoff):not(.hidden)');
 function loadModules(c) {
@@ -230,7 +234,7 @@ function shortenHint(el) {
 
 // ---------- "?" help links and page intros ----------
 const HELP_OF = { radio: "set-radio", station: "set-station", modules: "set-modules", bands: "set-slices", report: "set-reporting", cw: "set-cw",
-  spots: "set-spots", aprs: "set-aprs", ag: "set-ag", look: "set-look", access: "set-startup", perf: "set-advanced", trouble: "trouble" };
+  spots: "set-spots", aprs: "set-aprs", ag: "set-ag", ants: "set-ants", amp: "set-amp", look: "set-look", access: "set-startup", perf: "set-advanced", trouble: "trouble" };
 function initHelpLinks() {
   document.querySelectorAll("#form fieldset[data-sec] > legend").forEach(lg => {
     const id = HELP_OF[lg.parentElement.dataset.sec];

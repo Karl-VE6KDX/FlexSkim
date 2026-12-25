@@ -57,6 +57,8 @@ struct config {
     double amp_mhz;        ///< Make the OctoSkim slice nearest this dial frequency the TX slice, so a band-switched amp
                            ///< (CAT/BCD cable on "TX Slice") follows that band; 0 = no TX slice (default)
     int pan_zoom_khz;      ///< Panadapter width around the WSPR window, kHz (0 = leave the radio's width)
+    bool cw_decode;        ///< runtime (config_effective): decode CW on the CW bands' streams (CW module on)
+    bool rtty;             ///< runtime (config_effective): decode RTTY on the CW bands' streams (RTTY module on, 0.38.0)
     bool scp;              ///< CW: use (and download weekly) the Super Check Partial known-calls list
     bool ftx;              ///< also decode FT8/FT4 where the CW IQ streams cover them
     bool psk;              ///< report CW/FT8/FT4 spots to PSKReporter
@@ -109,13 +111,14 @@ struct config {
     bool ag;               ///< Antenna Genius: pick its antennas for OctoSkim's bands (0.33.0)
     char ag_host[128];     ///< its address ("" = find it on the LAN)
     char ag_map[64];       ///< ports without a Flex binding in the AG: "A=ANT1,B=ANT2" ("" = bound ports only)
+    char ant_info[400];    ///< Antennas module (0.38.0): "ANT1=name|bands|amp;RX_B=630 Inv-L|2200,630|" (bands "" = all)
     char position[48];     ///< exact station position (lat, lon) for the APRS map and iGate; "" = middle of the grid square
     // Modules (0.35.0): what the operator chose to use. Off = hidden on the page and never started; settings are kept.
-    char modules[96];      ///< "wspr,ft8,fst4,cw,aprs,spots,sched,ag" (any of them, comma separated)
+    char modules[128];     ///< "wspr,ft8,fst4,cw,rtty,aprs,spots,sched,ag,amp,antennas" (any of them, comma separated)
     bool setup_done;       ///< the first-start setup page was finished (false on a new install)
 };
 /// Every module name, in page order.
-#define CONFIG_MODULES "wspr,ft8,fst4,cw,aprs,spots,sched,ag"
+#define CONFIG_MODULES "wspr,ft8,fst4,cw,rtty,aprs,spots,sched,ag,amp,antennas"
 /// True if module m ("cw") is switched on in c.
 bool config_module_on(const struct config *c, const char *m);
 

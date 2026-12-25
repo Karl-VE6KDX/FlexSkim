@@ -214,8 +214,19 @@ function renderHeader() {
   // A band that was decoding well and has had nothing for an hour (0.37.0): wrong antenna, preamp or amp band?
   const quiet = s.run === "running" ? (s.slices || []).filter(x => x.quiet_min) : [];
   const qtxt = quiet.map(x => `${bandOf(x.dial_mhz)} ${x.mode || ""}`.trim() + ` (none for ${x.quiet_min >= 120 ? (x.quiet_min / 60).toFixed(1).replace(/\.0$/, "") + " h" : x.quiet_min + " min"}, ${x.quiet_before} the hour before)`).join(", ");
-  $("runmsg").textContent = (s.message || "") + (quiet.length ? ` · Gone quiet: ${qtxt}. Check the antenna, preamp and amplifier band, or the band has closed.` : "");
-  $("runmsg").className = "msg " + (s.run === "error" ? "err" : s.run === "running" ? (quiet.length || /Left out|refused/.test(s.message || "") ? "warn" : "run") : "");
+  // Antennas + Amplifier modules (0.38.0): bands on an antenna behind the amp that the amp won't pass, and an amp band
+  // no slice can carry
+  let antw = [];
+  if (s.run === "running" && cfg && typeof antWarnings === "function") {
+    const a = s.amp || {}, amp = modOn("amp") && a.mhz > 0 ? (bandOf(+a.mhz) || "").replace(/m$/, "") : "";
+    const fs = cfg.freqs || [], as = cfg.ants || [], on = {};
+    fs.forEach((f, k) => { const b = bandKeyOf(+f) || (bandOf(+f) || "").replace(/m$/, ""), an = as[k] || cfg.antenna || "ANT1"; if (b) (on[an] = on[an] || new Set()).add(b); });
+    antw = antWarnings(amp, Object.keys(on), an => [...on[an]], null, "");
+    if (amp && !a.slice && a.note) antw.unshift(`Amplifier: ${a.note}`);
+  }
+  { const a = s.amp || {}; $("ampNow").textContent = a.mhz > 0 ? (a.slice ? `Now: slice ${a.slice} on ${bandOf(+a.mhz)} is the transmit slice, so the amplifier is on ${bandOf(+a.mhz)}.` : `Now: ${a.note || "waiting for the radio"}`) : s.run === "running" ? "Now: no transmit slice set by OctoSkim." : ""; }
+  $("runmsg").textContent = (s.message || "") + (quiet.length ? ` · Gone quiet: ${qtxt}. Check the antenna, preamp and amplifier band, or the band has closed.` : "") + antw.map(w => " · " + w).join("");
+  $("runmsg").className = "msg " + (s.run === "error" ? "err" : s.run === "running" ? (antw.length ? "err" : quiet.length || /Left out|refused/.test(s.message || "") ? "warn" : "run") : "");
   const b = $("btnRun");
   b.textContent = s.want_run ? "Stop" : "Start";
   b.className = (s.want_run ? "danger" : "primary") + (canControl ? "" : " hidden");

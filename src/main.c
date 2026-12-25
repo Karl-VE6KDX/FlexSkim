@@ -45,6 +45,7 @@
 #ifdef HAVE_CW
 #include "cw.h"
 #include "ftx.h"
+#include "rtty.h"
 #include "outfeed.h"
 #include "sched.h"
 #endif
@@ -686,7 +687,11 @@ struct config config_effective(const struct config *in) {
     }
     if (!strcmp(c.lf630, "-")) c.lf630[0] = 0;
     if (!strcmp(c.lf2200, "-")) c.lf2200[0] = 0;
-    if (!config_module_on(in, "cw")) c.cw_bands[0] = 0, c.scp = false;
+    // The CW bands' IQ streams carry the CW and the RTTY skimmers (0.38.0): either module keeps them.
+    c.cw_decode = config_module_on(in, "cw");
+    c.rtty = config_module_on(in, "rtty");
+    if (!c.cw_decode && !c.rtty) c.cw_bands[0] = 0;
+    if (!c.cw_decode) c.scp = c.scp && c.rtty;
     if (!config_module_on(in, "aprs")) c.aprs = false, c.aprs_hf = 0, c.igate = false;
     if (!config_module_on(in, "spots")) {
         c.cluster[0] = c.adif_path[0] = c.lotw_path[0] = 0;
@@ -694,6 +699,7 @@ struct config config_effective(const struct config *in) {
     }
     if (!config_module_on(in, "sched")) c.sched_on = false;
     if (!config_module_on(in, "ag")) c.ag = false;
+    if (!config_module_on(in, "amp")) c.amp_mhz = 0;
     return c;
 }
 
@@ -954,13 +960,42 @@ static void on_cw_spot(const struct cw_spot *c, void *user) {
     fflush(stdout);
 }
 
+/// RTTY skimmer found a call (rtty band thread): panadapter spot, Spots list, telnet/PSKReporter, stdout.
+static void on_rtty_spot(const struct rtty_spot *r, void *user) {
+    (void) user;
+    const char *info = r->cq ? "CQ" : "";
+    const struct spot sp = {
+        .rx_freq_mhz = r->freq_mhz,
+        .callsign = r->call,
+        .grid = info,
+        .power_dbm = INT32_MIN,
+        .snr_db = r->snr_db,
+        .mode = "RTTY",
+        .timestamp = r->t,
+        .lifetime_s = SPOT_LIFETIME_S,
+    };
+    post_spot(&sp);
+    spotlist_add(SL_CW, r->call, r->freq_mhz, "RTTY", r->snr_db, NULL, r->cq ? "CQ" : "", NULL, r->t);
+    outfeed_rtty(r->band, r->freq_mhz, r->call, r->snr_db, r->cq, r->t);
+    char hhmm[8];
+    const time_t t = (time_t) r->t;
+    strftime(hhmm, sizeof(hhmm), "%H%M", gmtime(&t));
+    printf("%s RTTY %4d %11.6f %-10s %s| %s\n", hhmm, r->snr_db, r->freq_mhz, r->call, r->cq ? "CQ " : "", r->text);
+    fflush(stdout);
+}
+
 /// Starts a CW decoder on each IQ stream once its packets come at the rate OctoSkim set.
 void cw_start_streams(void) {
     for (int i = 0; i < iq_count(); ++i) {
         struct iq_stream *s = iq_get(i);
         if (!s->stream_id || atomic_load(&s->samples) == 0) continue;
         if (iq_class_rate((uint16_t) atomic_load(&s->packet_class)) != s->rate_set) continue;
-        if (s->want_cw && !atomic_load(&s->cw) && !s->cw_failed) {
+        if (s->want_cw && g.run_cfg.rtty && !atomic_load(&s->rtty) && !s->rtty_failed) {
+            struct rtty_band *rb = rtty_band_start(s->band, s->centre_mhz, s->rate_set, on_rtty_spot, NULL);
+            if (rb) atomic_store(&s->rtty, rb);
+            else s->rtty_failed = true;
+        }
+        if (s->want_cw && g.run_cfg.cw_decode && !atomic_load(&s->cw) && !s->cw_failed) {
             struct cw_band *b = cw_band_start(s->band, s->centre_mhz, s->rate_set, on_cw_spot, NULL);
             if (b) {
                 atomic_store(&s->cw, b);
@@ -1025,6 +1060,8 @@ void cw_stop_streams(void) {
         if (b) cw_band_stop(b);
         struct ftx_band *f = atomic_exchange(&s->ftx, NULL);
         if (f) ftx_band_stop(f);
+        struct rtty_band *r = atomic_exchange(&s->rtty, NULL);
+        if (r) rtty_band_stop(r);
         atomic_store(&s->tap_user, NULL);
         atomic_store(&s->tap_user2, NULL);
     }

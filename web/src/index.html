@@ -44,7 +44,7 @@
       <circle cx="36.5" cy="31.2" r="1.7" fill="#0d3b8c"/>
     </svg>
     <div><h1><span class="w1">Octo</span><span class="w2">Skim</span></h1>
-    <div class="tag">WSPR, FST4, FT8/FT4 and CW skimmer <span id="ver"></span><span id="station"></span></div></div>
+    <div class="tag">WSPR, FST4, FT8/FT4, CW and RTTY skimmer <span id="ver"></span><span id="station"></span></div></div>
   </div>
   <div class="pills">
     <span class="pill click" id="pillRadio" data-s="Radio" data-go="status" title="Radio connection (click for Status)"><span class="dot" id="dotRadio"></span><span id="txtRadio">Radio</span></span>
@@ -65,6 +65,7 @@
   <button data-tab="console">Console</button>
   <button data-tab="wspr" data-mod="wspr fst4" class="active">WSPR</button>
   <button data-tab="cw" data-mod="cw">CW</button>
+  <button data-tab="rtty" data-mod="rtty">RTTY</button>
   <button data-tab="ft8" data-mod="ft8 fst4" id="tabFt">FT8/FT4</button>
   <button data-tab="aprs" data-mod="aprs">APRS</button>
   <button data-tab="spots" data-mod="spots">Spots</button>
@@ -120,7 +121,7 @@
   </section>
 
   <section id="tab-cw" class="hidden">
-    <p class="intro" data-help="cw">CW stations the skimmer copied across the bands ticked under Settings > CW skimmer, with their speed and signal.</p>
+    <p class="intro" data-help="cw">CW stations the skimmer copied across the bands ticked under Settings > CW and RTTY, with their speed and signal.</p>
     <div class="toolbar">
       <select id="cwBand"><option value="">All bands</option></select>
       <input id="cwCall" placeholder="Call" size="12">
@@ -139,6 +140,30 @@
       <table>
         <thead><tr><th>Band</th><th class="num">kHz</th><th class="num">SNR</th><th class="num">WPM</th><th>Last call</th><th>Copy</th></tr></thead>
         <tbody id="cwSigs"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="tab-rtty" class="hidden">
+    <p class="intro" data-help="rtty">RTTY stations (45 baud, 170 Hz shift) the skimmer copied on the CW bands' IQ streams. Frequencies are the mark tone, the way RTTY loggers show them.</p>
+    <div class="toolbar">
+      <select id="rtBand"><option value="">All bands</option></select>
+      <input id="rtCall" placeholder="Call" size="12">
+      <label class="chk"><input type="checkbox" id="rtCq"> CQ only</label>
+      <span class="spacer"></span>
+      <span class="count" id="rtInfo"></span>
+    </div>
+    <div class="tablewrap" style="max-height: 46vh">
+      <table>
+        <thead><tr><th class="tmH">UTC</th><th>Band</th><th class="num">kHz</th><th>Call</th><th></th><th class="num">SNR</th><th>Copy</th></tr></thead>
+        <tbody id="rtRows"><tr><td colspan="7" class="dim">No RTTY spots yet.</td></tr></tbody>
+      </table>
+    </div>
+    <h4 style="margin:18px 0 8px;color:var(--muted);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.6px">Signals being copied now</h4>
+    <div class="tablewrap" style="max-height: 40vh">
+      <table>
+        <thead><tr><th>Band</th><th class="num">kHz</th><th class="num">SNR</th><th class="num">Good</th><th>Last call</th><th>Copy</th></tr></thead>
+        <tbody id="rtSigs"></tbody>
       </table>
     </div>
   </section>
@@ -317,9 +342,11 @@
       <button type="button" data-sec="modules">Modules<small>What OctoSkim does</small></button>
       <button type="button" data-sec="bands">Bands and slices<small>What OctoSkim skims</small></button>
       <button type="button" data-sec="report">Reporting<small>WSPRnet, PSKReporter, feeds</small></button>
-      <button type="button" data-sec="cw" data-mod="cw">CW skimmer<small>Wide IQ streams</small></button>
+      <button type="button" data-sec="cw" data-mod="cw rtty">CW and RTTY<small>Wide IQ streams</small></button>
       <button type="button" data-sec="spots" data-mod="spots">Spots and log<small>DX clusters, ADIF, LoTW</small></button>
       <button type="button" data-sec="aprs" data-mod="aprs">APRS<small>2 m, HF, map, iGate</small></button>
+      <button type="button" data-sec="ants" data-mod="antennas">Antennas<small>Names, bands each one hears</small></button>
+      <button type="button" data-sec="amp" data-mod="amp">Amplifier<small>Band data for the amp</small></button>
       <button type="button" data-sec="ag" data-mod="ag">Antenna Genius<small>4O3A antenna switch</small></button>
       <button type="button" data-sec="look">Appearance<small>Start page, times</small></button>
       <button type="button" data-sec="access">Start-up and devices<small>Auto start, phones, password</small></button>
@@ -391,8 +418,6 @@
           <div class="row"><span></span><label class="chk"><input type="checkbox" id="mute_slices"> Mute OctoSkim's slices on the radio's headphones and speaker (decoding is not affected)</label></div>
           <div class="row"><label for="pan_zoom_khz">Panadapter zoom</label><select id="pan_zoom_khz"><option value="2">2 kHz (WSPR window fills the pan)</option><option value="3">3 kHz</option><option value="5">5 kHz</option><option value="10">10 kHz</option><option value="20">20 kHz</option><option value="0">Leave as SmartSDR has it</option></select></div>
           <div class="row"><span></span><label class="chk"><input type="checkbox" id="light_display"> Slow panadapter and waterfall updates on OctoSkim's pans (lets the radio send all the audio with 8 slices)</label></div>
-          <div class="row"><label for="amp_mhz">Amplifier band data follows</label><select id="amp_mhz"></select></div>
-          <div class="row"><span></span><div class="hint">For an amplifier switched by the radio's USB cables set to "TX Slice": this band's slice becomes the TX slice, so the amp follows it. OctoSkim never transmits. "No TX slice" leaves the radio to report any band.</div></div>
           <div class="row profrow"><label for="stop_profile">When stopping, load profile</label>
             <select id="stop_profile"></select></div>
           <div class="row profrow"><span></span><div class="hint">Puts SmartSDR back to a saved layout when OctoSkim stops (only when following SmartSDR). "My layout from before OctoSkim started" is saved as "OctoSkim saved layout" on each Start.</div></div>
@@ -407,22 +432,23 @@
       <fieldset data-sec="report">
         <legend>Reporting</legend>
         <div class="row"><span></span><label class="chk"><input type="checkbox" id="upload"> Upload WSPR decodes to WSPRnet</label></div>
-        <div class="row"><span></span><label class="chk"><input type="checkbox" id="psk"> Report CW, FT8 and FT4 spots to PSKReporter</label></div>
+        <div class="row"><span></span><label class="chk"><input type="checkbox" id="psk"> Report CW, RTTY, FT8 and FT4 spots to PSKReporter</label></div>
         <div class="row"><label for="telnet_port">Telnet spot port</label><div class="inl"><label class="chk"><input type="checkbox" id="telnet_on"> On, port</label><input id="telnet_port" type="number" min="1" max="65535" placeholder="7300" style="width:110px"></div></div>
         <div class="row"><span></span><div class="hint">CW Skimmer style "DX de" spots (CW, FT8, FT4) for RBN Aggregator, N1MM, Log4OM or a cluster node. In Aggregator, add this PC as a Skimmer on this port.</div></div>
         <div class="row"><label for="wsjtx_udp">WSJT-X style UDP</label><div class="inl"><label class="chk"><input type="checkbox" id="wsjtx_on"> On, to</label><input id="wsjtx_udp" placeholder="127.0.0.1:2237" style="width:180px"></div></div>
         <div class="row"><span></span><div class="hint">Every FT8/FT4 decode, as one WSJT-X per band and mode ("OctoSkim 20m FT8"), for RBN Aggregator, GridTracker or JTAlert. Don't run WSJT-X on the same port.</div></div>
       </fieldset>
 
-      <fieldset data-sec="cw" data-mod="cw">
-        <legend>CW skimmer</legend>
+      <fieldset data-sec="cw" data-mod="cw rtty">
+        <legend>CW and RTTY skimmers</legend>
           <div class="plannote hidden" id="cwSchedNote">The schedule is on, so its time slots pick the CW bands too (the CW mode in each set's matrix). <button type="button" class="small" data-go="sched">Edit on the Schedule page</button></div>
           <div class="row"><span></span><div class="hint" style="margin-top:0">Each band ticked here opens one wide DAX IQ stream (no extra slice) and decodes every CW signal in it. <b>This loads the radio:</b> with 8 slices running, IQ streams can make a 6700 drop audio, and WSPR slices then stop decoding. Up to 4 bands; none = off.</div></div>
           <div class="row"><label>Bands to skim</label><div><input type="hidden" id="cw_bands"><div class="bands cwgrid" id="cwGrid"></div><div class="count" id="cwCount" style="margin-top:6px"></div><div class="count" id="cwWarn" style="margin-top:4px;color:var(--warn)"></div></div></div>
           <div class="row"><label for="iq_rate">IQ stream width</label><select id="iq_rate"><option value="192000">192 kHz</option><option value="96000">96 kHz</option><option value="48000">48 kHz</option><option value="24000">24 kHz</option></select></div>
           <div class="row"><span></span><div class="hint">96 kHz covers the CW segment of every band from 160 to 10 m. Use 192 kHz only with 4 slices or fewer.</div></div>
+          <div class="row" data-mod="rtty"><span></span><div class="hint">RTTY (module on) is decoded on these same streams: 20 m 14.0775-14.150, 40 m 7.025-7.100, 80 m 3.570-3.650 MHz and so on, as far as the stream reaches. At 96 kHz most of each RTTY sub-band is covered; 192 kHz covers all of it.</div></div>
           <div class="row"><span></span><label class="chk"><input type="checkbox" id="ftx"> Also decode FT8 and FT4 inside these streams (skipped where a slice already does)</label></div>
-          <div class="row"><span></span><label class="chk"><input type="checkbox" id="scp"> Check CW calls against the Super Check Partial list (downloaded weekly)</label></div>
+          <div class="row"><span></span><label class="chk"><input type="checkbox" id="scp"> Check CW and RTTY calls against the Super Check Partial list (downloaded weekly)</label></div>
       </fieldset>
 
       <fieldset data-sec="spots" data-mod="spots">
@@ -456,6 +482,19 @@
         <div class="row"><span></span><label class="chk"><input type="checkbox" id="igate_beacon"> Show the iGate on the map: send its position (yours from above, or the middle of your grid square) every 30 minutes</label></div>
         <div class="row"><label for="igate_comment">iGate comment</label><input id="igate_comment" maxlength="40" style="width:260px"></div>
         <div class="row"><span></span><div class="hint">The usual SSID for an iGate is -10 (blank uses your call with -10). The passcode is worked out from the call. Packets that came from the internet, or that ask not to be gated (NOGATE, RFONLY), stay here. Nothing from the internet is ever sent on the air. iGate changes don't restart skimming.</div></div>
+      </fieldset>
+
+      <fieldset data-sec="ants" data-mod="antennas">
+        <legend>Antennas</legend>
+        <div class="hint" style="margin-bottom:8px">Give each radio antenna input a name, tick the bands it hears, and tick "Through the amp" for an input that goes through an amplifier. The names show on the Schedule page. A band an antenna isn't ticked for shows striped there and asks before you use it; a band that can't get through the amplifier shows a red warning.</div>
+        <div id="antRows" class="antrows"></div>
+      </fieldset>
+
+      <fieldset data-sec="amp" data-mod="amp">
+        <legend>Amplifier</legend>
+        <div class="row"><label for="amp_mhz">Band data follows</label><select id="amp_mhz"></select></div>
+        <div class="row"><span></span><div class="hint">For an amplifier that picks its band from the radio's band data (USB cables set to "TX Slice", for example an SPE or ACOM). A receive antenna that goes through the amp only hears the band the amp is set to. OctoSkim makes this band's slice the transmit slice, so the amp follows it. OctoSkim never transmits. "No TX slice" leaves the radio to report any band. Each time slot on the Schedule page can pick its own amp band, and changes this one when it starts; a slot left at "leave as is" keeps the band the amp already has.</div></div>
+        <div class="row"><span></span><div class="hint" id="ampNow"></div></div>
       </fieldset>
 
       <fieldset data-sec="ag" data-mod="ag">

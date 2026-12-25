@@ -14,7 +14,7 @@ document.querySelectorAll("#wsprSub button").forEach(b => b.addEventListener("cl
 }));
 document.querySelectorAll("#mainNav button").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll("#mainNav button").forEach(x => x.classList.toggle("active", x === b));
-  for (const t of ["console", "cw", "aprs", "spots", "sched", "status", "settings"]) $("tab-" + t).classList.toggle("hidden", t !== b.dataset.tab);
+  for (const t of ["console", "cw", "rtty", "aprs", "spots", "sched", "status", "settings"]) $("tab-" + t).classList.toggle("hidden", t !== b.dataset.tab);
   document.body.classList.toggle("cxOn", b.dataset.tab === "console");
   if (b.dataset.tab === "sched") renderSchedAll();
   showWsprSub(b.dataset.tab === "wspr");
@@ -23,6 +23,7 @@ document.querySelectorAll("#mainNav button").forEach(b => b.addEventListener("cl
   if (b.dataset.tab === "console") { cxSize(); requestAnimationFrame(cxSize); cxRenderRail(); cxRenderSide(); cxPoll(); }
   if (b.dataset.tab === "status") pollStatus();
   if (b.dataset.tab === "cw") pollCw();
+  if (b.dataset.tab === "rtty") pollRtty();
   if (b.dataset.tab === "spots") pollSpots();
   if (b.dataset.tab === "aprs") apShow();
   if (b.dataset.tab === "settings") pollDiscovery();
@@ -99,6 +100,7 @@ async function checkControl() {
   setInterval(pollState, 2000);
   setInterval(() => { if (!$("tab-status").classList.contains("hidden")) pollStatus(); }, 3000);
   setInterval(() => { if (!$("tab-cw").classList.contains("hidden")) pollCw(); }, 3000);
+  setInterval(() => { if (!$("tab-rtty").classList.contains("hidden")) pollRtty(); }, 3000);
   setInterval(() => { if (!$("tab-spots").classList.contains("hidden")) pollSpots(); }, 5000);
   setInterval(pollAlerts, 10000); pollAlerts();
   setInterval(() => { if (!$("tab-ft8").classList.contains("hidden") || !$("tab-ftbands").classList.contains("hidden")) pollFt(); }, 3000);

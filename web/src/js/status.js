@@ -155,7 +155,7 @@ async function pollStatus() {
   const ys = (state && state.yours) || [];
   const yoursCard = ys.length ? `<div class="card scard"><h4>${state.mflex === 1 ? "SmartSDR's slices" : "Your slices"}</h4><div class="sub" style="margin-bottom:6px">${state.mflex === 1 ? "On your SmartSDR station. OctoSkim is a separate station (multiFLEX) with letters of its own, and leaves these alone." : "OctoSkim sees these and leaves them alone."}</div>` +
     ys.map(y => `<div class="loadrow yourSl" style="opacity:.75"><span><b>${esc(y.letter)}</b></span><div>${(+y.mhz).toFixed(4)} MHz ${esc(y.mode)}${y.ant ? " · " + esc(y.ant) : ""}${y.dax ? " · DAX audio " + y.dax : ""}${y.tx ? " · TX" : ""}<div class="sub">${y.kept ? "kept for you" : "yours"}</div></div></div>`).join("") + `</div>` : "";
-  $("statusCards").innerHTML = radioCard + col(healthCard, pcCard, yoursCard) + col(gpsCard, timeCard) + col(spotsCard(), agCard(st.ag)) + audioCard + iqCard;
+  $("statusCards").innerHTML = radioCard + col(healthCard, pcCard, yoursCard) + col(gpsCard, timeCard) + col(spotsCard(), agCard(st.ag), ampCard()) + audioCard + iqCard;
   const groups = Object.entries(r).filter(([k, v]) => v && typeof v === "object" && !Array.isArray(v));
   const brk = k => String(k).replace(/([_.])/g, "$1\u200b"); // lets long names wrap at _ and .
   $("statusRaw").innerHTML = groups.map(([g, o]) => `<div class="card scard raw"><h4>${esc(g)}</h4>${kvList(Object.entries(o).map(([k, v]) => [brk(k), esc(v)]))}</div>`).join("")
@@ -189,6 +189,15 @@ function agSrc(s) {
   return ({FLEX: "follows the radio", AUTO: "follows its own band data", BCD: "follows BCD band data", P2P: "follows P2P band data", MANUAL: "manual"})[s] || s || "–";
 }
 
+/// Amplifier module (0.38.0): which slice carries the band data to the amp, from /api/state.
+function ampCard() {
+  if (!modOn("amp")) return "";
+  const a = (state && state.amp) || {};
+  return `<div class="card scard"><h4>Amplifier</h4>${kvList([
+    ["Band data", a.mhz > 0 ? esc(bandOf(a.mhz)) : "No TX slice: the radio reports any band"],
+    ["Carried by", a.slice ? `slice ${esc(a.slice)} (${(+a.mhz).toFixed(4)} MHz)` : a.mhz > 0 ? `<span style="color:var(--warn)">${esc(a.note || "waiting for the radio")}</span>` : ""],
+  ])}<div class="sub" style="margin-top:4px">${cfg && cfg.sched_on ? "Each time slot can pick its own amp band on the Schedule page." : "Set under Settings > Amplifier."}</div></div>`;
+}
 function agCard(ag) {
   if (!ag || !ag.on) return "";
   const ok = /^connected/.test(ag.state || "");

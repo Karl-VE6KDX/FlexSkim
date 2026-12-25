@@ -338,6 +338,8 @@ bool run_session(void);
 void save_slot_audio(int64_t dial, int64_t slot, const float *audio, size_t naudio, const char *sub, int period);
 void *sched_main(void *arg);
 void sched_state_json(char *out, size_t len);
+/// "amp":{mhz, slice, note}: the amplifier band data OctoSkim set up (session.c, 0.38.0).
+void amp_state_json(char *out, size_t len);
 extern pthread_t sched_thr;
 extern bool session_ok;
 void *udp_main(void *arg);

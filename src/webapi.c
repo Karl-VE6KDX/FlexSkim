@@ -27,6 +27,7 @@
 #ifdef HAVE_CW
 #include "cw.h"
 #include "ftx.h"
+#include "rtty.h"
 #include "outfeed.h"
 #include "sched.h"
 #include "compare.h"
@@ -666,6 +667,9 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
             const size_t el2 = strlen(extra);
             extra[el2] = ',';
             sched_state_json(extra + el2 + 1, sizeof(extra) - el2 - 1);
+            const size_t el3 = strlen(extra);
+            extra[el3] = ',';
+            amp_state_json(extra + el3 + 1, sizeof(extra) - el3 - 1);
         }
         char *buf = malloc(16384);
         respond_json(resp, buf, buf ? state_json(buf, 16384, extra) : -1);
@@ -904,7 +908,7 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
     if (post && !strcmp(req->path, "/api/config")) {
         static const char *keys[] = {"host",   "station",       "slices", "first_dax", "gain",
                                      "decoders", "wspr_threads", "call",        "grid",   "upload",    "manage_slices",
-                                     "freqs",  "antenna",       "autostart", "keep_slice", "multiflex", "standalone", "ants", "stop_profile", "narrow_filter", "mute_slices", "slice_agc", "dsp_off", "wnb", "rfgain", "light_display", "pan_zoom_khz", "amp_mhz", "remote_control", "cw_bands", "iq_rate", "iq_auto", "scp", "ftx", "psk", "telnet_port", "wsjtx_udp", "plan1", "plan2", "plan3", "plan4", "plan5", "plan6", "plan7", "plan8", "plan9", "plan10", "plan11", "plan12", "plan13", "plan14", "plan15", "plan16", "sched_on", "sched", "sched_plan", "adif_path", "lotw_path", "n1mm_port", "cluster", "cluster_call", "cluster_pan", "spot_color", "log_detail", "save_wspr", "wspr_deep", "ftx_depth", "wspr60", "lf630", "lf2200", "aprs", "aprs_mhz", "aprs_ant", "aprs_hf", "igate", "igate_call", "igate_server", "igate_beacon", "igate_comment", "position", "ag", "ag_host", "ag_map", "modules", "setup_done"};
+                                     "freqs",  "antenna",       "autostart", "keep_slice", "multiflex", "standalone", "ants", "stop_profile", "narrow_filter", "mute_slices", "slice_agc", "dsp_off", "wnb", "rfgain", "light_display", "pan_zoom_khz", "amp_mhz", "remote_control", "cw_bands", "iq_rate", "iq_auto", "scp", "ftx", "psk", "telnet_port", "wsjtx_udp", "plan1", "plan2", "plan3", "plan4", "plan5", "plan6", "plan7", "plan8", "plan9", "plan10", "plan11", "plan12", "plan13", "plan14", "plan15", "plan16", "sched_on", "sched", "sched_plan", "adif_path", "lotw_path", "n1mm_port", "cluster", "cluster_call", "cluster_pan", "spot_color", "log_detail", "save_wspr", "wspr_deep", "ftx_depth", "wspr60", "lf630", "lf2200", "aprs", "aprs_mhz", "aprs_ant", "aprs_hf", "igate", "igate_call", "igate_server", "igate_beacon", "igate_comment", "position", "ag", "ag_host", "ag_map", "ant_info", "modules", "setup_done"};
         pthread_mutex_lock(&g.cfg_lock);
         struct config c = g.cfg;
         pthread_mutex_unlock(&g.cfg_lock);
@@ -1079,6 +1083,26 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
         respond_json(resp, buf, jbuf_done(&j));
         return;
     }
+    if (get && !strcmp(req->path, "/api/rtty")) {
+        const size_t cap = 262144;
+        char *buf = malloc(cap);
+        if (!buf) {
+            respond_json(resp, NULL, -1);
+            return;
+        }
+        struct jbuf j;
+        jbuf_init(&j, buf, cap);
+        jbuf_raw(&j, "{");
+#ifdef HAVE_CW
+        rtty_json(&j, 200);
+#else
+        jbuf_key(&j, "rtty");
+        jbuf_raw(&j, "{\"bands\":[],\"spots\":[]}");
+#endif
+        jbuf_raw(&j, "}");
+        respond_json(resp, buf, jbuf_done(&j));
+        return;
+    }
     if (get && !strcmp(req->path, "/api/aprs")) { // ?t=<stations changed since, UNIX s>&seq=<packets after>
         char v[32];
         int64_t t = 0, sq = 0;
@@ -1176,6 +1200,7 @@ void web_handler(const struct http_request *req, struct http_response *resp) {
         state_clear_history();
 #ifdef HAVE_CW
         cw_clear_spots();
+        rtty_clear_spots();
         ftx_clear();
 #endif
         respond_text(resp, 200, "application/json", "{\"ok\":true}");

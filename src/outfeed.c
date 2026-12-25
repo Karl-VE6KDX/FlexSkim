@@ -552,6 +552,17 @@ void outfeed_cw(const char *band, double mhz, const char *call, int snr, int wpm
     pthread_mutex_unlock(&lk);
 }
 
+void outfeed_rtty(const char *band, double mhz, const char *call, int snr, bool cq, int64_t t) {
+    (void) band;
+    if (!atomic_load(&running)) return;
+    char comment[48];
+    snprintf(comment, sizeof(comment), "RTTY %3d dB  45 BPS  %s", snr, cq ? "CQ" : "DE");
+    pthread_mutex_lock(&lk);
+    tn_broadcast_spot(mhz, call, comment, t);
+    psk_queue(call, "", "RTTY", mhz, snr, t);
+    pthread_mutex_unlock(&lk);
+}
+
 void outfeed_ftx_spot(const char *mode, double mhz, const char *call, int snr, bool cq, int64_t t) {
     if (!atomic_load(&running)) return;
     char comment[48];
