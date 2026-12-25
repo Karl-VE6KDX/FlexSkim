@@ -6,7 +6,7 @@ Bump the last number for fixes and the middle one for new features.
 
 ## 0.38.1 (2026-12-25): RBN Aggregator sign-in fix
 
-- **RBN Aggregator works with OctoSkim's telnet port**: Aggregator asks `SKIMMER/SETT` as soon as it connects, before it signs in, and forwards nothing from a skimmer that doesn't answer it. OctoSkim took that question for a callsign, so Aggregator sat at "Waiting for connection to the primary Skimmer". OctoSkim now answers SETT at any time, also lists the RTTY segments it skims in the answer, and skips telnet option bytes cleanly.
+- **RBN Aggregator works with OctoSkim's telnet port**: Aggregator asks `SKIMMER/SETT` as soon as it connects, before it signs in, and forwards nothing from a skimmer that doesn't answer it. OctoSkim took that question for a callsign, so Aggregator sat at "Waiting for connection to the primary Skimmer". OctoSkim now answers SETT at any time, also lists the RTTY segments it skims in the answer, and skips telnet option bytes cleanly. Aggregator also reads the sign-in greeting line by line and accepts only a Skimmer Server-style one, so the telnet port now greets, prompts and writes spot lines in Skimmer Server's layout (OctoSkim and its version are named in the operator field). A client that asks SETT gets CW and RTTY spots only; FT8/FT4 go to Aggregator over the WSJT-X UDP output.
 - RTTY: a call is not spotted again within 2 kHz for 10 minutes (a station that moved 1 kHz showed twice).
 
 ## 0.38.0 (2026-12-25): RTTY skimmer, Amplifier and Antennas modules
