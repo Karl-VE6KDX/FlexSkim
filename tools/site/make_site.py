@@ -62,7 +62,7 @@ def page(fname, title, body):
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)} - OctoSkim</title>
-<meta name="description" content="OctoSkim: a WSPR, FST4, FT8/FT4 and CW skimmer for FlexRadio 6000, 8000 and Aurora radios.">
+<meta name="description" content="OctoSkim: a WSPR, FST4, FT8/FT4, CW and RTTY skimmer for FlexRadio 6000, 8000 and Aurora radios.">
 <link rel="icon" href="logo.svg"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="stylesheet" href="site.css">
 </head><body>
 <header><div class="wrap bar"><a class="brand" href="index.html">{logo}<b>Octo<span>Skim</span></b></a><nav>{nav}</nav></div></header>
@@ -122,7 +122,7 @@ def main():
     home = f"""
 <h1>One program. Every slice. Every mode.</h1>
 <p class="lead">OctoSkim is a skimmer for FlexRadio 6000, 8000 and Aurora series radios. It decodes WSPR, FST4W, FST4,
-FT8, FT4 and CW on up to 8 slices and 4 wide IQ streams at once, plus APRS on 2 m and HF with a live map and an optional
+FT8, FT4, CW and RTTY on up to 8 slices and 4 wide IQ streams at once, plus APRS on 2 m and HF with a live map and an optional
 iGate. It puts the calls on your panadapters and reports to WSPRnet, PSKReporter and APRS-IS (and to the Reverse Beacon
 Network through RBN's Aggregator), without running a copy of WSJT-X for every slice.</p>
 <div class="btns"><a class="btn primary" href="download.html">Download OctoSkim {VER}</a><a class="btn" href="guide.html">Read the User Guide</a></div>
@@ -130,10 +130,11 @@ Network through RBN's Aggregator), without running a copy of WSJT-X for every sl
 <div class="grid">
 <div class="card"><h3>WSJT-X's own decoders</h3><p>WSPR, FST4 and FST4W use WSJT-X 3.0's decoders, so OctoSkim finds the same stations as WSJT-X, line for line.</p></div>
 <div class="card"><h3>CW skimmer</h3><p>A neural Morse decoder copies every CW signal in a band from one IQ stream and spots the calls.</p></div>
+<div class="card"><h3>RTTY skimmer</h3><p>Every 45 baud RTTY signal in the CW skimmer's IQ streams, with spots to the panadapter, PSKReporter and the telnet port.</p></div>
 <div class="card"><h3>Runs without SmartSDR</h3><p>OctoSkim signs in to the radio as its own station, so the radio and one small program are all you need.</p></div>
 <div class="card"><h3>Watch from anywhere at home</h3><p>Everything is a web page: your PC, tablet and phone all see the same skimmer. Optional password and View only.</p></div>
 <div class="card"><h3>DXCC needs and alerts</h3><p>Reads your N1MM or LoTW log, colours what you need, and alerts on new ones from your own decodes and the DX cluster.</p></div>
-<div class="card"><h3>Schedule</h3><p>Switch bands by time of day or by sunrise and sunset at your grid.</p></div>
+<div class="card"><h3>Antennas by time</h3><p>Time slots by the clock or by sunrise and sunset, each with its own bands, antennas and amplifier band, and two band sets that can take turns.</p></div>
 <div class="card"><h3>APRS on 2 m and HF</h3><p>1200 baud APRS on 2 m and 300 baud HF APRS (30 m and others) on one map: stations, tracks and packets, the farthest heard, and an optional receive-only iGate.</p></div>
 <div class="card"><h3>Antenna Genius</h3><p>With a 4O3A Antenna Genius, OctoSkim picks the receive antenna for the bands it skims on each radio input, and hands the port back when SmartSDR needs it. It never changes TX.</p></div>
 </div>
@@ -144,6 +145,7 @@ Network through RBN's Aggregator), without running a copy of WSJT-X for every sl
 <tr><td>FST4W, FST4 (630 m, 2200 m)</td><td>the same slice as WSPR</td><td>WSPRnet / PSKReporter, panadapter</td></tr>
 <tr><td>FT8, FT4</td><td>a slice, or an IQ stream</td><td>PSKReporter, panadapter, WSJT-X UDP</td></tr>
 <tr><td>CW</td><td>a 48-192 kHz IQ stream</td><td>panadapter, telnet (RBN Aggregator), PSKReporter</td></tr>
+<tr><td>RTTY (45 baud)</td><td>the CW skimmer's IQ streams</td><td>panadapter, telnet (RBN Aggregator), PSKReporter</td></tr>
 <tr><td>APRS (2 m)</td><td>an FM slice (XVTR port or a transverter)</td><td>APRS map, APRS-IS (iGate)</td></tr>
 <tr><td>HF APRS (30, 20, 40 m)</td><td>the band's IQ stream, or a USB slice</td><td>APRS map, APRS-IS (iGate)</td></tr></table>
 """
@@ -194,6 +196,7 @@ slices of a FLEX-6700 without running 8 copies of WSJT-X, and grew from there.</
 <tr><td>FT8 and FT4 decoder</td><td>ft8_lib by Kārlis Goba, YL3JG</td><td>MIT</td></tr>
 <tr><td>CW decoder model</td><td>DeepCW</td><td>MIT</td></tr>
 <tr><td>Neural network runtime</td><td>ONNX Runtime (Microsoft)</td><td>MIT</td></tr>
+<tr><td>RTTY threshold method</td><td>after fldigi (W1HKJ and contributors) and Kok Chen W7AY</td><td>GPL-3.0</td></tr>
 <tr><td>FFT</td><td>FFTW</td><td>GPL-2.0+</td></tr>
 <tr><td>Country file</td><td>AD1C, country-files.com</td><td></td></tr>
 <tr><td>Super Check Partial</td><td>supercheckpartial.com</td><td></td></tr>

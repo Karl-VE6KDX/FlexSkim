@@ -234,7 +234,7 @@ function shortenHint(el) {
 
 // ---------- "?" help links and page intros ----------
 const HELP_OF = { radio: "set-radio", station: "set-station", modules: "set-modules", bands: "set-slices", report: "set-reporting", cw: "set-cw",
-  spots: "set-spots", aprs: "set-aprs", ag: "set-ag", look: "set-look", access: "set-startup", perf: "set-advanced", trouble: "trouble" };
+  spots: "set-spots", aprs: "set-aprs", ag: "set-ag", ants: "set-ants", amp: "set-amp", look: "set-look", access: "set-startup", perf: "set-advanced", trouble: "trouble" };
 function initHelpLinks() {
   document.querySelectorAll("#form fieldset[data-sec] > legend").forEach(lg => {
     const id = HELP_OF[lg.parentElement.dataset.sec];

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(octoskim VERSION 0.37.0 LANGUAGES C)
+project(octoskim VERSION 0.38.0 LANGUAGES C)
 if(WIN32)
     enable_language(RC)
 endif()

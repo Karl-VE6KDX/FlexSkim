@@ -2,7 +2,7 @@
 
 <h1 align="center">OctoSkim</h1>
 
-<p align="center">A multi-mode skimmer for FlexRadio 6000/8000-series radios: WSPR, FST4W, FST4, FT8, FT4, CW and APRS (2 m and HF),<br>
+<p align="center">A multi-mode skimmer for FlexRadio 6000/8000-series radios: WSPR, FST4W, FST4, FT8, FT4, CW, RTTY and APRS (2 m and HF),<br>
 decoded from slices and IQ streams in one program, with spots to the panadapter, WSPRnet, PSKReporter, APRS-IS and cluster software.</p>
 
 <p align="center"><i>OctoSkim was called FlexSkim up to version 0.31.0. Updating keeps your settings.</i></p>
@@ -27,6 +27,7 @@ them all in one process. No SmartSDR, DAX driver or WSJT-X instances are needed 
 | **FST4** (60/120/300 s) | the 630 m / 2200 m WSPR slice | FT8/FT4 page, panadapter, PSKReporter |
 | **FT8, FT4** | a slice per band, or an IQ stream | FT8/FT4 page, panadapter, PSKReporter |
 | **CW** | DAX IQ streams up to 192 kHz wide | CW page, panadapter, PSKReporter, CW-Skimmer-style telnet port |
+| **RTTY** (45 baud, 170 Hz) | the same IQ streams as CW, widened to reach the RTTY sub-band | RTTY page, panadapter, PSKReporter, telnet port |
 | **APRS 2 m** (AFSK 1200) | one FM slice on 144.390 MHz (or your region's), on the 6700's XVTR port | APRS page map and lists, receive-only iGate to APRS-IS (aprs.fi) |
 | **HF APRS** (AFSK 300) | the band's IQ stream, or one USB slice (30 m 10.1476, 20 m 14.0996, 40 m 7.0326) | same APRS map, marked by band; iGate |
 
@@ -106,6 +107,7 @@ src/schedrun.c      band-plan scheduler thread
 src/app.h           shared program state
 src/decoder_*.c     WSPR (wsprd) and FST4 (WSJT-X Fortran) wrappers
 src/ftx.c, cw*.c    FT8/FT4 (WSJT-X decoder, ft8_lib fallback) and the CW skimmer (DeepCW + ONNX Runtime)
+src/rtty.c          RTTY skimmer: finds 170 Hz tone pairs, FSK demodulator with fldigi-style threshold, Baudot
 src/iq.c, wf.c      DAX IQ streams, Console waterfalls
 src/aprs.c          APRS: AFSK 1200 (2 m) and 300 (HF) demodulators, AX.25/APRS parser, receive-only iGate
 src/outfeed.c       PSKReporter, telnet spot port, WSJT-X UDP; wsprnet.c: WSPRnet
