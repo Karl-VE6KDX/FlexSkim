@@ -373,6 +373,12 @@ int config_set(struct config *c, const char *key, const char *v) {
             if (!isalnum((unsigned char) *q) && *q != '.' && *q != ':' && *q != '-') return -1;
         return snprintf(c->ag_host, sizeof(c->ag_host), "%s", v), 0;
     }
+    if (!strcmp(key, "ant_info")) {
+        if (strlen(v) >= sizeof(c->ant_info)) return -1;
+        for (const char *q = v; *q; ++q)
+            if ((unsigned char) *q < 32 || *q == '"' || *q == '\\' || *q == '<' || *q == '>') return -1;
+        return snprintf(c->ant_info, sizeof(c->ant_info), "%s", v), 0;
+    }
     if (!strcmp(key, "ag_map")) {
         if (strlen(v) >= sizeof(c->ag_map)) return -1;
         for (const char *q = v; *q; ++q)
@@ -641,6 +647,9 @@ int config_load(struct config *c, const char *path) {
         if (c->ag) strcat(m, ",ag");
         snprintf(c->modules, sizeof(c->modules), "%s", m);
     }
+    // 0.38.0: "Amplifier band data follows" became the Amplifier module; keep it working for setups that use it.
+    if (c->amp_mhz > 0 && !config_module_on(c, "amp") && strlen(c->modules) + 4 < sizeof(c->modules))
+        strcat(c->modules, c->modules[0] ? ",amp" : "amp");
     // Before 0.25.0 the 60m WSPR chip was always 5.2872 (Europe). Files from then get the dial for their grid.
     if (!had_wspr60) config_move_60m(c, WSPR60_EU, config_wspr60(c));
     return 0;
@@ -731,6 +740,7 @@ int config_save(const struct config *c, const char *path) {
             c->aprs, c->aprs_mhz, c->aprs_ant, c->igate, c->igate_call, c->igate_server, c->igate_beacon, c->igate_comment,
             c->position);
     fprintf(f, "ag=%d\nag_host=%s\nag_map=%s\n", c->ag, c->ag_host, c->ag_map);
+    fprintf(f, "ant_info=%s\n", c->ant_info);
     fprintf(f, "wspr_deep=%d\nwspr60=%s\nlf630=%s\nlf2200=%s\n", c->wspr_deep, c->wspr60, c->lf630, c->lf2200);
     fprintf(f, "ftx=%d\nftx_depth=%d\n", c->ftx, c->ftx_depth);
     fprintf(f, "psk=%d\ntelnet_port=%d\nwsjtx_udp=%s\n", c->psk, c->telnet_port, c->wsjtx_udp);
@@ -803,6 +813,7 @@ int config_to_json(const struct config *c, char *out, size_t len) {
     jbuf_kv_bool(&j, "ag", c->ag);
     jbuf_kv_str(&j, "ag_host", c->ag_host);
     jbuf_kv_str(&j, "ag_map", c->ag_map);
+    jbuf_kv_str(&j, "ant_info", c->ant_info);
     jbuf_kv_bool(&j, "scp", c->scp);
     jbuf_kv_str(&j, "adif_path", c->adif_path);
     jbuf_kv_str(&j, "lotw_path", c->lotw_path);

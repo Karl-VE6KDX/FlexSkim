@@ -127,6 +127,18 @@ void *sched_main(void *arg) {
             continue;
         }
         if (st.active < 0) continue;
+        // The slot's amplifier band (Amplifier module, 0.38.0): the set's slice on that band carries the band data.
+        double want_amp = cur.amp_mhz;
+        if (st.amp_band[0] && config_module_on(&cur, "amp")) {
+            const struct plan *ap = &cur.plans[st.active];
+            for (int i = 0; i < ap->nfreqs; ++i) {
+                const char *b = iq_band_of(ap->freqs[i]);
+                if (b && !strcmp(b, st.amp_band)) {
+                    want_amp = ap->freqs[i];
+                    break;
+                }
+            }
+        }
         // The band set on the air was edited on the Schedule page (0.37.0): put the edit on the radio at the next even
         // minute, the same way as a turn. Each edit is applied once, so a value the settings file writes back a little
         // differently can't make it apply again and again.
@@ -134,7 +146,8 @@ void *sched_main(void *arg) {
         if (!strcmp(cur.plans[st.active].name, cur.sched_plan)) {
             const struct plan *ap = &cur.plans[st.active];
             const struct config want = config_with_plan(&cur, ap);
-            if (!plan_differs(&cur, &want) || !memcmp(&last_edit, ap, sizeof(*ap))) continue;
+            const bool amp_only = fabs(want_amp - cur.amp_mhz) > 0.000001;
+            if ((!plan_differs(&cur, &want) || !memcmp(&last_edit, ap, sizeof(*ap))) && !amp_only) continue;
             edited = true;
         }
         const bool running = atomic_load(&g.want_run);
@@ -142,7 +155,8 @@ void *sched_main(void *arg) {
         const bool is_turn = st.swap_min > 0 && other_set >= 0 && !strcmp(cur.plans[other_set].name, cur.sched_plan);
         if (running && !(now % 120 >= (is_turn || edited ? 0 : 2) && now % 120 < 40)) continue; // wait for the start of an even minute
         if (edited) last_edit = cur.plans[st.active];
-        const struct config c = config_with_plan(&cur, &cur.plans[st.active]);
+        struct config c = config_with_plan(&cur, &cur.plans[st.active]);
+        c.amp_mhz = want_amp;
         // The other band set of the same time slot (0.37.0): retune only what changes, in place.
         const int other = st.slot_set[1 - st.set];
         const bool turn = edited || (st.swap_min > 0 && other >= 0 && !strcmp(cur.plans[other].name, cur.sched_plan));

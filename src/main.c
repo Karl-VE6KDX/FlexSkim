@@ -699,6 +699,7 @@ struct config config_effective(const struct config *in) {
     }
     if (!config_module_on(in, "sched")) c.sched_on = false;
     if (!config_module_on(in, "ag")) c.ag = false;
+    if (!config_module_on(in, "amp")) c.amp_mhz = 0;
     return c;
 }
 
