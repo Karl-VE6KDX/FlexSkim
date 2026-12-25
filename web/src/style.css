@@ -281,6 +281,8 @@
   .mxc { width: 100%; min-height: 28px; padding: 0; border-radius: 8px; border: 1px solid #27394a; background: #121d27; color: #8fa3b5; font-size: 12px; }
   .mxc:hover:not(:disabled) { border-color: #3f6177; }
   .mxc.on { background: #1d5c56; border-color: #2bb3a3; color: #e9fbf8; font-weight: 650; }
+  .mxc.mxno:not(.on):not(.on2) { background: repeating-linear-gradient(135deg, #121d27 0 5px, #1a2632 5px 10px); color: #5b6b7a; }
+  .mxc.mxno.on, .mxc.mxno.on2 { box-shadow: inset 0 0 0 2px var(--bad); }
   .mxc.on2 { background: #6b4f1d; border-color: #e8b45a; color: #fff6e4; font-weight: 650; }
   .mxm { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; align-self: start; } .mxm select.mper { grid-column: span 2; }
   .mmode { padding: 0; min-height: 19px; font-size: 10px; border-radius: 5px; color: var(--muted); overflow: hidden; white-space: nowrap; }
@@ -558,3 +560,12 @@ table.agt tr.agon td:nth-child(2) { color: var(--ok); font-weight: 600; }
   .slotcard { padding: 10px 14px; }
   #cmpCard summary { cursor: pointer; } #cmpCard summary .sub { display: inline; margin: 0; }
 .dimrow td { opacity: .55; }
+
+.sub.antwarn, .antwarn { color: var(--bad); margin-top: 6px; }
+.antwarn div + div { margin-top: 2px; }
+.antrows { display: grid; gap: 6px; }
+.antrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 0; border-bottom: 1px solid #1c2a36; }
+.antrow > b { width: 48px; }
+.antrow .antName { width: 150px; }
+.antbands { display: flex; flex-wrap: wrap; gap: 3px; }
+.antbands .pchip { padding: 1px 7px; font-size: 12px; }

@@ -44,14 +44,15 @@ function planMatchesCfg(p) {
 function schedParse(text) {
   return (text || "").split(",").filter(Boolean).map(e => {
     const skip = e[0] === "!"; if (skip) e = e.slice(1); // a time slot switched off: kept, never runs
-    const [when, rhs] = e.split(">"), [plan, plan2, n] = (rhs || "").split("|"); // "when>Set 1|Set 2|minutes" (0.37.0)
-    const m = /^(sunrise|sunset)([+-]\d+)?$/.exec(when), sw = { plan2: plan2 || "", swap: plan2 ? +n || 0 : 0 };
+    const [when, rhs] = e.split(">"), [plan, plan2, n, amp] = (rhs || "").split("|"); // "when>Set 1|Set 2|minutes|amp band" (0.37.0, 0.38.0)
+    const m = /^(sunrise|sunset)([+-]\d+)?$/.exec(when), sw = { plan2: plan2 || "", swap: plan2 ? +n || 0 : 0, amp: amp || "" };
     return m ? { kind: m[1], off: +(m[2] || 0), time: "", plan, skip, ...sw } : { kind: "utc", time: when, off: 0, plan, skip, ...sw };
   });
 }
 const schedText = () => sched.filter(e => e.plan && plans.some(p => p.name === e.plan) && (e.kind !== "utc" || /^\d\d:\d\d$/.test(e.time)))
   .map(e => (e.skip ? "!" : "") + (e.kind === "utc" ? e.time : e.kind + (e.off ? (e.off > 0 ? "+" : "") + e.off : "")) + ">" + e.plan +
-    (e.swap && e.plan2 && e.plan2 !== e.plan && plans.some(p => p.name === e.plan2) ? `|${e.plan2}|${e.swap}` : "")).join(",");
+    (e.swap && e.plan2 && e.plan2 !== e.plan && plans.some(p => p.name === e.plan2) ? `|${e.plan2}|${e.swap}` : e.amp ? "||" : "") +
+    (e.amp ? `|${e.amp}` : "")).join(",");
 
 /// Saves the plans, the schedule and the on/off switch, and nothing else.
 async function saveSched(extra) {
@@ -253,9 +254,48 @@ function planCheck(p) {
 }
 const keptText = () => { const k = (cfg && cfg.keep_slice && cfg.keep_slice !== "none" && !cfg.standalone) ? cfg.keep_slice.length : 0; return k ? ` left after the ${k} kept for you` : ""; };
 
+// ----- Antennas and Amplifier modules (0.38.0) -----
+const AMP_BANDS = ["160", "80", "60", "40", "30", "20", "17", "15", "12", "10", "6"];
+/// Settings > Antennas: "ANT1=Name|160 80 40|1;..." gives each antenna a name, the bands it hears (empty = all) and
+/// whether it goes through the amplifier. Empty when the Antennas module is off.
+function antInfo() {
+  const out = {};
+  if (!cfg || typeof modOn !== "function" || !modOn("antennas")) return out;
+  for (const it of (cfg.ant_info || "").split(";")) {
+    const m = /^([A-Z0-9_]+)=([^|]*)\|([^|]*)\|?([01]?)$/.exec(it.trim());
+    if (m) out[m[1]] = { name: m[2], bands: m[3].split(" ").filter(Boolean), amp: m[4] === "1" };
+  }
+  return out;
+}
+const antName = a => (antInfo()[a] || {}).name || "";
+const antHears = (a, b) => { const x = antInfo()[a]; return !x || !x.bands.length || x.bands.includes(b); };
+/// The band the amplifier is set to: the slot's amp band, else the one in Settings > Amplifier.
+function ampBandOf(e) {
+  if (typeof modOn !== "function" || !modOn("amp")) return "";
+  if (e && e.amp) return e.amp;
+  return cfg && +cfg.amp_mhz > 0 ? (bandOf(+cfg.amp_mhz) || "").replace(/m$/, "") : "";
+}
+/// Warnings for a band set: no slice to carry the amp band, bands on an antenna behind the amp other than the amp's
+/// band, bands an antenna isn't marked as hearing. bandsOf(a) lists the bands the set puts on antenna a.
+function antWarnings(amp, ants, bandsOf, r, label) {
+  const out = [], info = antInfo(), pre = label ? label + ": " : "";
+  if (amp && r && !r.slices.some(x => x.b === amp))
+    out.push(pre + (r.iq.some(q => q.band === amp) ? `${amp} m comes from an IQ stream, and only a slice can carry the amplifier's band data. Give ${amp} m one mode so it gets a slice, or pick another amp band.`
+      : `no ${amp} m band, so the amplifier stays on the band it had.`));
+  for (const a of ants) {
+    const bs = bandsOf(a), x = info[a]; if (!x || !bs.length) continue;
+    const nm = x.name ? `${a} (${x.name})` : a;
+    let off = [];
+    if (x.amp && amp) { off = bs.filter(b => b !== amp); if (off.length) out.push(pre + `${nm} goes through the amplifier, which only passes ${amp} m: ${off.map(b => b + " m").join(", ")} on it can come out deaf.`); }
+    else if (x.amp && typeof modOn === "function" && modOn("amp") && new Set(bs).size > 1) out.push(pre + `${nm} goes through the amplifier: only the band it is set to gets through. Pick an amp band.`);
+    const no = bs.filter(b => !antHears(a, b) && !off.includes(b)); if (no.length) out.push(pre + `${nm} isn't marked as hearing ${no.map(b => b + " m").join(", ")}.`);
+  }
+  return out;
+}
+
 // ----- the antenna x band grid (Schedule page and Settings > Bands and slices, 0.37.0) -----
 const MODE_MOD = { WSPR: "wspr", FT8: "ft8", FT4: "ft8", w: "wspr", fw: "fst4", f: "fst4", CW: "cw" };
-const antNote = a => ({ ANT1: "SCU A or B", ANT2: "SCU A or B", RX_A: "SCU A only", RX_B: "SCU B only" })[a] || "";
+const antNote = a => antName(a) || ({ ANT1: "SCU A or B", ANT2: "SCU A or B", RX_A: "SCU A only", RX_B: "SCU B only" })[a] || "";
 /// One row per antenna, one column per band, then the modes of each band that is on. o.head(b) gives the band's
 /// [tag, colour, extra html]; o.set picks the colour (Set 1 teal, Set 2 amber).
 function mxHtml(cur, o) {
@@ -266,7 +306,8 @@ function mxHtml(cur, o) {
   const rows = ants.map(a => `<div class="mxa"><b>${esc(a)}</b><span>${antNote(a)}</span></div>` + MX_BANDS.map(b => {
     const in_ = ((cur.bands[b] || {}).ants || []).includes(a);
     const lab = in_ ? (o.ck.scu[a] && ((cfg && cfg.scus) || 2) > 1 ? "SCU " + o.ck.scu[a] : "On") : "·";
-    return `<button type="button" class="mxc${in_ ? on : ""}" data-b="${b}" data-a="${esc(a)}" aria-pressed="${in_}" aria-label="${b} m on ${esc(a)}"${dis}>${lab}</button>`;
+    const deaf = !antHears(a, b) ? " mxno" : "", amp = (antInfo()[a] || {}).amp ? " (through the amplifier)" : "";
+    return `<button type="button" class="mxc${in_ ? on : ""}${deaf}" data-b="${b}" data-a="${esc(a)}" aria-pressed="${in_}" aria-label="${b} m on ${esc(a)}" title="${b} m on ${esc(a)}${esc(antName(a) ? " " + antName(a) : "")}${amp}${deaf ? ": not marked as hearing " + b + " m (Settings > Antennas)" : ""}"${dis}>${lab}</button>`;
   }).join("")).join("");
   const modeRow = `<div class="mxa"><b>Modes</b><span>${o.modeSub || ""}</span></div>` + MX_BANDS.map(b => {
     const x = cur.bands[b];
@@ -288,7 +329,11 @@ function mxHtml(cur, o) {
 }
 /// Clicks on a grid made by mxHtml go to edit(fn), fn changing the matrix model.
 function mxBind(el, edit) {
-  el.querySelectorAll(".mxc").forEach(c => c.addEventListener("click", () => edit(M => toggleCell(M, c.dataset.b, c.dataset.a))));
+  el.querySelectorAll(".mxc").forEach(c => c.addEventListener("click", () => {
+    if (c.classList.contains("mxno") && c.getAttribute("aria-pressed") !== "true" &&
+        !confirm(`${c.dataset.a}${antName(c.dataset.a) ? " (" + antName(c.dataset.a) + ")" : ""} isn't marked as hearing ${c.dataset.b} m in Settings > Antennas. Use it for ${c.dataset.b} m anyway?`)) return;
+    edit(M => toggleCell(M, c.dataset.b, c.dataset.a));
+  }));
   el.querySelectorAll(".mmode").forEach(c => c.addEventListener("click", () => edit(M => toggleMode(M, c.dataset.b, c.dataset.m))));
   el.querySelectorAll("select.mper").forEach(c => c.addEventListener("change", () => edit(M => { const x = M.bands[c.dataset.b]; if (x && x.lf) x.lf[c.dataset.m] = +c.value; return M; })));
 }
@@ -404,6 +449,11 @@ function renderSlotEd() {
   const sum = `<span class="ms${ck.why.includes("antenna") ? " warn" : ""}" title="${esc(scuNote)}">${esc(scuTxt)}</span>
     <span class="ms${!ck.ok && !ck.why.includes("antenna") ? " warn" : ""}" title="${esc(rxNote)}" style="${ck.ok ? "color:var(--ok)" : ""}"><b>${rxTxt.replace(" in use", "")}</b> receivers</span>
     <span class="ms" title="${esc(swNote)}">${esc(e.swap && p2 ? swTxt + " at each swap" : "No swap: bands stay put all slot")}</span>`;
+  const ampB = ampBandOf(e), antWarn = [];
+  for (let k = 0; k < (e.swap && p2 ? 2 : 1); ++k) {
+    const m = M[k], ants = [...new Set(Object.values(m.bands).flatMap(x => x.ants))];
+    antWarn.push(...antWarnings(ampB, ants, a => MX_BANDS.filter(b => ((m.bands[b] || {}).ants || []).includes(a)), e.amp ? chk[k].r : null, e.swap && p2 ? `Set ${k + 1}` : ""));
+  }
   const iqSel = `<select id="slIq" title="IQ stream width for this set"${dis}>${[192000, 96000, 48000, 24000].map(v => `<option value="${v}"${v === (+P[selSet].iq_rate || 96000) ? " selected" : ""}>${v / 1000} kHz</option>`).join("")}</select>`;
   const nameOk = sched.filter(x => x.plan === e.plan).length > 1 ? `<div class="sub">This band set is also used by another time slot: changes here change both.</div>` : "";
   $("slotEd").innerHTML = `
@@ -413,6 +463,7 @@ function renderSlotEd() {
       ${e.kind === "utc" ? `<input id="slTime" value="${esc(e.time || "00:00")}" placeholder="hh:mm" maxlength="5" style="width:64px" title="UTC time, 24-hour (e.g. 23:30)"${dis}>`
         : `<span><input id="slOff" type="number" min="-720" max="720" step="5" value="${e.off}" style="width:64px" title="Minutes after; a minus sign for before (e.g. -60)"${dis}> <span class="sub">min</span></span>`}
       <label title="${esc(turnNote)}">Swap <select id="slSwap"${dis}>${(SWAPS.includes(e.swap || 0) ? SWAPS : SWAPS.concat([e.swap]).sort((a, b) => a - b)).map(m => `<option value="${m}"${m === (e.swap || 0) ? " selected" : ""}>${m ? "every " + m + " min" : "No swap"}</option>`).join("")}</select></label>
+      ${typeof modOn === "function" && modOn("amp") ? `<label title="The band the amplifier is set to in this slot. OctoSkim makes that band's slice the transmit slice, so the band data follows it.">Amp <select id="slAmp"${dis}><option value=""${e.amp ? "" : " selected"}>leave as is</option>${AMP_BANDS.map(b => `<option value="${b}"${b === e.amp ? " selected" : ""}>${b} m</option>`).join("")}</select></label>` : ""}
       <span class="chips">${[0, 1].map(k => `<button type="button" class="pchip${k === selSet ? " on" + (k ? "2" : "") : ""}" data-set="${k}"${k && !e.swap ? " disabled title=\"Pick a swap time first\"" : ""}>Set ${k + 1}${k && !e.swap ? " (off)" : ""}</button>`).join("")}</span>
       <span class="spacer" style="flex:1"></span>
       <button type="button" class="sw-btn small${e.skip ? "" : " on"}" id="slOnOff" aria-pressed="${!e.skip}" title="${e.skip ? "Switched off: this slot never runs and the slot before it carries on. Its bands are kept." : "Switch this slot off without losing its bands"}"${dis}><span class="sw"><i></i></span>${e.skip ? "Slot off" : "Slot on"}</button>
@@ -423,12 +474,14 @@ function renderSlotEd() {
     <div class="mxwrap">${grid}
       <div class="mxtools">${sum}<span class="spacer" style="flex:1"></span><label class="sub">IQ width ${iqSel}</label><button type="button" class="small" id="slCopy" title="Fill this set with the bands OctoSkim runs now"${dis}>Copy what's running</button>${e.swap ? `<button type="button" class="small" id="slDup"${dis}>Copy Set ${2 - selSet} into Set ${selSet + 1}</button>` : ""}<button type="button" class="small" id="slClear"${dis}>Clear set</button><button type="button" class="qhelp" id="slLeg" title="What the colours and tags mean" aria-expanded="false">?</button></div>
       ${swWarn ? `<div class="sub" style="color:var(--warn);margin-top:6px">${esc(swWarn)}</div>` : ""}
+      ${antWarn.length ? `<div class="sub antwarn" id="slAntWarn">${antWarn.map(w => `<div>${esc(w)}</div>`).join("")}</div>` : ""}
       <div class="mxlegend hidden" id="slLegend"><span><span class="bar2"><i class="h1"></i><i class="h2"></i></span><b>STAYS</b> in both sets, on air the whole time</span><span><span class="bar2"><i class="h1"></i><i></i></span><b>SET 1 ONLY</b></span><span><span class="bar2"><i></i><i class="h2"></i></span><b>SET 2 ONLY</b></span><span><b>SIDE BY SIDE</b>: one band on two antennas (WSPRnet gets the better copy)</span><span><b>MOVES ANT</b>: the band changes antenna at each swap</span><span><span class="mxiq">IQ</span> the band comes from one IQ stream (its modes and CW together) instead of a slice per mode</span><span>Hover the summary for details. ${esc(scuNote)}</span></div>
     </div>`;
   const ed = $("slotEd");
   mxBind(ed, editSet);
   ed.querySelectorAll("[data-set]").forEach(c => c.addEventListener("click", () => { selSet = +c.dataset.set; renderSlotEd(); }));
   $("slSwap").addEventListener("change", () => setSwap(+$("slSwap").value));
+  if ($("slAmp")) $("slAmp").addEventListener("change", () => { e.amp = $("slAmp").value; renderSlotsAll(); saveSched(); });
   $("slLeg").addEventListener("click", () => { const l = $("slLegend"); l.classList.toggle("hidden"); $("slLeg").setAttribute("aria-expanded", !l.classList.contains("hidden")); });
   $("slName").addEventListener("change", () => renameSlot($("slName").value.trim()));
   $("slKind").addEventListener("change", () => { e.kind = $("slKind").value; if (e.kind === "utc" && !e.time) e.time = "00:00"; renderSlotsAll(); saveSchedSoon(); });
@@ -734,7 +787,8 @@ async function saveSettings(opt) {
     aprs: aprsOn ? 1 : 0, aprs_mhz: $("aprs_mhz").value, aprs_hf: $("aprs_hf").value, aprs_ant: $("aprs_ant").value, igate: $("igate").checked ? 1 : 0,
     igate_call: $("igate_call").value.trim().toUpperCase(), igate_server: $("igate_server").value.trim() || "rotate.aprs2.net:14580",
     igate_beacon: $("igate_beacon").checked ? 1 : 0, igate_comment: $("igate_comment").value.trim(), position: $("position").value.trim(),
-    ag: $("ag").checked ? 1 : 0, ag_host: $("ag_host").value.trim(), ag_map: [["A", $("agA").value], ["B", $("agB").value]].filter(([, v]) => v).map(([p, v]) => p + "=" + v).join(",")
+    ag: $("ag").checked ? 1 : 0, ag_host: $("ag_host").value.trim(), ag_map: [["A", $("agA").value], ["B", $("agB").value]].filter(([, v]) => v).map(([p, v]) => p + "=" + v).join(","),
+    ant_info: antInfoFromForm()
   });
   if (lock) ["freqs", "ants", "cw_bands", "iq_rate", "lf630", "lf2200", "extra"].forEach(k => p.delete(k));
   const r = await post("/api/config", p.toString());

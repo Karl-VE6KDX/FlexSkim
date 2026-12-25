@@ -345,6 +345,8 @@
       <button type="button" data-sec="cw" data-mod="cw rtty">CW and RTTY<small>Wide IQ streams</small></button>
       <button type="button" data-sec="spots" data-mod="spots">Spots and log<small>DX clusters, ADIF, LoTW</small></button>
       <button type="button" data-sec="aprs" data-mod="aprs">APRS<small>2 m, HF, map, iGate</small></button>
+      <button type="button" data-sec="ants" data-mod="antennas">Antennas<small>Names, bands each one hears</small></button>
+      <button type="button" data-sec="amp" data-mod="amp">Amplifier<small>Band data for the amp</small></button>
       <button type="button" data-sec="ag" data-mod="ag">Antenna Genius<small>4O3A antenna switch</small></button>
       <button type="button" data-sec="look">Appearance<small>Start page, times</small></button>
       <button type="button" data-sec="access">Start-up and devices<small>Auto start, phones, password</small></button>
@@ -416,8 +418,6 @@
           <div class="row"><span></span><label class="chk"><input type="checkbox" id="mute_slices"> Mute OctoSkim's slices on the radio's headphones and speaker (decoding is not affected)</label></div>
           <div class="row"><label for="pan_zoom_khz">Panadapter zoom</label><select id="pan_zoom_khz"><option value="2">2 kHz (WSPR window fills the pan)</option><option value="3">3 kHz</option><option value="5">5 kHz</option><option value="10">10 kHz</option><option value="20">20 kHz</option><option value="0">Leave as SmartSDR has it</option></select></div>
           <div class="row"><span></span><label class="chk"><input type="checkbox" id="light_display"> Slow panadapter and waterfall updates on OctoSkim's pans (lets the radio send all the audio with 8 slices)</label></div>
-          <div class="row"><label for="amp_mhz">Amplifier band data follows</label><select id="amp_mhz"></select></div>
-          <div class="row"><span></span><div class="hint">For an amplifier switched by the radio's USB cables set to "TX Slice": this band's slice becomes the TX slice, so the amp follows it. OctoSkim never transmits. "No TX slice" leaves the radio to report any band.</div></div>
           <div class="row profrow"><label for="stop_profile">When stopping, load profile</label>
             <select id="stop_profile"></select></div>
           <div class="row profrow"><span></span><div class="hint">Puts SmartSDR back to a saved layout when OctoSkim stops (only when following SmartSDR). "My layout from before OctoSkim started" is saved as "OctoSkim saved layout" on each Start.</div></div>
@@ -482,6 +482,19 @@
         <div class="row"><span></span><label class="chk"><input type="checkbox" id="igate_beacon"> Show the iGate on the map: send its position (yours from above, or the middle of your grid square) every 30 minutes</label></div>
         <div class="row"><label for="igate_comment">iGate comment</label><input id="igate_comment" maxlength="40" style="width:260px"></div>
         <div class="row"><span></span><div class="hint">The usual SSID for an iGate is -10 (blank uses your call with -10). The passcode is worked out from the call. Packets that came from the internet, or that ask not to be gated (NOGATE, RFONLY), stay here. Nothing from the internet is ever sent on the air. iGate changes don't restart skimming.</div></div>
+      </fieldset>
+
+      <fieldset data-sec="ants" data-mod="antennas">
+        <legend>Antennas</legend>
+        <div class="hint" style="margin-bottom:8px">Give each radio antenna input a name, tick the bands it hears, and tick "Through the amp" for an input that goes through an amplifier. The names show on the Schedule page. A band an antenna isn't ticked for shows striped there and asks before you use it; a band that can't get through the amplifier shows a red warning.</div>
+        <div id="antRows" class="antrows"></div>
+      </fieldset>
+
+      <fieldset data-sec="amp" data-mod="amp">
+        <legend>Amplifier</legend>
+        <div class="row"><label for="amp_mhz">Band data follows</label><select id="amp_mhz"></select></div>
+        <div class="row"><span></span><div class="hint">For an amplifier that picks its band from the radio's band data (USB cables set to "TX Slice", for example an SPE or ACOM). A receive antenna that goes through the amp only hears the band the amp is set to. OctoSkim makes this band's slice the transmit slice, so the amp follows it. OctoSkim never transmits. "No TX slice" leaves the radio to report any band. Each time slot on the Schedule page can pick its own amp band, and changes this one when it starts; a slot left at "leave as is" keeps the band the amp already has.</div></div>
+        <div class="row"><span></span><div class="hint" id="ampNow"></div></div>
       </fieldset>
 
       <fieldset data-sec="ag" data-mod="ag">

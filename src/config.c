@@ -580,6 +580,13 @@ static int parse_plan(struct config *c, int k, const char *v) {
 /// "06:00>Day,sunset-60>Night|Night 2|6": up to MAX_SCHED time slots, each a UTC time or sunrise/sunset with a minute
 /// offset, then a band set (plan), or two band sets and the minutes after which they take turns (0.37.0: 2-60, even, so
 /// every swap falls between two WSPR slots).
+/// An amp band in a time slot: a band name such as "160", "40", "6" (metres).
+static bool band_amp_ok(const char *b) {
+    static const char *ok[] = { "160", "80", "60", "40", "30", "20", "17", "15", "12", "10", "6" };
+    for (size_t i = 0; i < sizeof(ok) / sizeof(*ok); ++i) if (!strcmp(b, ok[i])) return true;
+    return false;
+}
+
 static int check_sched(const char *v) {
     char tmp[sizeof(((struct config *) 0)->sched)];
     if (strlen(v) >= sizeof(tmp)) return -1;
@@ -596,9 +603,16 @@ static int check_sched(const char *v) {
             char *mins = strchr(p2, '|');
             if (!mins) return -1;
             *mins++ = '\0';
-            char *end;
-            const long m = strtol(mins, &end, 10);
-            if (*end || m < 2 || m > 60 || m % 2 || !plan_name_ok(p2) || !strcmp(p1, p2)) return -1;
+            char *amp = strchr(mins, '|'); // 0.38.0: "when>P1|P2|N|amp band", or "when>P1|||40" with no swap
+            if (amp) {
+                *amp++ = '\0';
+                if (*amp && !band_amp_ok(amp)) return -1;
+            }
+            if (*p2 || *mins || !amp) {
+                char *end;
+                const long m = strtol(mins, &end, 10);
+                if (*end || m < 2 || m > 60 || m % 2 || !plan_name_ok(p2) || !strcmp(p1, p2)) return -1;
+            }
         }
         if (!plan_name_ok(p1)) return -1;
         int hh, mm, off;
