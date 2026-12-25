@@ -261,7 +261,7 @@ static int psk_flush(void) {
 
 #define TN_MAX 16
 static int tn_listen = -1;
-static struct tn_client { int fd; bool logged; char in[256]; size_t inn; char call[16]; int iac; bool agg; } tn[TN_MAX];
+static struct tn_client { int fd; bool logged; char in[256]; size_t inn; char call[16]; int iac; bool agg; double sett_wait; } tn[TN_MAX];
 
 static void tn_send(struct tn_client *c, const char *s) {
     if (c->fd < 0) return;
@@ -303,6 +303,16 @@ static void tn_prompt(struct tn_client *c) {
     tn_send(c, b);
 }
 
+/// Sends the SETT answer (and the prompt once signed in).
+static void tn_sett_reply(struct tn_client *c) {
+    char buf[320];
+    c->sett_wait = 0;
+    snprintf(buf, sizeof(buf), "SETT: vlNormal %s\r\n", ranges);
+    tn_send(c, buf);
+    if (c->logged) tn_prompt(c);
+    fprintf(stderr, "[telnet] SETT answered%s%s: \"%s\"\n", c->logged ? " to " : "", c->logged ? c->call : "", ranges);
+}
+
 static void tn_line(struct tn_client *c, char *line) {
     while (*line == ' ') line++;
     char *e = line + strlen(line);
@@ -317,11 +327,13 @@ static void tn_line(struct tn_client *c, char *line) {
     const bool sett = !strcmp(up, "SETT") || !strcmp(up, "SET/SETT") || !strncmp(up, "SKIMMER/SETT", 12);
     if (sett) {
         c->agg = true;
-        snprintf(buf, sizeof(buf), "SETT: vlNormal %s\r\n", ranges[0] ? ranges : "");
-        tn_send(c, buf);
-        if (c->logged) tn_prompt(c);
-        fprintf(stderr, "[telnet] SETT asked%s%s: answered \"%s\"\n", c->logged ? " by " : "", c->logged ? c->call : "",
-                ranges[0] ? ranges : "");
+        // Aggregator asks once, right after it connects, and an empty answer leaves it with no bands to forward. Before
+        // the CW/RTTY decoders have started there's nothing to tell yet: hold the answer until they have (90 s at most).
+        if (ranges[0]) tn_sett_reply(c);
+        else if (!c->sett_wait) {
+            c->sett_wait = now_mono() + 90;
+            fprintf(stderr, "[telnet] SETT asked: answer held until the CW/RTTY bands start\n");
+        }
         return;
     }
     if (!c->logged) {
@@ -484,6 +496,8 @@ static void *feed_main(void *arg) {
             }
         }
         const double nm = now_mono();
+        for (int i = 0; i < TN_MAX; ++i)
+            if (tn[i].fd >= 0 && tn[i].sett_wait && nm >= tn[i].sett_wait) tn_sett_reply(&tn[i]);
         if (cfg.psk && (nm >= psk_next || pskq_n >= 80)) {
             psk_flush();
             psk_next = nm + (getenv("OCTOSKIM_PSK_HOST") ? 20.0 : 300.0 + (double) (rand() % 60)); // every 5 min, not tied to the clock
@@ -571,6 +585,8 @@ void outfeed_start(const struct outfeed_cfg *c) {
 void outfeed_set_ranges(const char *r) {
     pthread_mutex_lock(&lk);
     snprintf(ranges, sizeof(ranges), "%s", r);
+    for (int i = 0; i < TN_MAX; ++i)
+        if (tn[i].fd >= 0 && tn[i].sett_wait && ranges[0]) tn_sett_reply(&tn[i]);
     pthread_mutex_unlock(&lk);
 }
 
