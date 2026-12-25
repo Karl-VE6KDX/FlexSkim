@@ -261,7 +261,7 @@ static int psk_flush(void) {
 
 #define TN_MAX 16
 static int tn_listen = -1;
-static struct tn_client { int fd; bool logged; char in[256]; size_t inn; char call[16]; } tn[TN_MAX];
+static struct tn_client { int fd; bool logged; char in[256]; size_t inn; char call[16]; int iac; } tn[TN_MAX];
 
 static void tn_send(struct tn_client *c, const char *s) {
     if (c->fd < 0) return;
@@ -296,6 +296,16 @@ static void tn_line(struct tn_client *c, char *line) {
     for (; line[i] && i < sizeof(up) - 1; ++i) up[i] = (char) toupper((unsigned char) line[i]);
     up[i] = 0;
     char buf[512];
+    // RBN Aggregator asks SKIMMER/SETT, sometimes before it signs in, and forwards nothing from a skimmer that doesn't
+    // answer it: never take it for a callsign.
+    const bool sett = !strcmp(up, "SETT") || !strcmp(up, "SET/SETT") || !strncmp(up, "SKIMMER/SETT", 12);
+    if (sett) {
+        snprintf(buf, sizeof(buf), "SETT: vlNormal %s\r\n", ranges[0] ? ranges : "");
+        tn_send(c, buf);
+        fprintf(stderr, "[telnet] SETT asked%s%s: answered \"%s\"\n", c->logged ? " by " : "", c->logged ? c->call : "",
+                ranges[0] ? ranges : "");
+        return;
+    }
     if (!c->logged) {
         if (!up[0]) { tn_send(c, "Please enter your callsign: "); return; }
         snprintf(c->call, sizeof(c->call), "%.15s", up);
@@ -306,10 +316,7 @@ static void tn_line(struct tn_client *c, char *line) {
         fprintf(stderr, "[telnet] %s logged in\n", c->call);
         return;
     }
-    if (!strncmp(up, "SKIMMER/SETT", 12) || !strncmp(up, "SKIMMER/SETTINGS", 16)) {
-        snprintf(buf, sizeof(buf), "SETT: vlNormal %s\r\n", ranges[0] ? ranges : "");
-        tn_send(c, buf);
-    } else if (!strcmp(up, "BYE") || !strcmp(up, "QUIT") || !strcmp(up, "EXIT")) {
+    if (!strcmp(up, "BYE") || !strcmp(up, "QUIT") || !strcmp(up, "EXIT")) {
         tn_send(c, "CU AGN!\r\n");
         if (c->fd >= 0) { sock_close(c->fd); c->fd = -1; }
     } else if (up[0]) {
@@ -444,7 +451,9 @@ static void *feed_main(void *arg) {
             if (r <= 0) { sock_close(c->fd); c->fd = -1; continue; }
             for (long i = 0; i < r && c->fd >= 0; ++i) {
                 const char ch = buf[i];
-                if ((unsigned char) ch == 255) continue; // telnet IAC noise: ignore
+                // telnet commands (IAC WILL/WONT/DO/DONT option, or IAC + one byte): skip them whole
+                if (c->iac) { c->iac = (c->iac == 1 && (unsigned char) ch >= 251 && (unsigned char) ch <= 254) ? 2 : 0; continue; }
+                if ((unsigned char) ch == 255) { c->iac = 1; continue; }
                 if (ch == '\n' || ch == '\r') {
                     if (ch == '\n' || c->inn) { c->in[c->inn] = 0; tn_line(c, c->in); c->inn = 0; }
                 } else if (c->inn < sizeof(c->in) - 1 && (unsigned char) ch >= 32) c->in[c->inn++] = ch;

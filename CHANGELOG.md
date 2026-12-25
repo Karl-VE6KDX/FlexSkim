@@ -4,6 +4,11 @@ The version is set once, in `CMakeLists.txt` (`project(octoskim VERSION x.y.z ..
 web page header, in WSPRnet's User-Agent (`OctoSkim-x.y.z`; the spot list's Version column gets `OctoSkim` + the middle number, e.g. `OctoSkim32`) and in the .deb package name. `octoskim --version` prints it.
 Bump the last number for fixes and the middle one for new features.
 
+## 0.38.1 (2026-12-25): RBN Aggregator sign-in fix
+
+- **RBN Aggregator works with OctoSkim's telnet port**: Aggregator asks `SKIMMER/SETT` as soon as it connects, before it signs in, and forwards nothing from a skimmer that doesn't answer it. OctoSkim took that question for a callsign, so Aggregator sat at "Waiting for connection to the primary Skimmer". OctoSkim now answers SETT at any time, also lists the RTTY segments it skims in the answer, and skips telnet option bytes cleanly.
+- RTTY: a call is not spotted again within 2 kHz for 10 minutes (a station that moved 1 kHz showed twice).
+
 ## 0.38.0 (2026-12-25): RTTY skimmer, Amplifier and Antennas modules
 
 - **RTTY skimmer** (new module, off until you switch it on under Settings > Modules). OctoSkim copies every RTTY signal at 45 baud and 170 Hz shift in the RTTY part of each band its CW skimmer streams cover, and spots the calls: on the radio's panadapters (mode RTTY), on the new **RTTY page** (spots, plus every signal being copied with its text and how clean the copy is), on the Console (RTTY parts shaded pink with the calls on them), to PSKReporter and on the telnet port (`RTTY 12 dB 45 BPS CQ`, the way RTTY skimmers report to RBN Aggregator). It takes no extra receivers: it listens to the CW skimmer's IQ streams, and the CW module can be off. With RTTY on, those streams are made wide enough to reach the RTTY sub-band (192 kHz on 80, 40, 20, 15 and 10 m), a little more load on the radio. Frequencies are the mark tone, as on the clusters and RBN. Reversed (upside-down) stations are copied too and marked "rev". Calls follow the CW skimmer's rules (two copies after CQ or DE, three elsewhere, one fewer for calls in the Super Check Partial list) and are only read from signals with a clean copy, so noise doesn't make up calls. Light on the CPU. The automatic threshold follows fldigi's (after W7AY); the rest is OctoSkim's own.
