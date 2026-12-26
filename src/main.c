@@ -984,6 +984,36 @@ static void on_rtty_spot(const struct rtty_spot *r, void *user) {
     fflush(stdout);
 }
 
+/// Telnet SKIMMER/SETT reply: the CW and RTTY segments being skimmed, in kHz, overlaps merged (stream `now` has just
+/// started one).
+static void sett_ranges(int now) {
+    double seg[32][2];
+    int n = 0;
+    for (int k = 0; k < iq_count() && n < 30; ++k) {
+        const struct iq_stream *q = iq_get(k);
+        const double s_lo = q->centre_mhz - q->rate_set / 2e6, s_hi = q->centre_mhz + q->rate_set / 2e6;
+        double lo, hi;
+        if ((k == now || atomic_load(&q->cw)) && cw_band_segment(q->band, &lo, &hi))
+            seg[n][0] = fmax(lo, s_lo), seg[n][1] = fmin(hi, s_hi), ++n;
+        if ((k == now || atomic_load(&q->rtty)) && g.run_cfg.rtty && rtty_band_segment(q->band, &lo, &hi) && hi > s_lo && lo < s_hi)
+            seg[n][0] = fmax(lo, s_lo), seg[n][1] = fmin(hi, s_hi), ++n;
+    }
+    for (int a = 1; a < n; ++a) // sort by start (few entries)
+        for (int b = a; b > 0 && seg[b][0] < seg[b - 1][0]; --b) {
+            const double t0 = seg[b][0], t1 = seg[b][1];
+            seg[b][0] = seg[b - 1][0], seg[b][1] = seg[b - 1][1], seg[b - 1][0] = t0, seg[b - 1][1] = t1;
+        }
+    char r[256] = "";
+    for (int a = 0; a < n;) {
+        double lo = seg[a][0], hi = seg[a][1];
+        int b = a + 1;
+        while (b < n && seg[b][0] <= hi + 1e-6) hi = fmax(hi, seg[b][1]), ++b;
+        snprintf(r + strlen(r), sizeof(r) - strlen(r), "%s%.1f-%.1f", r[0] ? "," : "", lo * 1000, hi * 1000);
+        a = b;
+    }
+    outfeed_set_ranges(r);
+}
+
 /// Starts a CW decoder on each IQ stream once its packets come at the rate OctoSkim set.
 void cw_start_streams(void) {
     for (int i = 0; i < iq_count(); ++i) {
@@ -992,21 +1022,14 @@ void cw_start_streams(void) {
         if (iq_class_rate((uint16_t) atomic_load(&s->packet_class)) != s->rate_set) continue;
         if (s->want_cw && g.run_cfg.rtty && !atomic_load(&s->rtty) && !s->rtty_failed) {
             struct rtty_band *rb = rtty_band_start(s->band, s->centre_mhz, s->rate_set, on_rtty_spot, NULL);
-            if (rb) atomic_store(&s->rtty, rb);
+            if (rb) atomic_store(&s->rtty, rb), sett_ranges(i);
             else s->rtty_failed = true;
         }
         if (s->want_cw && g.run_cfg.cw_decode && !atomic_load(&s->cw) && !s->cw_failed) {
             struct cw_band *b = cw_band_start(s->band, s->centre_mhz, s->rate_set, on_cw_spot, NULL);
             if (b) {
                 atomic_store(&s->cw, b);
-                // Telnet SKIMMER/SETT reply: the CW ranges being skimmed, in kHz.
-                char r[256] = "";
-                for (int k = 0; k < iq_count(); ++k) {
-                    double lo, hi;
-                    if ((k == i || atomic_load(&iq_get(k)->cw)) && cw_band_segment(iq_get(k)->band, &lo, &hi))
-                        snprintf(r + strlen(r), sizeof(r) - strlen(r), "%s%.1f-%.1f", r[0] ? "," : "", lo * 1000, hi * 1000);
-                }
-                outfeed_set_ranges(r);
+                sett_ranges(i);
             } else s->cw_failed = true; // don't retry every tick (the stream doesn't cover a CW segment)
         }
         if (!s->ftx_tried) {

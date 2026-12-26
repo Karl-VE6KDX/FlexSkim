@@ -261,7 +261,7 @@ static int psk_flush(void) {
 
 #define TN_MAX 16
 static int tn_listen = -1;
-static struct tn_client { int fd; bool logged; char in[256]; size_t inn; char call[16]; } tn[TN_MAX];
+static struct tn_client { int fd; bool logged; char in[256]; size_t inn; char call[16]; int iac; bool agg; double sett_wait; } tn[TN_MAX];
 
 static void tn_send(struct tn_client *c, const char *s) {
     if (c->fd < 0) return;
@@ -275,16 +275,42 @@ static void tn_send(struct tn_client *c, const char *s) {
 
 static void spotter(char *out, size_t n) { snprintf(out, n, "%s-#:", cfg.call[0] ? cfg.call : "OCTOSKIM"); }
 
-/// "DX de VE6KDX-#:  14025.6  K1TOO        CW    41 dB  27 WPM  CQ      2004Z"
-static void tn_broadcast_spot(double mhz, const char *call, const char *comment, int64_t t) {
+/// "DX de VE6KDX-#:  14025.6  K1TOO        CW    41 dB  27 WPM  CQ      2004Z". RBN Aggregator (a client that asked
+/// SKIMMER/SETT) gets CW and RTTY only, as Skimmer Server writes them: SNR first, no mode ("  41 dB  27 WPM  CQ").
+/// `agg_comment` NULL = not for Aggregator (FT8/FT4 go to it over WSJT-X UDP instead).
+static void tn_broadcast_spot(double mhz, const char *call, const char *comment, const char *agg_comment, int64_t t) {
     if (tn_listen < 0) return;
-    char sp[24], line[160], hhmm[8];
+    char sp[24], line[160], aline[160], hhmm[8];
     spotter(sp, sizeof(sp));
     const time_t tt = (time_t) t;
     strftime(hhmm, sizeof(hhmm), "%H%M", gmtime(&tt));
     snprintf(line, sizeof(line), "DX de %-9s %8.1f  %-12s %-30s %sZ\r\n", sp, mhz * 1000.0, call, comment, hhmm);
-    for (int i = 0; i < TN_MAX; ++i)
-        if (tn[i].fd >= 0 && tn[i].logged) tn_send(&tn[i], line);
+    if (agg_comment)
+        snprintf(aline, sizeof(aline), "DX de %-9s %8.1f  %-12s %-30s %sZ\r\n", sp, mhz * 1000.0, call, agg_comment, hhmm);
+    for (int i = 0; i < TN_MAX; ++i) {
+        if (tn[i].fd < 0 || !tn[i].logged) continue;
+        if (!tn[i].agg) tn_send(&tn[i], line);
+        else if (agg_comment) tn_send(&tn[i], aline);
+    }
+}
+
+/// Skimmer Server's prompt, which RBN Aggregator expects after sign-in and after each command.
+static void tn_prompt(struct tn_client *c) {
+    char b[96], d[24];
+    const time_t now = time(NULL);
+    strftime(d, sizeof(d), "%Y-%m-%d %H:%MZ", gmtime(&now));
+    snprintf(b, sizeof(b), "%s de SKIMMER %s CwSkimmer >\r\n", c->logged ? c->call : "OM", d);
+    tn_send(c, b);
+}
+
+/// Sends the SETT answer (and the prompt once signed in).
+static void tn_sett_reply(struct tn_client *c) {
+    char buf[320];
+    c->sett_wait = 0;
+    snprintf(buf, sizeof(buf), "SETT: vlNormal %s\r\n", ranges);
+    tn_send(c, buf);
+    if (c->logged) tn_prompt(c);
+    fprintf(stderr, "[telnet] SETT answered%s%s: \"%s\"\n", c->logged ? " to " : "", c->logged ? c->call : "", ranges);
 }
 
 static void tn_line(struct tn_client *c, char *line) {
@@ -296,25 +322,36 @@ static void tn_line(struct tn_client *c, char *line) {
     for (; line[i] && i < sizeof(up) - 1; ++i) up[i] = (char) toupper((unsigned char) line[i]);
     up[i] = 0;
     char buf[512];
+    // RBN Aggregator asks SKIMMER/SETT, sometimes before it signs in, and forwards nothing from a skimmer that doesn't
+    // answer it: never take it for a callsign.
+    const bool sett = !strcmp(up, "SETT") || !strcmp(up, "SET/SETT") || !strncmp(up, "SKIMMER/SETT", 12);
+    if (sett) {
+        c->agg = true;
+        // Aggregator asks once, right after it connects, and an empty answer leaves it with no bands to forward. Before
+        // the CW/RTTY decoders have started there's nothing to tell yet: hold the answer until they have (90 s at most).
+        if (ranges[0]) tn_sett_reply(c);
+        else if (!c->sett_wait) {
+            c->sett_wait = now_mono() + 90;
+            fprintf(stderr, "[telnet] SETT asked: answer held until the CW/RTTY bands start\n");
+        }
+        return;
+    }
     if (!c->logged) {
         if (!up[0]) { tn_send(c, "Please enter your callsign: "); return; }
         snprintf(c->call, sizeof(c->call), "%.15s", up);
         c->logged = true;
-        snprintf(buf, sizeof(buf), "\r\nHello %s, this is the OctoSkim %s skimmer of %s.\r\n\r\n%s-#>\r\n", c->call,
-                 OCTOSKIM_VERSION, cfg.call[0] ? cfg.call : "?", cfg.call[0] ? cfg.call : "OCTOSKIM");
+        snprintf(buf, sizeof(buf), "\r\nHello %s, this is the OctoSkim %s skimmer of %s.\r\n", c->call, OCTOSKIM_VERSION,
+                 cfg.call[0] ? cfg.call : "?");
         tn_send(c, buf);
+        tn_prompt(c);
         fprintf(stderr, "[telnet] %s logged in\n", c->call);
         return;
     }
-    if (!strncmp(up, "SKIMMER/SETT", 12) || !strncmp(up, "SKIMMER/SETTINGS", 16)) {
-        snprintf(buf, sizeof(buf), "SETT: vlNormal %s\r\n", ranges[0] ? ranges : "");
-        tn_send(c, buf);
-    } else if (!strcmp(up, "BYE") || !strcmp(up, "QUIT") || !strcmp(up, "EXIT")) {
+    if (!strcmp(up, "BYE") || !strcmp(up, "QUIT") || !strcmp(up, "EXIT")) {
         tn_send(c, "CU AGN!\r\n");
         if (c->fd >= 0) { sock_close(c->fd); c->fd = -1; }
     } else if (up[0]) {
-        snprintf(buf, sizeof(buf), "%s-#>\r\n", cfg.call[0] ? cfg.call : "OCTOSKIM");
-        tn_send(c, buf); // other commands (SET/..., SH/DX, SKIMMER/...) are accepted and ignored
+        tn_prompt(c); // other commands (SET/..., SH/DX, SKIMMER/...) are accepted and ignored
     }
 }
 
@@ -427,9 +464,15 @@ static void *feed_main(void *arg) {
                         char ip[32];
                         inet_ntop(AF_INET, &a.sin_addr, ip, sizeof(ip));
                         fprintf(stderr, "[telnet] connection from %s\n", ip);
-                        char b[160];
-                        snprintf(b, sizeof(b), "Welcome to the OctoSkim telnet spot port!\r\nOctoSkim %s is operated by %s (%s)\r\nPlease enter your callsign: ",
-                                 OCTOSKIM_VERSION, cfg.call[0] ? cfg.call : "?", cfg.grid);
+                        // RBN Aggregator 6.x reads this greeting line by line and accepts only CW Skimmer 1.71+ or
+                        // Skimmer Server 1.3+: it takes the program and version from the 2nd line, the operator's
+                        // callsign as that line's last word and the grid from the brackets on the 3rd. So it follows
+                        // Skimmer Server's layout, names the protocol version it is compatible with, and says what
+                        // really runs (OctoSkim and its version) in the operator-name field. No blank lines.
+                        char b[256];
+                        snprintf(b, sizeof(b), "Welcome to the Skimmer Server Telnet cluster port!\r\n"
+                                 "Skimmer Server v.1.6.0.145 is operated by OctoSkim %s, %s\r\nin %s (%s)\r\nPlease enter your callsign: ",
+                                 OCTOSKIM_VERSION, cfg.call[0] ? cfg.call : "NOCALL", cfg.grid[0] ? cfg.grid : "Unknown", cfg.grid);
                         tn_send(&tn[slot], b);
                     }
                 }
@@ -444,13 +487,17 @@ static void *feed_main(void *arg) {
             if (r <= 0) { sock_close(c->fd); c->fd = -1; continue; }
             for (long i = 0; i < r && c->fd >= 0; ++i) {
                 const char ch = buf[i];
-                if ((unsigned char) ch == 255) continue; // telnet IAC noise: ignore
+                // telnet commands (IAC WILL/WONT/DO/DONT option, or IAC + one byte): skip them whole
+                if (c->iac) { c->iac = (c->iac == 1 && (unsigned char) ch >= 251 && (unsigned char) ch <= 254) ? 2 : 0; continue; }
+                if ((unsigned char) ch == 255) { c->iac = 1; continue; }
                 if (ch == '\n' || ch == '\r') {
                     if (ch == '\n' || c->inn) { c->in[c->inn] = 0; tn_line(c, c->in); c->inn = 0; }
                 } else if (c->inn < sizeof(c->in) - 1 && (unsigned char) ch >= 32) c->in[c->inn++] = ch;
             }
         }
         const double nm = now_mono();
+        for (int i = 0; i < TN_MAX; ++i)
+            if (tn[i].fd >= 0 && tn[i].sett_wait && nm >= tn[i].sett_wait) tn_sett_reply(&tn[i]);
         if (cfg.psk && (nm >= psk_next || pskq_n >= 80)) {
             psk_flush();
             psk_next = nm + (getenv("OCTOSKIM_PSK_HOST") ? 20.0 : 300.0 + (double) (rand() % 60)); // every 5 min, not tied to the clock
@@ -538,16 +585,19 @@ void outfeed_start(const struct outfeed_cfg *c) {
 void outfeed_set_ranges(const char *r) {
     pthread_mutex_lock(&lk);
     snprintf(ranges, sizeof(ranges), "%s", r);
+    for (int i = 0; i < TN_MAX; ++i)
+        if (tn[i].fd >= 0 && tn[i].sett_wait && ranges[0]) tn_sett_reply(&tn[i]);
     pthread_mutex_unlock(&lk);
 }
 
 void outfeed_cw(const char *band, double mhz, const char *call, int snr, int wpm, bool cq, int64_t t) {
     (void) band;
     if (!atomic_load(&running)) return;
-    char comment[48];
+    char comment[48], agg[48];
     snprintf(comment, sizeof(comment), "CW %4d dB %3d WPM  %s", snr, wpm, cq ? "CQ" : "DE");
+    snprintf(agg, sizeof(agg), "%4d dB  %2d WPM  %s", snr, wpm, cq ? "CQ" : "DE");
     pthread_mutex_lock(&lk);
-    tn_broadcast_spot(mhz, call, comment, t);
+    tn_broadcast_spot(mhz, call, comment, agg, t);
     psk_queue(call, "", "CW", mhz, snr, t);
     pthread_mutex_unlock(&lk);
 }
@@ -555,10 +605,11 @@ void outfeed_cw(const char *band, double mhz, const char *call, int snr, int wpm
 void outfeed_rtty(const char *band, double mhz, const char *call, int snr, bool cq, int64_t t) {
     (void) band;
     if (!atomic_load(&running)) return;
-    char comment[48];
+    char comment[48], agg[48];
     snprintf(comment, sizeof(comment), "RTTY %3d dB  45 BPS  %s", snr, cq ? "CQ" : "DE");
+    snprintf(agg, sizeof(agg), "%4d dB  45 BPS  %s", snr, cq ? "CQ" : "DE");
     pthread_mutex_lock(&lk);
-    tn_broadcast_spot(mhz, call, comment, t);
+    tn_broadcast_spot(mhz, call, comment, agg, t);
     psk_queue(call, "", "RTTY", mhz, snr, t);
     pthread_mutex_unlock(&lk);
 }
@@ -568,7 +619,7 @@ void outfeed_ftx_spot(const char *mode, double mhz, const char *call, int snr, b
     char comment[48];
     snprintf(comment, sizeof(comment), "%-3s %4d dB        %s", mode, snr, cq ? "CQ" : "DE");
     pthread_mutex_lock(&lk);
-    tn_broadcast_spot(mhz, call, comment, t);
+    tn_broadcast_spot(mhz, call, comment, NULL, t);
     pthread_mutex_unlock(&lk);
 }
 

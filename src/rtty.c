@@ -250,7 +250,7 @@ static bool recently_spotted(const char *call, const char *band, double f, int64
     pthread_mutex_lock(&spot_lock);
     for (int i = 0; i < 256 && !seen; ++i)
         if (recent[i].t && t - recent[i].t < RESPOT_S && !strcmp(recent[i].band, band) &&
-            ((!strcmp(recent[i].call, call) && fabs(recent[i].freq - f) < 0.001) ||
+            ((!strcmp(recent[i].call, call) && fabs(recent[i].freq - f) < 0.002) ||
              (similar_call(recent[i].call, call, 1) && fabs(recent[i].freq - f) < 0.0003)))
             seen = true;
     if (!seen) {
