@@ -55,7 +55,7 @@
 <body>
 <header>
   <h1><span>Octo</span><span class="w2">Skim</span> Help</h1>
-  <span class="sub">Multi-slice WSPR skimmer for FlexRadio · version 0.38.0</span>
+  <span class="sub">Multi-slice WSPR skimmer for FlexRadio · version 0.38.1</span>
   <a class="back" href="/">Back to OctoSkim</a>
 </header>
 <div class="wrap">
@@ -117,10 +117,10 @@ and can upload them to <b>WSPRnet</b>. It replaces running one copy of WSJT-X pe
 
 <h2 id="install">2. Installing and first start</h2>
 <h3 id="install-win">Windows</h3>
-<p><b>With the installer (recommended):</b> unzip <code>OctoSkim-0.38.0-setup.zip</code> from the GitHub release and run the <code>OctoSkim-0.38.0-setup.exe</code> inside. It installs OctoSkim into <code>Program Files\OctoSkim</code>, adds it to the Start menu (and the desktop if you like), lets it through Windows Firewall on private networks, and can start OctoSkim each time you sign in. To update, run the next version's installer: it closes OctoSkim, replaces it and keeps your settings. Uninstall it from Windows Settings &gt; Apps like any program (your settings stay in <code>%APPDATA%\OctoSkim</code>).</p>
+<p><b>With the installer (recommended):</b> unzip <code>OctoSkim-0.38.1-setup.zip</code> from the GitHub release and run the <code>OctoSkim-0.38.1-setup.exe</code> inside. It installs OctoSkim into <code>Program Files\OctoSkim</code>, adds it to the Start menu (and the desktop if you like), lets it through Windows Firewall on private networks, and can start OctoSkim each time you sign in. To update, run the next version's installer: it closes OctoSkim, replaces it and keeps your settings. Uninstall it from Windows Settings &gt; Apps like any program (your settings stay in <code>%APPDATA%\OctoSkim</code>).</p>
 <p><b>Without the installer</b>, from the zip:</p>
 <ol class="steps">
-  <li>Unzip <code>OctoSkim-0.38.0-windows.zip</code> to a folder of your choice, for example <code>C:\OctoSkim</code>. Keep <code>OctoSkim.exe</code> and <code>libfftw3f-3.dll</code> together.</li>
+  <li>Unzip <code>OctoSkim-0.38.1-windows.zip</code> to a folder of your choice, for example <code>C:\OctoSkim</code>. Keep <code>OctoSkim.exe</code> and <code>libfftw3f-3.dll</code> together.</li>
   <li>Double-click <code>OctoSkim.exe</code>. A black console window opens (that is OctoSkim's log), and your web browser opens <code>http://localhost:8080/</code>.</li>
   <li>The first time, Windows may say <i>"Windows protected your PC"</i> because OctoSkim isn't signed. Click <b>More info</b>, then <b>Run anyway</b>.</li>
   <li>Windows Firewall may ask whether OctoSkim may use the network. Allow <b>Private networks</b>. OctoSkim needs this to hear the radio's audio and to serve the web page to other devices.</li>
@@ -131,8 +131,8 @@ and can upload them to <b>WSPRnet</b>. It replaces running one copy of WSJT-X pe
 
 <h3 id="install-linux">Linux (for example Linux Mint or Raspberry Pi OS)</h3>
 <p>Download <b>Source code (tar.gz)</b> from the GitHub release, then:</p>
-<pre>tar xzf OctoSkim-0.38.0.tar.gz
-cd OctoSkim-0.38.0
+<pre>tar xzf OctoSkim-0.38.1.tar.gz
+cd OctoSkim-0.38.1
 sh install.sh</pre>
 <p><code>install.sh</code> installs the build tools it needs, builds OctoSkim, and installs it as a service that starts at boot. The web page is at <code>http://&lt;this-PC's-IP&gt;:8080/</code>.</p>
 <div class="tscroll"><table>
@@ -247,7 +247,7 @@ sh install.sh</pre>
   <tr><td>Signals being copied</td><td>Every RTTY signal heard now: frequency, strength, how clean the copy is (Good %: the share of characters that arrived with correct start and stop bits), the last call found and the latest text. Signals with a poor copy are greyed out.</td></tr>
 </table></div>
 <p><b>When a call is spotted.</b> The same rules as the CW skimmer: a call is spotted once it has been copied twice after CQ or DE, three times elsewhere, one fewer if it is in the Super Check Partial list, and four times for unusual call shapes. A call is spotted again on the same frequency after 10 minutes. Calls are only read from signals with a clean copy, so noise that happens to look like RTTY doesn't make up calls.</p>
-<p><b>Where the spots go.</b> To the radio's panadapters (mode RTTY), the Console (RTTY parts shaded pink with the calls on them), PSKReporter, the telnet port (as <code>RTTY 12 dB 45 BPS CQ</code>, the way RTTY skimmers report to RBN Aggregator) and the Spots page list.</p>
+<p><b>Where the spots go.</b> To the radio's panadapters (mode RTTY), the Console (RTTY parts shaded pink with the calls on them), PSKReporter, the telnet port (as <code>RTTY 12 dB 45 BPS CQ</code>; RBN Aggregator gets <code>12 dB  45 BPS  CQ</code>, the way RTTY skimmers report to it) and the Spots page list.</p>
 <p><b>CPU.</b> Light: well under 5% of one core per band on a recent PC.</p>
 
 <h2 id="ft8">7b. FT8/FT4 page</h2>
@@ -258,10 +258,10 @@ sh install.sh</pre>
 <p>Under <b>Settings &gt; Reporting</b> (your callsign and grid must be filled in):</p>
 <ul>
 <li><b>Report CW, FT8 and FT4 spots to PSKReporter.</b> OctoSkim sends its spots to pskreporter.info every 5 minutes, each station at most once per 30 minutes per band and mode, the way WSJT-X does. WSPR keeps going to WSPRnet.</li>
-<li><b>Telnet spot port</b> (usually 7300). A CW Skimmer style spot feed: connect with any telnet client or logger, log in with any callsign, and OctoSkim sends a <code>DX de VE6KDX-#: ...</code> line for every CW spot and every FT8/FT4 station it spots on the panadapter. N1MM, Log4OM and DX cluster nodes can use it. Windows may ask once whether OctoSkim may accept connections: allow it on private networks.</li>
+<li><b>Telnet spot port</b> (usually 7300). A CW Skimmer style spot feed: connect with any telnet client or logger, log in with any callsign, and OctoSkim sends a <code>DX de VE6KDX-#: ...</code> line for every CW and RTTY spot and every FT8/FT4 station it spots on the panadapter. The port greets and prompts the way CW Skimmer Server does, because that is what RBN Aggregator expects. N1MM, Log4OM and DX cluster nodes can use it. Windows may ask once whether OctoSkim may accept connections: allow it on private networks.</li>
 <li><b>WSJT-X style UDP</b> (usually 127.0.0.1:2237). Every FT8/FT4 decode is sent the way WSJT-X sends it, one "instance" per band and mode (for example "OctoSkim 20m FT8"). GridTracker, JTAlert and RBN Aggregator's FT# tab can read it. Don't run WSJT-X on the same port at the same time.</li>
 </ul>
-<p><b>Reverse Beacon Network.</b> Install RBN's Aggregator on the same PC. CW: add OctoSkim as a Skimmer source (address 127.0.0.1, the telnet port). OctoSkim answers Aggregator's settings question with the CW ranges it skims; if Aggregator still waits, enter your details on its Combined Skimmers tab. FT8/FT4: point Aggregator's FT# tab at the WSJT-X UDP port. It is polite to tell the RBN team that a new skimmer is joining.</p>
+<p><b>Reverse Beacon Network.</b> Install RBN Aggregator (6.7 or later) on the same PC and turn on the telnet spot port above. CW and RTTY: on Aggregator's Connections tab set the primary Skimmer to IP 127.0.0.1, port 7300 (the telnet port), your callsign in Skimmer Call, and tick "Allow SKIMMER commands" (Send SETT). Aggregator asks OctoSkim which band segments it skims (SKIMMER/SETT) and OctoSkim answers with its CW and RTTY ranges; if Aggregator connects before the bands have started, OctoSkim answers as soon as they have. Aggregator then gets CW and RTTY spots only. FT8/FT4: point Aggregator's FT# tab at the WSJT-X UDP port. To check it works, open Aggregator's <b>Skimmer Traffic</b> tab: OctoSkim's greeting lines start with 0, and spots sent to RBN have a + after the time. Your spots appear on reversebeacon.net with your callsign and -# as the spotter (for example VE6KDX-#). RBN marks a call as valid once another skimmer has heard it too. It is polite to tell the RBN team that a new skimmer is joining.</p>
 
 <h2 id="spots">7d. Spots page (DX cluster and the countries you need)</h2>
 <p>The Spots page lists, newest first, every station OctoSkim has decoded itself (CW, FT8, FT4 and WSPR) together with the spots of a DX cluster, one line per call, band and mode. Each line shows the country (from the AD1C country file), its continent, who spotted it, the cluster comment, and in <b>Heard here</b> the mode and SNR when OctoSkim decoded it at your station. With your log loaded, the <b>Needed</b> column says what the station would be for DXCC:</p>
@@ -564,10 +564,10 @@ sh install.sh</pre>
 </ul>
 
 <h2 id="about">15. About</h2>
-<p><b>OctoSkim 0.38.0</b>. Designed and tested by VE6KDX. Code written by Claude (Anthropic) using Claude Code. Licensed under the GPL-3.0.</p>
+<p><b>OctoSkim 0.38.1</b>. Designed and tested by VE6KDX. Code written by Claude (Anthropic) using Claude Code. Licensed under the GPL-3.0.</p>
 <p>The WSPR decoder is <i>wsprd</i> from WSJT-X 2.7.0 (identical in 3.0.1) by Joe Taylor K1JT, Steven Franke K9AN and the WSJT Development Group (GPL-3.0), with its Fortran OSD decoder translated to C. Uses the FFTW library. FT8/FT4 decoding uses WSJT-X 3.0.1's FT8 and FT4 decoders (GPL-3.0), compiled from its Fortran; builds without a Fortran compiler fall back to ft8_lib by Kārlis Goba (MIT licence). The CW decoder uses the DeepCW Morse model by e04 (MIT licence) run with Microsoft ONNX Runtime (MIT licence). Known calls: Super Check Partial (supercheckpartial.com), downloaded by OctoSkim on your PC. FlexRadio, SmartSDR and DAX are trademarks of FlexRadio Systems. WSPRnet is run by its volunteers at wsprnet.org.</p>
 <p>The screenshots in this guide were taken with a test radio, so some values differ from a real station.</p>
-<footer>OctoSkim 0.38.0 · Designed and tested by VE6KDX. Code written by Claude (Anthropic) using Claude Code · GPL-3.0</footer>
+<footer>OctoSkim 0.38.1 · Designed and tested by VE6KDX. Code written by Claude (Anthropic) using Claude Code · GPL-3.0</footer>
 
 <h2 id="glossary">16. Words used in OctoSkim</h2>
 <div class="tscroll"><table>

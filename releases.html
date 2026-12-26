@@ -34,7 +34,13 @@
 <b>Octo<span>Skim</span></b></a><nav><a href="index.html">Home</a><a href="download.html">Download</a><a href="guide.html">User Guide</a><a href="releases.html" class=on>Release Notes</a><a href="support.html">Support</a><a href="about.html">About</a></nav></div></header>
 <main class="wrap">
 <h1>Release notes</h1><p class="lead">What changed in each version. Downloads are on
-<a href="https://github.com/Karl-VE6KDX/OctoSkim/releases">GitHub Releases</a>.</p><div class="rel"><h2>0.38.0 (2026-12-25): RTTY skimmer, Amplifier and Antennas modules</h2>
+<a href="https://github.com/Karl-VE6KDX/OctoSkim/releases">GitHub Releases</a>.</p><div class="rel"><h2>0.38.1 (2026-12-25): RBN Aggregator sign-in fix</h2>
+<ul><li>
+<b>RBN Aggregator works with OctoSkim&#x27;s telnet port</b>: Aggregator asks <code>SKIMMER/SETT</code> as soon as it connects, before it signs in, and forwards nothing from a skimmer that doesn&#x27;t answer it. OctoSkim took that question for a callsign, so Aggregator sat at &quot;Waiting for connection to the primary Skimmer&quot;. OctoSkim now answers SETT at any time, also lists the RTTY segments it skims in the answer, and skips telnet option bytes cleanly. Aggregator also reads the sign-in greeting line by line and accepts only a Skimmer Server-style one, so the telnet port now greets, prompts and writes spot lines in Skimmer Server&#x27;s layout (OctoSkim and its version are named in the operator field). A client that asks SETT gets CW and RTTY spots only; FT8/FT4 go to Aggregator over the WSJT-X UDP output.
+</li><li>
+RTTY: a call is not spotted again within 2 kHz for 10 minutes (a station that moved 1 kHz showed twice).
+</li></ul>
+<h2>0.38.0 (2026-12-25): RTTY skimmer, Amplifier and Antennas modules</h2>
 <ul><li>
 <b>RTTY skimmer</b> (new module, off until you switch it on under Settings &gt; Modules). OctoSkim copies every RTTY signal at 45 baud and 170 Hz shift in the RTTY part of each band its CW skimmer streams cover, and spots the calls: on the radio&#x27;s panadapters (mode RTTY), on the new <b>RTTY page</b> (spots, plus every signal being copied with its text and how clean the copy is), on the Console (RTTY parts shaded pink with the calls on them), to PSKReporter and on the telnet port (<code>RTTY 12 dB 45 BPS CQ</code>, the way RTTY skimmers report to RBN Aggregator). It takes no extra receivers: it listens to the CW skimmer&#x27;s IQ streams, and the CW module can be off. With RTTY on, those streams are made wide enough to reach the RTTY sub-band (192 kHz on 80, 40, 20, 15 and 10 m), a little more load on the radio. Frequencies are the mark tone, as on the clusters and RBN. Reversed (upside-down) stations are copied too and marked &quot;rev&quot;. Calls follow the CW skimmer&#x27;s rules (two copies after CQ or DE, three elsewhere, one fewer for calls in the Super Check Partial list) and are only read from signals with a clean copy, so noise doesn&#x27;t make up calls. Light on the CPU. The automatic threshold follows fldigi&#x27;s (after W7AY); the rest is OctoSkim&#x27;s own.
 </li><li>
@@ -1083,7 +1089,7 @@ WSPRnet upload; one log line per decode; fix for decodes with an unresolved (has
 Headless SmartSDR API client: DAX audio from every slice of one station, wsprd decoder, spots on the panadapter.
 </li></ul></div>
 </main>
-<footer><div class="wrap">OctoSkim 0.38.0 · Designed and tested by VE6KDX. Code written by Claude (Anthropic) using Claude Code · Free software under the
+<footer><div class="wrap">OctoSkim 0.38.1 · Designed and tested by VE6KDX. Code written by Claude (Anthropic) using Claude Code · Free software under the
 <a href="https://github.com/Karl-VE6KDX/OctoSkim/blob/main/LICENSE">GNU GPL v3</a> · <a href="https://github.com/Karl-VE6KDX/OctoSkim">Source on GitHub</a><br>
 OctoSkim is not affiliated with or endorsed by FlexRadio. FlexRadio, SmartSDR and FLEX-6000/8000 are trademarks of their owners.</div></footer>
 </body></html>
